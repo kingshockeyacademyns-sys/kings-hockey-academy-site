@@ -1,0 +1,20 @@
+.team-staff-overview{margin:42px 0 30px;padding-top:28px;border-top:1px solid #ded5c4}
+.team-staff-overview h3,.team-schedule-manager h3{font:700 clamp(25px,4vw,36px)/1.05 var(--serif);margin:8px 0 18px;color:#151515}
+.team-staff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.team-staff-card{padding:18px 20px;background:#fffdf8;border:1px solid #ded5c4}
+.team-staff-card h4{font:700 20px/1.2 var(--serif);margin:0 0 7px;color:#171717}
+.team-staff-card p{margin:0;color:#9b711d;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.team-schedule-manager{margin:0 0 34px;padding:26px;background:#fffdf8;border:1px solid #d9cfbd}
+.schedule-manager-intro{font-size:13px;line-height:1.7;color:#746f63;max-width:720px}
+.schedule-event-form{display:grid;gap:13px;margin-top:20px}
+.schedule-event-form label{display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.schedule-event-form input,.schedule-event-form select,.schedule-event-form textarea{width:100%;min-height:43px;padding:10px 12px;border:1px solid #d8cfbf;background:#fff;color:#171717;font:inherit;letter-spacing:normal}
+.schedule-event-form textarea{resize:vertical}
+.schedule-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.schedule-form-actions{display:flex;flex-wrap:wrap;gap:10px}
+.schedule-manager-feedback{min-height:18px;margin:0;font-size:12px;color:#356b43}
+.schedule-manager-feedback.is-error{color:#a12e2e}
+.team-event-actions{display:flex;gap:8px;margin-top:14px}
+.team-event-actions button{border:1px solid #c9bda8;background:#f7f2e8;padding:8px 12px;font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.team-event-actions button:hover{background:#eadfc9}
+@media(max-width:600px){.team-schedule-manager{padding:18px}.schedule-form-row{grid-template-columns:1fr}.team-staff-grid{grid-template-columns:1fr}}
