@@ -47,8 +47,8 @@ async function initialize() {
   }
   // Check staff membership independently from player/family access. Coaches
   // must not need a child attached to their account to open team pages.
-  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team', {
-    p_team_slug: teamSlug
+  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team_age_group', {
+    p_team_slug: teamSlug, p_age_group: ageGroup
   });
   const isTeamStaff = !staffAccessError && staffAccess === true;
 
@@ -58,9 +58,28 @@ async function initialize() {
     return;
   }
   privateContent.hidden = false;
-  if (pageType === 'roster') await renderRoster(rosterProbe || []);
-  else await loadSchedule(client);
-  if (isTeamStaff) showMessage('Private team page · active staff access · read-only.', 'success');
+  if (pageType === 'roster') { await renderRoster(rosterProbe || []); await renderTeamStaff(client); }
+  else {
+    const { data: adminAccess } = await client.rpc('kha_is_admin');
+    scheduleCanManage = isTeamStaff || adminAccess === true;
+    if (scheduleCanManage) document.querySelector('[data-schedule-manager]').hidden = false;
+    await loadSchedule(client);
+  }
+}
+
+async function renderTeamStaff(client) {
+  const target = document.querySelector('[data-team-staff-list]');
+  if (!target) return;
+  target.innerHTML = '<p>Loading team staff…</p>';
+  const { data, error } = await client.functions.invoke('manage-team-staff', {
+    body: { action: 'public_list', team_slug: teamSlug, age_group: ageGroup }
+  });
+  if (error || data?.error) { target.innerHTML = '<p class="private-team-empty">Team staff could not be loaded.</p>'; return; }
+  const staff = Array.isArray(data?.staff) ? data.staff : [];
+  const unique = [...new Map(staff.map(person => [`${person.display_name}|${person.staff_role}|${person.age_group || 'all'}`, person])).values()];
+  const labels = { head_coach: 'Head Coach', assistant_coach: 'Assistant Coach', team_manager: 'Team Manager', team_staff: 'Team Staff' };
+  if (!unique.length) { target.innerHTML = '<p class="private-team-empty">No active staff assignments are listed for this age group.</p>'; return; }
+  target.innerHTML = unique.map(person => `<article class="team-staff-card"><h4>${esc(person.display_name || 'Team Staff')}</h4><p>${esc(labels[person.staff_role] || 'Team Staff')}</p></article>`).join('');
 }
 
 function renderRoster(data) {
@@ -73,6 +92,8 @@ function renderRoster(data) {
 let currentMonth = new Date();
 currentMonth = new Date(currentMonth.getFullYear(),currentMonth.getMonth(),1);
 let allEvents = [];
+let scheduleCanManage = false;
+let scheduleClient = null;
 const monthTitle = document.querySelector('[data-calendar-month]');
 const calendarGrid = document.querySelector('[data-calendar-grid]');
 const eventList = document.querySelector('[data-team-event-list]');
@@ -81,6 +102,7 @@ const formatDate = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('e
 const formatTime = value => { if(!value) return ''; const [h,m]=value.slice(0,5).split(':').map(Number); const hour=h%12||12; return `${hour}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`; };
 
 async function loadSchedule(client) {
+  scheduleClient = client;
   const first = dateKey(currentMonth);
   const lastDate = new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,0);
   const last = dateKey(lastDate);
@@ -92,12 +114,15 @@ async function loadSchedule(client) {
     return;
   }
   allEvents = data || [];
-  renderCalendar();
   const today = dateKey(new Date());
   const { data: upcoming, error: upcomingError } = await client.from('team_schedule_events').select('id,title,event_type,event_date,start_time,end_time,location,details')
     .eq('team_slug',teamSlug).eq('age_group',ageGroup).gte('event_date',today).order('event_date').order('start_time').limit(30);
-  renderEvents(upcomingError ? allEvents : (upcoming || []));
-  showMessage('Private team schedule · read-only family access.', 'success');
+  const combined = new Map(allEvents.map(item => [item.id, item]));
+  if (!upcomingError) for (const item of (upcoming || [])) combined.set(item.id, item);
+  allEvents = [...combined.values()];
+  renderCalendar();
+  renderEvents(upcomingError ? (data || []) : (upcoming || []));
+  showMessage(scheduleCanManage ? 'Private team schedule · authorized team management.' : 'Private team schedule · read-only family access.', 'success');
 }
 
 function renderCalendar() {
@@ -117,8 +142,18 @@ function renderCalendar() {
 }
 function renderEvents(events) {
   if(!events.length){eventList.innerHTML='<p class="private-team-empty">No upcoming events have been posted for this team.</p>';return;}
-  eventList.innerHTML=events.map(event=>`<article class="team-event-card"><div class="team-event-date"><strong>${esc(new Date(`${event.event_date}T12:00:00Z`).toLocaleDateString('en-CA',{timeZone:'UTC',day:'2-digit'}))}</strong><span>${esc(new Date(`${event.event_date}T12:00:00Z`).toLocaleDateString('en-CA',{timeZone:'UTC',month:'short'}).toUpperCase())}</span></div><div class="team-event-copy"><p class="eyebrow dark">${esc(event.event_type)}</p><h3>${esc(event.title)}</h3><p>${esc(formatDate(event.event_date))}${event.start_time?` · ${esc(formatTime(event.start_time))}`:''}${event.end_time?`–${esc(formatTime(event.end_time))}`:''}</p>${event.location?`<p>${esc(event.location)}</p>`:''}${event.details?`<p>${esc(event.details)}</p>`:''}</div></article>`).join('');
+  eventList.innerHTML=events.map(event=>`<article class="team-event-card"><div class="team-event-date"><strong>${esc(new Date(`${event.event_date}T12:00:00Z`).toLocaleDateString('en-CA',{timeZone:'UTC',day:'2-digit'}))}</strong><span>${esc(new Date(`${event.event_date}T12:00:00Z`).toLocaleDateString('en-CA',{timeZone:'UTC',month:'short'}).toUpperCase())}</span></div><div class="team-event-copy"><p class="eyebrow dark">${esc(event.event_type)}</p><h3>${esc(event.title)}</h3><p>${esc(formatDate(event.event_date))}${event.start_time?` · ${esc(formatTime(event.start_time))}`:''}${event.end_time?`–${esc(formatTime(event.end_time))}`:''}</p>${event.location?`<p>${esc(event.location)}</p>`:''}${event.details?`<p>${esc(event.details)}</p>`:''}${scheduleCanManage?`<div class="team-event-actions"><button type="button" data-event-edit="${esc(event.id)}">EDIT</button><button type="button" data-event-delete="${esc(event.id)}">DELETE</button></div>`:''}</div></article>`).join('');
+  eventList.querySelectorAll('[data-event-edit]').forEach(button=>button.addEventListener('click',()=>editScheduleEvent(button.dataset.eventEdit)));
+  eventList.querySelectorAll('[data-event-delete]').forEach(button=>button.addEventListener('click',()=>deleteScheduleEvent(button.dataset.eventDelete)));
 }
+
+const scheduleForm = document.querySelector('[data-schedule-event-form]');
+const scheduleFeedback = document.querySelector('[data-schedule-feedback]');
+function scheduleNotice(text, error=false){ if(scheduleFeedback){scheduleFeedback.textContent=text;scheduleFeedback.classList.toggle('is-error',error);} }
+function resetScheduleForm(){ if(!scheduleForm)return; scheduleForm.reset(); scheduleForm.elements.namedItem('id').value=''; scheduleForm.querySelector('[data-schedule-save]').textContent='ADD EVENT'; scheduleForm.querySelector('[data-schedule-cancel]').hidden=true; }
+function editScheduleEvent(id){ const event=allEvents.find(item=>item.id===id); if(!event)return; const f=scheduleForm.elements; ['id','title','event_type','event_date','start_time','end_time','location','details'].forEach(key=>{f.namedItem(key).value=event[key]||'';}); scheduleForm.querySelector('[data-schedule-save]').textContent='SAVE CHANGES'; scheduleForm.querySelector('[data-schedule-cancel]').hidden=false; scheduleForm.scrollIntoView({behavior:'smooth',block:'center'}); }
+async function deleteScheduleEvent(id){ const event=allEvents.find(item=>item.id===id); if(!event||!confirm(`Delete “${event.title}” from this team schedule?`))return; const {error}=await scheduleClient.from('team_schedule_events').delete().eq('id',id).eq('team_slug',teamSlug).eq('age_group',ageGroup); if(error){scheduleNotice(error.message,true);return;} scheduleNotice('Schedule event deleted.'); await loadSchedule(scheduleClient); }
+if(scheduleForm){ scheduleForm.addEventListener('submit',async event=>{event.preventDefault();if(!scheduleCanManage)return;const f=new FormData(scheduleForm);const id=String(f.get('id')||'');const payload={team_slug:teamSlug,age_group:ageGroup,title:String(f.get('title')||'').trim(),event_type:String(f.get('event_type')||'Other'),event_date:String(f.get('event_date')||''),start_time:f.get('start_time')||null,end_time:f.get('end_time')||null,location:String(f.get('location')||'').trim()||null,details:String(f.get('details')||'').trim()||null,updated_at:new Date().toISOString()};if(payload.start_time&&payload.end_time&&payload.end_time<=payload.start_time){scheduleNotice('End time must be later than start time. For an event crossing midnight, leave the end time blank and explain it in Details.',true);return;}if(!id)payload.created_by=(await scheduleClient.auth.getUser()).data.user.id;const button=scheduleForm.querySelector('[data-schedule-save]');button.disabled=true;try{const result=id?await scheduleClient.from('team_schedule_events').update(payload).eq('id',id).eq('team_slug',teamSlug).eq('age_group',ageGroup):await scheduleClient.from('team_schedule_events').insert(payload);if(result.error)throw result.error;scheduleNotice(id?'Schedule event updated.':'Schedule event added.');resetScheduleForm();await loadSchedule(scheduleClient);}catch(error){scheduleNotice(error.message||'The event could not be saved.',true);}finally{button.disabled=false;}});scheduleForm.querySelector('[data-schedule-cancel]').addEventListener('click',()=>{resetScheduleForm();scheduleNotice('Edit cancelled.');}); }
 document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()-1,1);loadSchedule(clientRef);});
 document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,1);loadSchedule(clientRef);});
 document.querySelector('[data-calendar-today]')?.addEventListener('click',()=>{currentMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);loadSchedule(clientRef);});

@@ -58,8 +58,8 @@ async function initialize() {
   // Active team staff may open the team age-group hub without having a player
   // attached to their account. The helper only checks the signed-in user's
   // active membership for this team.
-  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team', {
-    p_team_slug: teamSlug
+  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team_age_group', {
+    p_team_slug: teamSlug, p_age_group: ageGroup
   });
   if (!staffAccessError && staffAccess === true) {
     const query = `team=${encodeURIComponent(teamSlug)}&age_group=${encodeURIComponent(ageGroup)}`;
