@@ -1,0 +1,52 @@
+/* Team staff directory: one full-width staff member per row. */
+.team-staff-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+.team-staff-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.team-staff-details {
+  min-width: 0;
+}
+.team-staff-card h4 {
+  margin: 0 0 6px;
+}
+.team-staff-card p {
+  margin: 0;
+}
+.team-staff-email {
+  display: inline-flex;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, .28);
+  color: #bd8b2d;
+  text-decoration: none;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.team-staff-email:hover,
+.team-staff-email:focus-visible {
+  background: #111;
+  border-color: #111;
+  color: #e1b64f;
+}
+.team-staff-email svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
