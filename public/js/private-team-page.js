@@ -7,6 +7,12 @@ const teams = {
   'montreal-sentinels': { name: 'Montreal Sentinels', city: 'Montreal' }
 };
 const allowedGroups = ['U9','U11','U13','U15'];
+const teamLogos = {
+  'nova-scotia-kings': 'nova-scotia-kings.png',
+  'nova-scotia-vipers': 'nova-scotia-vipers.png',
+  'quebec-predators': 'quebec-predators.png',
+  'montreal-sentinels': 'montreal-sentinels.png'
+};
 const params = new URLSearchParams(location.search);
 const teamSlug = params.get('team');
 const ageGroup = (params.get('age_group') || '').toUpperCase();
@@ -58,7 +64,23 @@ async function initialize() {
     return;
   }
   privateContent.hidden = false;
-  if (pageType === 'roster') { await renderRoster(rosterProbe || []); await renderTeamStaff(client); }
+  if (pageType === 'roster') {
+    const { data: adminAccess } = await client.rpc('kha_is_admin');
+    const downloadButton = document.querySelector('[data-roster-download]');
+    if (downloadButton && (isTeamStaff || adminAccess === true)) {
+      downloadButton.hidden = false;
+      downloadButton.addEventListener('click', () => void downloadOfficialRoster(client));
+    }
+    const { data: displayData, error: displayError } = await client.functions.invoke('manage-family-accounts', {
+      body: { action: 'list_team_roster_display', team_slug: teamSlug, age_group: ageGroup }
+    });
+    if (displayError || displayData?.error) {
+      showMessage(displayData?.error || 'The team roster could not be loaded.', 'error');
+      return;
+    }
+    await renderRoster(displayData?.roster || []);
+    await renderTeamStaff(client);
+  }
   else {
     const { data: adminAccess } = await client.rpc('kha_is_admin');
     scheduleCanManage = isTeamStaff || adminAccess === true;
@@ -102,8 +124,34 @@ async function renderTeamStaff(client) {
 function renderRoster(data) {
   const list = document.querySelector('[data-roster-list]');
   if (!data?.length) list.innerHTML = '<p class="private-team-empty">No players have been assigned to this roster yet.</p>';
-  else list.innerHTML = data.map((player,index) => `<article class="private-roster-card"><span class="private-roster-number">${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</span><div><h3>${esc(player.first_name)} ${esc(player.last_name)}</h3><p>${esc(player.position || 'POSITION TBC')}</p></div></article>`).join('');
+  else list.innerHTML = data.map(player => {
+    const leadership = player.leadership_role === 'captain' ? '<span class="roster-leadership-badge">CAPTAIN</span>' :
+      player.leadership_role === 'alternate_captain' ? '<span class="roster-leadership-badge">ALTERNATE CAPTAIN</span>' : '';
+    return `<article class="private-roster-card"><span class="private-roster-number">${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</span><div><h3>${esc(player.first_name)} ${esc(player.last_name)}</h3><p>${esc(player.position || 'POSITION TBC')}</p>${leadership}</div></article>`;
+  }).join('');
   showMessage('Private roster · read-only family access.', 'success');
+}
+
+async function downloadOfficialRoster(client) {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) { showMessage('Allow pop-ups for this site to print the official roster.', 'error'); return; }
+  printWindow.document.write('<!doctype html><title>Preparing official roster…</title><p>Preparing official roster…</p>');
+  const { data, error } = await client.functions.invoke('manage-family-accounts', {
+    body: { action: 'download_team_roster', team_slug: teamSlug, age_group: ageGroup }
+  });
+  if (error || data?.error) {
+    printWindow.close();
+    showMessage(data?.error || error?.message || 'The official roster could not be loaded.', 'error');
+    return;
+  }
+  const players = Array.isArray(data?.roster) ? data.roster : [];
+  const logo = new URL(`assets/${teamLogos[teamSlug] || 'kha-logo.png'}`, location.href).href;
+  const rows = players.map((player, index) => `<tr><td>${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</td><td>${esc(player.first_name)} ${esc(player.last_name)}</td><td>${esc(player.date_of_birth || '—')}</td><td>${esc(player.position || '—')}</td><td>${player.leadership_role === 'captain' ? 'Captain' : player.leadership_role === 'alternate_captain' ? 'Alternate Captain' : '—'}</td></tr>`).join('');
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(team?.name || 'Team')} ${esc(ageGroup)} Official Roster</title><style>
+  body{font:14px Arial,sans-serif;color:#171717;margin:32px}header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #b58a32;padding-bottom:16px;margin-bottom:22px}header img{width:88px;height:88px;object-fit:contain}h1{margin:0 0 6px;font-size:26px;text-transform:uppercase}header p{margin:0;color:#555}table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1eee7;text-transform:uppercase;font-size:11px;letter-spacing:.06em}td:first-child{font-weight:bold;width:70px}.actions{margin:18px 0}button{padding:10px 16px;background:#171717;color:#fff;border:0;cursor:pointer}@media print{body{margin:12mm}.actions{display:none}thead{display:table-header-group}tr{break-inside:avoid}}
+  </style></head><body><header><img src="${logo}" alt="${esc(team?.name || 'Team')} logo"><div><h1>${esc(team?.name || 'Team')} — ${esc(ageGroup)}</h1><p>Official Team Roster · Kings Hockey Academy · Printed ${new Date().toLocaleDateString()}</p></div></header><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><table><thead><tr><th>Jersey</th><th>Player</th><th>Date of Birth</th><th>Position</th><th>Leadership</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No players assigned to this roster.</td></tr>'}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+  printWindow.document.close();
 }
 
 let currentMonth = new Date();
