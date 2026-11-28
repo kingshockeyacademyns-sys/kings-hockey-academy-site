@@ -22,6 +22,7 @@ const message = document.querySelector('[data-team-message]');
 const privateContent = document.querySelector('[data-team-private]');
 const loginLink = document.querySelector('[data-team-login]');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let currentTeamStaff = [];
 const showMessage = (text, kind='') => { message.textContent=text; message.className=`alert${kind ? ` ${kind}` : ''}`; message.hidden=!text; };
 
 function links() {
@@ -99,8 +100,8 @@ async function renderTeamStaff(client) {
   if (error || data?.error) { target.innerHTML = '<p class="private-team-empty">Team staff could not be loaded.</p>'; return; }
   const staff = Array.isArray(data?.staff) ? data.staff : [];
   const labels = { head_coach: 'Head Coach', assistant_coach: 'Assistant Coach', team_manager: 'Team Manager', team_staff: 'Team Staff' };
-  // One card per registered account. If a person has more than one active
-  // assignment for this age group, show all of their roles together.
+  // One entry per registered account; combine multiple assignments into one
+  // printable/display row while retaining the staff member's role labels.
   const grouped = new Map();
   for (const person of staff) {
     const email = String(person.email || '').trim();
@@ -110,9 +111,13 @@ async function renderTeamStaff(client) {
     const role = labels[person.staff_role] || 'Team Staff';
     if (!entry.roles.includes(role)) entry.roles.push(role);
   }
-  const unique = [...grouped.values()];
-  if (!unique.length) { target.innerHTML = '<p class="private-team-empty">No active staff assignments are listed for this age group.</p>'; return; }
-  target.innerHTML = unique.map(person => {
+  currentTeamStaff = [...grouped.values()].map(person => ({
+    display_name: person.display_name || 'Team Staff',
+    email: person.email || '',
+    roles: person.roles.slice()
+  }));
+  if (!currentTeamStaff.length) { target.innerHTML = '<p class="private-team-empty">No active staff assignments are listed for this age group.</p>'; return; }
+  target.innerHTML = currentTeamStaff.map(person => {
     const email = String(person.email || '').trim();
     const contact = email
       ? `<a class="team-staff-email" href="mailto:${esc(email)}" aria-label="Email ${esc(person.display_name || 'team staff')}" title="Email ${esc(person.display_name || 'team staff')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17v13h-17z"/><path d="m4 6 8 7 8-7"/></svg></a>`
@@ -121,10 +126,31 @@ async function renderTeamStaff(client) {
   }).join('');
 }
 
+function compareJerseyNumbers(a, b) {
+  const rawA = String(a.jersey_number ?? '').trim();
+  const rawB = String(b.jersey_number ?? '').trim();
+  const hasA = rawA !== '';
+  const hasB = rawB !== '';
+  if (hasA !== hasB) return hasA ? -1 : 1; // Unnumbered players appear last.
+  if (hasA && hasB) {
+    const numA = Number(rawA);
+    const numB = Number(rawB);
+    const numericA = Number.isFinite(numA);
+    const numericB = Number.isFinite(numB);
+    if (numericA && numericB && numA !== numB) return numA - numB;
+    if (numericA !== numericB) return numericA ? -1 : 1;
+    const textOrder = rawA.localeCompare(rawB, undefined, { numeric: true, sensitivity: 'base' });
+    if (textOrder) return textOrder;
+  }
+  const lastOrder = String(a.last_name || '').localeCompare(String(b.last_name || ''), undefined, { sensitivity: 'base' });
+  return lastOrder || String(a.first_name || '').localeCompare(String(b.first_name || ''), undefined, { sensitivity: 'base' });
+}
+
 function renderRoster(data) {
   const list = document.querySelector('[data-roster-list]');
-  if (!data?.length) list.innerHTML = '<p class="private-team-empty">No players have been assigned to this roster yet.</p>';
-  else list.innerHTML = data.map(player => {
+  const sortedPlayers = [...(Array.isArray(data) ? data : [])].sort(compareJerseyNumbers);
+  if (!sortedPlayers.length) list.innerHTML = '<p class="private-team-empty">No players have been assigned to this roster yet.</p>';
+  else list.innerHTML = sortedPlayers.map(player => {
     const leadership = player.leadership_role === 'captain' ? '<span class="roster-leadership-badge">CAPTAIN</span>' :
       player.leadership_role === 'alternate_captain' ? '<span class="roster-leadership-badge">ALTERNATE CAPTAIN</span>' : '';
     return `<article class="private-roster-card"><span class="private-roster-number">${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</span><div><h3>${esc(player.first_name)} ${esc(player.last_name)}</h3><p>${esc(player.position || 'POSITION TBC')}</p>${leadership}</div></article>`;
@@ -144,13 +170,14 @@ async function downloadOfficialRoster(client) {
     showMessage(data?.error || error?.message || 'The official roster could not be loaded.', 'error');
     return;
   }
-  const players = Array.isArray(data?.roster) ? data.roster : [];
+  const players = (Array.isArray(data?.roster) ? data.roster : []).slice().sort(compareJerseyNumbers);
   const logo = new URL(`assets/${teamLogos[teamSlug] || 'kha-logo.png'}`, location.href).href;
-  const rows = players.map((player, index) => `<tr><td>${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</td><td>${esc(player.first_name)} ${esc(player.last_name)}</td><td>${esc(player.date_of_birth || '—')}</td><td>${esc(player.position || '—')}</td><td>${player.leadership_role === 'captain' ? 'Captain' : player.leadership_role === 'alternate_captain' ? 'Alternate Captain' : '—'}</td></tr>`).join('');
+  const rows = players.map(player => `<tr><td>${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</td><td>${esc(player.first_name)} ${esc(player.last_name)}</td><td>${esc(player.date_of_birth || '—')}</td><td>${esc(player.position || '—')}</td><td>${player.leadership_role === 'captain' ? 'Captain' : player.leadership_role === 'alternate_captain' ? 'Alternate Captain' : '—'}</td></tr>`).join('');
+  const staffRows = currentTeamStaff.map(person => `<tr><td>${esc(person.display_name)}</td><td>${esc(person.roles.join(' · '))}</td></tr>`).join('');
   printWindow.document.open();
   printWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(team?.name || 'Team')} ${esc(ageGroup)} Official Roster</title><style>
-  body{font:14px Arial,sans-serif;color:#171717;margin:32px}header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #b58a32;padding-bottom:16px;margin-bottom:22px}header img{width:88px;height:88px;object-fit:contain}h1{margin:0 0 6px;font-size:26px;text-transform:uppercase}header p{margin:0;color:#555}table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1eee7;text-transform:uppercase;font-size:11px;letter-spacing:.06em}td:first-child{font-weight:bold;width:70px}.actions{margin:18px 0}button{padding:10px 16px;background:#171717;color:#fff;border:0;cursor:pointer}@media print{body{margin:12mm}.actions{display:none}thead{display:table-header-group}tr{break-inside:avoid}}
-  </style></head><body><header><img src="${logo}" alt="${esc(team?.name || 'Team')} logo"><div><h1>${esc(team?.name || 'Team')} — ${esc(ageGroup)}</h1><p>Official Team Roster · Kings Hockey Academy · Printed ${new Date().toLocaleDateString()}</p></div></header><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><table><thead><tr><th>Jersey</th><th>Player</th><th>Date of Birth</th><th>Position</th><th>Leadership</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No players assigned to this roster.</td></tr>'}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+  body{font:14px Arial,sans-serif;color:#171717;margin:32px}header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #b58a32;padding-bottom:16px;margin-bottom:22px}header img{width:88px;height:88px;object-fit:contain}h1{margin:0 0 6px;font-size:26px;text-transform:uppercase}header p{margin:0;color:#555}h2{font-size:17px;text-transform:uppercase;letter-spacing:.06em;margin:28px 0 10px;border-bottom:2px solid #b58a32;padding-bottom:7px}table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1eee7;text-transform:uppercase;font-size:11px;letter-spacing:.06em}td:first-child{font-weight:bold;width:70px}.actions{margin:18px 0}button{padding:10px 16px;background:#171717;color:#fff;border:0;cursor:pointer}.staff-table td:first-child{width:45%}.empty{color:#666;font-style:italic}@media print{body{margin:12mm}.actions{display:none}thead{display:table-header-group}tr{break-inside:avoid}h2{break-after:avoid}}
+  </style></head><body><header><img src="${logo}" alt="${esc(team?.name || 'Team')} logo"><div><h1>${esc(team?.name || 'Team')} — ${esc(ageGroup)}</h1><p>Official Team Roster · Kings Hockey Academy · Printed ${new Date().toLocaleDateString()}</p></div></header><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><h2>Team Members</h2><table><thead><tr><th>Jersey</th><th>Player</th><th>Date of Birth</th><th>Position</th><th>Leadership</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No players assigned to this roster.</td></tr>'}</tbody></table><h2>Team Staff</h2>${staffRows ? `<table class="staff-table"><thead><tr><th>Staff Member</th><th>Role</th></tr></thead><tbody>${staffRows}</tbody></table>` : '<p class="empty">No active team staff assignments are listed for this age group.</p>'}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
   printWindow.document.close();
 }
 
