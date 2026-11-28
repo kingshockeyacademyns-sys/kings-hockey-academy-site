@@ -15,6 +15,7 @@ const pageType = document.body.dataset.privateTeamPage;
 const message = document.querySelector('[data-team-message]');
 const privateContent = document.querySelector('[data-team-private]');
 const loginLink = document.querySelector('[data-team-login]');
+let clientRef = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const showMessage = (text, kind='') => { message.textContent=text; message.className=`alert${kind ? ` ${kind}` : ''}`; message.hidden=!text; };
 
@@ -38,6 +39,7 @@ async function initialize() {
   const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY;
   if (!configured) { showMessage('The family access system is not connected. Please contact the academy.', 'error'); return; }
   const client = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY);
+  clientRef = client;
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) { showMessage('Your sign-in could not be checked. Refresh or sign in again.', 'error'); return; }
   if (!sessionData.session) {
@@ -47,8 +49,8 @@ async function initialize() {
   }
   // Check staff membership independently from player/family access. Coaches
   // must not need a child attached to their account to open team pages.
-  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team_age_group', {
-    p_team_slug: teamSlug, p_age_group: ageGroup
+  const { data: staffAccess, error: staffAccessError } = await client.rpc('kha_is_team_staff_for_team', {
+    p_team_slug: teamSlug
   });
   const isTeamStaff = !staffAccessError && staffAccess === true;
 
@@ -70,16 +72,72 @@ async function initialize() {
 async function renderTeamStaff(client) {
   const target = document.querySelector('[data-team-staff-list]');
   if (!target) return;
+
   target.innerHTML = '<p>Loading team staff…</p>';
-  const { data, error } = await client.functions.invoke('manage-team-staff', {
-    body: { action: 'public_list', team_slug: teamSlug, age_group: ageGroup }
-  });
-  if (error || data?.error) { target.innerHTML = '<p class="private-team-empty">Team staff could not be loaded.</p>'; return; }
-  const staff = Array.isArray(data?.staff) ? data.staff : [];
-  const unique = [...new Map(staff.map(person => [`${person.display_name}|${person.staff_role}|${person.age_group || 'all'}`, person])).values()];
-  const labels = { head_coach: 'Head Coach', assistant_coach: 'Assistant Coach', team_manager: 'Team Manager', team_staff: 'Team Staff' };
-  if (!unique.length) { target.innerHTML = '<p class="private-team-empty">No active staff assignments are listed for this age group.</p>'; return; }
-  target.innerHTML = unique.map(person => `<article class="team-staff-card"><h4>${esc(person.display_name || 'Team Staff')}</h4><p>${esc(labels[person.staff_role] || 'Team Staff')}</p></article>`).join('');
+
+  let timeoutId;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timeoutId = window.setTimeout(
+        () => reject(new Error('The staff directory request timed out.')),
+        12000
+      );
+    });
+
+    const request = client.functions.invoke('manage-team-staff', {
+      body: {
+        action: 'public_list',
+        team_slug: teamSlug,
+        age_group: ageGroup
+      }
+    });
+
+    const { data, error } = await Promise.race([request, timeout]);
+    window.clearTimeout(timeoutId);
+
+    if (error) {
+      console.error('Team staff request failed:', error);
+      target.innerHTML = '<p class="private-team-empty">Team staff could not be loaded. Please refresh the page or contact the academy.</p>';
+      return;
+    }
+
+    if (data?.error) {
+      console.error('Team staff service returned an error:', data.error);
+      target.innerHTML = `<p class="private-team-empty">${esc(data.error)}</p>`;
+      return;
+    }
+
+    const staff = Array.isArray(data?.staff) ? data.staff : [];
+    const unique = [...new Map(
+      staff.map(person => [
+        `${person.display_name}|${person.staff_role}|${person.age_group || 'all'}`,
+        person
+      ])
+    ).values()];
+
+    const labels = {
+      head_coach: 'Head Coach',
+      assistant_coach: 'Assistant Coach',
+      team_manager: 'Team Manager',
+      team_staff: 'Team Staff'
+    };
+
+    if (!unique.length) {
+      target.innerHTML = '<p class="private-team-empty">No active staff assignments are listed for this age group.</p>';
+      return;
+    }
+
+    target.innerHTML = unique.map(person => `
+      <article class="team-staff-card">
+        <h4>${esc(person.display_name || 'Team Staff')}</h4>
+        <p>${esc(labels[person.staff_role] || 'Team Staff')}</p>
+      </article>
+    `).join('');
+  } catch (error) {
+    window.clearTimeout(timeoutId);
+    console.error('Unable to render team staff:', error);
+    target.innerHTML = `<p class="private-team-empty">${esc(error?.message || 'Team staff could not be loaded. Please refresh the page.')}</p>`;
+  }
 }
 
 function renderRoster(data) {
@@ -154,11 +212,7 @@ function resetScheduleForm(){ if(!scheduleForm)return; scheduleForm.reset(); sch
 function editScheduleEvent(id){ const event=allEvents.find(item=>item.id===id); if(!event)return; const f=scheduleForm.elements; ['id','title','event_type','event_date','start_time','end_time','location','details'].forEach(key=>{f.namedItem(key).value=event[key]||'';}); scheduleForm.querySelector('[data-schedule-save]').textContent='SAVE CHANGES'; scheduleForm.querySelector('[data-schedule-cancel]').hidden=false; scheduleForm.scrollIntoView({behavior:'smooth',block:'center'}); }
 async function deleteScheduleEvent(id){ const event=allEvents.find(item=>item.id===id); if(!event||!confirm(`Delete “${event.title}” from this team schedule?`))return; const {error}=await scheduleClient.from('team_schedule_events').delete().eq('id',id).eq('team_slug',teamSlug).eq('age_group',ageGroup); if(error){scheduleNotice(error.message,true);return;} scheduleNotice('Schedule event deleted.'); await loadSchedule(scheduleClient); }
 if(scheduleForm){ scheduleForm.addEventListener('submit',async event=>{event.preventDefault();if(!scheduleCanManage)return;const f=new FormData(scheduleForm);const id=String(f.get('id')||'');const payload={team_slug:teamSlug,age_group:ageGroup,title:String(f.get('title')||'').trim(),event_type:String(f.get('event_type')||'Other'),event_date:String(f.get('event_date')||''),start_time:f.get('start_time')||null,end_time:f.get('end_time')||null,location:String(f.get('location')||'').trim()||null,details:String(f.get('details')||'').trim()||null,updated_at:new Date().toISOString()};if(payload.start_time&&payload.end_time&&payload.end_time<=payload.start_time){scheduleNotice('End time must be later than start time. For an event crossing midnight, leave the end time blank and explain it in Details.',true);return;}if(!id)payload.created_by=(await scheduleClient.auth.getUser()).data.user.id;const button=scheduleForm.querySelector('[data-schedule-save]');button.disabled=true;try{const result=id?await scheduleClient.from('team_schedule_events').update(payload).eq('id',id).eq('team_slug',teamSlug).eq('age_group',ageGroup):await scheduleClient.from('team_schedule_events').insert(payload);if(result.error)throw result.error;scheduleNotice(id?'Schedule event updated.':'Schedule event added.');resetScheduleForm();await loadSchedule(scheduleClient);}catch(error){scheduleNotice(error.message||'The event could not be saved.',true);}finally{button.disabled=false;}});scheduleForm.querySelector('[data-schedule-cancel]').addEventListener('click',()=>{resetScheduleForm();scheduleNotice('Edit cancelled.');}); }
-document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()-1,1);loadSchedule(clientRef);});
-document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,1);loadSchedule(clientRef);});
-document.querySelector('[data-calendar-today]')?.addEventListener('click',()=>{currentMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);loadSchedule(clientRef);});
-let clientRef;
-const originalInitialize=initialize;
-const initWithClient=async()=>{const configured=window.KHA_SUPABASE_URL?.startsWith('https://')&&window.KHA_SUPABASE_PUBLISHABLE_KEY; if(configured) clientRef=createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY); await originalInitialize();};
-initialize = initWithClient;
+document.querySelector('[data-calendar-prev]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()-1,1);if (clientRef) loadSchedule(clientRef);});
+document.querySelector('[data-calendar-next]')?.addEventListener('click',()=>{currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,1);if (clientRef) loadSchedule(clientRef);});
+document.querySelector('[data-calendar-today]')?.addEventListener('click',()=>{currentMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);if (clientRef) loadSchedule(clientRef);});
 initialize();
