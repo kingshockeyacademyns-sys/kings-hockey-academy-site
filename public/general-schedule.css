@@ -164,3 +164,53 @@
   .schedule-hero{padding:42px 5% 32px;min-height:0}
   .schedule-hero-mark{right:-4%;top:8px;font-size:clamp(82px,22vw,140px)}
 }
+
+
+/* Match the standard interior-page title panel exactly. */
+.general-schedule-page .schedule-hero.page-hero {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-height: 0 !important;
+  height: auto;
+  padding: var(--kha-title-pad-top, 42px) max(6%, calc((100% - 1160px) / 2)) var(--kha-title-pad-bottom, 32px) !important;
+  background: var(--black);
+  color: var(--cream);
+}
+.general-schedule-page .schedule-hero.page-hero > div:first-child {
+  max-width: 720px;
+}
+.general-schedule-page .schedule-hero.page-hero .eyebrow {
+  color: #d9ad4b;
+  margin-bottom: 14px;
+}
+.general-schedule-page .schedule-hero.page-hero .eyebrow span {
+  background: #d9ad4b;
+}
+.general-schedule-page .schedule-hero.page-hero h1 {
+  color: var(--cream);
+  font-size: var(--kha-title-heading-size, clamp(42px, 6vw, 72px));
+  line-height: .9;
+  letter-spacing: -.045em;
+}
+.general-schedule-page .schedule-hero.page-hero .lead {
+  max-width: 430px;
+  margin: 14px 0 0;
+  color: #c5bfae;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.general-schedule-page .schedule-hero-mark { display: none !important; }
+@media (max-width: 620px) {
+  .general-schedule-page .schedule-hero.page-hero {
+    padding: var(--kha-title-pad-top, 34px) 6% var(--kha-title-pad-bottom, 26px) !important;
+  }
+  .general-schedule-page .schedule-hero.page-hero h1 {
+    font-size: var(--kha-title-heading-size, clamp(34px, 9vw, 48px));
+  }
+  .general-schedule-page .schedule-hero.page-hero .lead {
+    max-width: min(100%, 420px);
+    font-size: 13px;
+  }
+}
