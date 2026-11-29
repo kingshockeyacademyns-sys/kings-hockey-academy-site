@@ -340,3 +340,18 @@
   .menu-bar .main-nav{position:relative;padding-bottom:24px;}
   .menu-bar .main-nav .nav-account-link{position:absolute;right:0;top:42px;height:22px;max-width:140px;margin-left:0;}
 }
+
+/* Stage 4: edit existing general-schedule sessions */
+.schedule-session-edit-form{grid-column:1/-1;padding:14px 16px;margin:0 0 8px;background:#f8f6f0;border:1px solid #d9cfb8;border-top:0}
+.schedule-session-edit-form[hidden]{display:none!important}
+.schedule-session-edit-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.schedule-session-edit-fields label{display:grid;gap:5px;color:#655f54;font-size:9px;font-weight:700}
+.schedule-session-edit-fields input{width:100%;min-width:0;padding:9px;border:1px solid #d8d2c5;background:#fff;color:#25251f;font:inherit}
+.schedule-session-edit-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.schedule-session-edit-actions .button{min-height:34px;padding:9px 12px;font-size:9px}
+.schedule-session-edit-message{margin:9px 0 0;padding:9px;background:#f4e9e7;color:#8a3028;font-size:10px}
+.schedule-session-edit-message[hidden]{display:none!important}
+.schedule-session-action{white-space:nowrap}
+@media(max-width:760px){.schedule-session-edit-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.schedule-session-edit-fields{grid-template-columns:1fr}.schedule-session-edit-form{padding:12px}}
+
