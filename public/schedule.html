@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="View upcoming Kings Hockey Academy programs and sessions in calendar or list view.">
+  <title>General Schedule | Kings Hockey Academy</title>
+  <link rel="stylesheet" href="styles.css?v=account-nav-1">
+  <link rel="stylesheet" href="general-schedule.css?v=1">
+</head>
+<body data-page="general-schedule">
+  <header class="site-header">
+    <div class="wrap brand-wrap">
+      <a class="brand" href="index.html" aria-label="Kings Hockey Academy home">
+        <span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span>
+      </a>
+    </div>
+  </header>
+  <div class="menu-bar">
+    <nav class="main-nav wrap" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="about.html">About</a>
+      <div class="nav-dropdown">
+        <a href="teams.html">Teams</a>
+        <button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button>
+        <div class="nav-submenu">
+          <a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a>
+          <a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a>
+          <a href="teams/quebec-predators.html">Quebec Predators</a>
+          <a href="teams/montreal-sentinels.html">Montreal Sentinels</a>
+        </div>
+      </div>
+      <a class="is-current" href="schedule.html" aria-current="page">Schedule</a>
+      <a class="nav-register" href="registration.html">Registration</a>
+      <a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a>
+    </nav>
+  </div>
+
+  <main class="general-schedule-page">
+    <section class="schedule-hero wrap">
+      <div>
+        <p class="eyebrow dark"><span></span> KINGS HOCKEY ACADEMY</p>
+        <h1>GENERAL <em>SCHEDULE.</em></h1>
+        <p>Explore upcoming academy programs and sessions. Choose the calendar or list view that works best for you.</p>
+      </div>
+      <div class="schedule-hero-mark" aria-hidden="true">KHA</div>
+    </section>
+
+    <section class="schedule-shell wrap" aria-label="Public program schedule">
+      <div class="schedule-toolbar">
+        <div class="schedule-view-switch" role="group" aria-label="Choose schedule view">
+          <button type="button" class="is-active" data-view-choice="calendar" aria-pressed="true">MONTHLY CALENDAR</button>
+          <button type="button" data-view-choice="list" aria-pressed="false">LIST VIEW</button>
+        </div>
+        <div class="schedule-filters">
+          <label>PROGRAM
+            <select data-filter-program><option value="all">All programs</option></select>
+          </label>
+          <label>AGE GROUP
+            <select data-filter-age><option value="all">All age groups</option></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="schedule-status" data-schedule-status role="status" aria-live="polite">Loading approved programs…</div>
+
+      <div class="schedule-calendar-layout" data-calendar-view hidden>
+        <aside class="schedule-sidebar">
+          <div class="mini-calendar-card">
+            <div class="mini-calendar-heading">
+              <strong data-mini-month-label>Month</strong>
+              <div><button type="button" data-mini-prev aria-label="Previous month">‹</button><button type="button" data-mini-next aria-label="Next month">›</button></div>
+            </div>
+            <div class="mini-calendar-grid mini-calendar-weekdays" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+            <div class="mini-calendar-grid" data-mini-calendar></div>
+          </div>
+          <div class="schedule-sidebar-note"><span class="schedule-note-icon">✳</span><strong>Find your next session.</strong><p>Select a date to see the programs scheduled at the rink.</p></div>
+          <div class="schedule-legend"><span class="legend-dot"></span> Approved academy sessions</div>
+        </aside>
+
+        <section class="month-calendar" aria-label="Monthly calendar">
+          <div class="month-calendar-heading">
+            <div><p class="eyebrow dark">PROGRAM CALENDAR</p><h2 data-month-label>Month Year</h2></div>
+            <div class="month-calendar-actions"><button type="button" data-month-today>Today</button><button type="button" data-month-prev aria-label="Previous month">‹</button><button type="button" data-month-next aria-label="Next month">›</button></div>
+          </div>
+          <div class="month-grid month-weekdays" aria-hidden="true"><span>Sunday</span><span>Monday</span><span>Tuesday</span><span>Wednesday</span><span>Thursday</span><span>Friday</span><span>Saturday</span></div>
+          <div class="month-grid" data-month-grid></div>
+          <section class="selected-day-panel" data-selected-day-panel aria-live="polite">
+            <div class="selected-day-heading"><div><p class="eyebrow dark">SELECTED DATE</p><h3 data-selected-day-title>Select a date</h3></div><span data-selected-day-count></span></div>
+            <div data-selected-day-events><p class="schedule-empty-inline">Choose a date on the calendar to see its sessions.</p></div>
+          </section>
+        </section>
+      </div>
+
+      <section class="schedule-list-view" data-list-view hidden aria-label="Upcoming sessions list">
+        <div class="list-view-heading"><div><p class="eyebrow dark">UPCOMING SESSIONS</p><h2>What’s coming up.</h2></div><p data-list-count></p></div>
+        <div class="schedule-list" data-schedule-list></div>
+      </section>
+
+      <div class="schedule-empty" data-schedule-empty hidden>
+        <span>✳</span>
+        <h2>No approved sessions yet.</h2>
+        <p>New academy sessions will appear here once they have been approved for the General Schedule.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="schedule-detail-dialog" data-session-dialog aria-labelledby="session-dialog-title">
+    <button class="schedule-dialog-close" type="button" data-dialog-close aria-label="Close details">×</button>
+    <p class="eyebrow dark">PROGRAM SESSION</p>
+    <h2 id="session-dialog-title" data-dialog-title>Session details</h2>
+    <p class="schedule-dialog-date" data-dialog-date></p>
+    <div class="schedule-dialog-facts" data-dialog-facts></div>
+    <p class="schedule-dialog-description" data-dialog-description></p>
+    <div class="schedule-dialog-actions" data-dialog-actions></div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="wrap footer-main">
+      <div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div>
+      <div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div>
+      <div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a><a class="footer-question" href="contact.html">ASK A GENERAL QUESTION ↗</a></div>
+    </div>
+  </footer>
+
+  <script src="supabase-config.js"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+  <script type="module" src="js/general-schedule.js?v=1"></script>
+</body>
+</html>
