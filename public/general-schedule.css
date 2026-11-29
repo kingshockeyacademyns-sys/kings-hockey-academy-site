@@ -29,6 +29,7 @@
 .mini-calendar-grid span{display:grid;place-items:center;min-width:0;aspect-ratio:1;color:#8a8375;font-size:9px}
 .mini-calendar-grid button{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;border:0;background:transparent;color:#343025;font:10px var(--sans);cursor:pointer}
 .mini-calendar-grid button.has-sessions:after{position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:#b98724;content:""}
+.mini-calendar-grid button.has-past-sessions:not(.has-upcoming-sessions):after{background:#b8b6af}
 .mini-calendar-grid button.is-selected{background:var(--black);color:var(--gold-light)}
 .mini-calendar-grid button.is-today{outline:1px solid #b98724;outline-offset:-2px}
 .mini-calendar-grid button.is-outside{color:#b9b2a5}
@@ -50,11 +51,18 @@
 .month-day:hover,.month-day:focus-visible{background:#faf7ee;outline:2px solid #b98724;outline-offset:-2px}
 .month-day.is-outside{background:#f8f6f0;color:#b8b1a4}
 .month-day.is-selected{box-shadow:inset 0 0 0 2px #b98724;background:#fcf8ed}
+.month-day.is-today{z-index:1;outline:2px solid #b98724;outline-offset:-2px}
+.month-day.is-past.has-past-sessions .month-day-number{color:#9a978f}
 .month-day-number{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:#514b3c;font-size:10px}
 .month-day.is-today .month-day-number span:first-child{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--black);color:var(--gold-light)}
 .month-day-events{display:grid;gap:4px}
 .month-event-chip{display:block;overflow:hidden;padding:5px 6px;border-left:2px solid #b98724;background:#f1eddf;color:#393427;font-size:8px;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
 .month-event-chip small{display:block;margin-top:2px;color:#746f63;font-size:7px}
+.month-event-chip.is-past{border-left-color:#aaa79f;background:#eeede9;color:#89867e}
+.month-event-chip.is-past small{color:#96938b}
+.month-event-chip.is-upcoming{border-left-color:#b98724;background:#f1eddf;color:#393427}
+.month-event-chip.is-today{border-left:3px solid #9b6d12;background:#f4e4b8;color:#211b0e;font-weight:700}
+.month-event-chip.is-today small{color:#6f5018}
 .month-event-more{color:#8a6b2b;font-size:8px;font-weight:700}
 .selected-day-panel{margin-top:20px;padding:17px 18px;border:1px solid #e5dfd1;background:#f8f6f0}
 .selected-day-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}
