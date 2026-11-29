@@ -109,3 +109,35 @@
 @media(max-width:900px){.schedule-calendar-layout{grid-template-columns:190px minmax(0,1fr);gap:14px}.month-day{min-height:100px;padding:6px 5px}.month-event-chip{font-size:7px}.schedule-shell{padding:18px}}
 @media(max-width:700px){.schedule-hero{padding:46px 0 30px}.schedule-toolbar{align-items:stretch;flex-direction:column}.schedule-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.schedule-filters select{min-width:0;max-width:none;width:100%}.schedule-calendar-layout{grid-template-columns:1fr}.schedule-sidebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.schedule-legend{grid-column:1/-1}.schedule-sidebar-note{min-height:100%;display:flex;flex-direction:column;justify-content:center}.month-day{min-height:68px;padding:5px 2px}.month-day-number{justify-content:center;margin:0}.month-day-number span:last-child{display:none}.month-event-chip{display:none}.month-event-more{display:block;margin-top:5px;text-align:center;font-size:7px}.month-day.has-session-indicator:after{display:block;width:5px;height:5px;margin:4px auto 0;border-radius:50%;background:#b98724;content:""}.month-weekdays span{min-height:30px;font-size:7px}.month-calendar-heading h2{font-size:26px}.selected-day-event{grid-template-columns:70px minmax(0,1fr);gap:9px}.selected-day-event .schedule-small-button{grid-column:2;justify-self:start}.schedule-list-item{grid-template-columns:56px minmax(0,1fr);gap:12px}.schedule-list-date{min-height:56px}.schedule-list-date strong{font-size:25px}.schedule-list-actions{grid-column:2;justify-content:flex-start}.schedule-list-copy h3{font-size:17px}.schedule-shell{padding:14px}}
 @media(max-width:420px){.schedule-sidebar{grid-template-columns:1fr}.schedule-sidebar-note{min-height:0}.schedule-detail-dialog{padding:27px 20px}.schedule-dialog-facts{grid-template-columns:1fr 1fr}.month-calendar-actions [data-month-today]{padding:0 8px}.month-calendar-actions button{width:27px;height:27px}}
+
+
+/* Explicit status styling: keep global site button/span styles from overriding session state. */
+.general-schedule-page .month-event-chip.is-past {
+  border-left-color: #aaa79f !important;
+  background: #eeede9 !important;
+  color: #89867e !important;
+  font-weight: 400 !important;
+}
+.general-schedule-page .month-event-chip.is-past small {
+  color: #96938b !important;
+}
+.general-schedule-page .month-event-chip.is-upcoming {
+  border-left-color: #b98724 !important;
+  background: #f1eddf !important;
+  color: #393427 !important;
+}
+.general-schedule-page .month-event-chip.is-today {
+  border-left: 3px solid #9b6d12 !important;
+  background: #f4e4b8 !important;
+  color: #211b0e !important;
+  font-weight: 700 !important;
+}
+.general-schedule-page .mini-calendar-grid button.has-past-sessions:not(.has-upcoming-sessions)::after {
+  background: #aaa79f !important;
+}
+.general-schedule-page .month-day.is-past.has-past-sessions .month-day-number {
+  color: #9a978f !important;
+}
+.general-schedule-page .month-day.is-past.has-past-sessions::after {
+  background: #aaa79f !important;
+}
