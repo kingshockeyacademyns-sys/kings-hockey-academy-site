@@ -369,10 +369,16 @@ async function loadProgramSessionManager(panel, programId) {
 
   panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async () => {
     if (!confirm('Permanently delete this session?')) return;
+    const scrollPosition = window.scrollY;
+    button.disabled = true;
     const { error: deleteError } = await client.from('program_sessions').delete().eq('id', button.dataset.sessionDelete);
-    if (deleteError) return setProgramMessage(deleteError.message, 'error');
+    if (deleteError) {
+      button.disabled = false;
+      return setProgramMessage(deleteError.message, 'error');
+    }
     await loadProgramSessionManager(panel, programId);
-    await loadPrograms();
+    setProgramMessage('Session deleted successfully.');
+    window.scrollTo({ top: scrollPosition, behavior: 'instant' });
   }));
 
   const recurringForm = panel.querySelector('[data-recurring-session-form]');
