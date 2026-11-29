@@ -244,7 +244,28 @@ async function loadProgramSessionManager(panel, programId) {
   if (!data?.length) {
     list.innerHTML = '<p class="schedule-admin-empty">No calendar sessions have been added yet.</p>';
   } else {
-    list.innerHTML = `<div class="schedule-session-table">
+    const recurringSeries = new Map();
+    data.filter(session => session.series_id).forEach(session => {
+      if (!recurringSeries.has(session.series_id)) recurringSeries.set(session.series_id, []);
+      recurringSeries.get(session.series_id).push(session);
+    });
+    const seriesControls = [...recurringSeries.entries()].map(([seriesId, sessions]) => {
+      const standardSessions = sessions.filter(session => session.series_override !== true);
+      const individuallyEditedCount = sessions.length - standardSessions.length;
+      const allStandardCancelled = standardSessions.length > 0 && standardSessions.every(session => session.is_cancelled);
+      const sessionCount = sessions.length;
+      const dateRange = `${formatSessionDate(sessions[0].session_date)} – ${formatSessionDate(sessions[sessions.length - 1].session_date)}`;
+      return `<section class="schedule-series-bulk-card" data-series-bulk-card="${esc(seriesId)}">
+        <div class="schedule-series-bulk-summary"><strong>Recurring series</strong><span>${sessionCount} session${sessionCount === 1 ? '' : 's'} · ${sessions.filter(session => !session.is_cancelled).length} scheduled · ${sessions.filter(session => session.is_cancelled).length} cancelled</span><small>${esc(dateRange)}${individuallyEditedCount ? ` · ${individuallyEditedCount} individually edited` : ''}</small></div>
+        <div class="schedule-series-bulk-actions">
+          <label><input type="checkbox" data-series-include-overrides="${esc(seriesId)}"> Include individually edited sessions</label>
+          <small class="schedule-series-bulk-status"></small>
+          <button type="button" class="schedule-series-bulk-button" data-series-bulk-toggle="${esc(seriesId)}">${allStandardCancelled ? 'RESTORE ENTIRE SERIES' : 'CANCEL ENTIRE SERIES'}</button>
+        </div>
+      </section>`;
+    }).join('');
+
+    list.innerHTML = `${seriesControls ? `<div class="schedule-series-bulk-list"><h6>RECURRING SERIES ACTIONS</h6>${seriesControls}</div>` : ''}<div class="schedule-session-table">
       <div class="schedule-session-heading"><span>DATE</span><span>TIME</span><span>LOCATION</span><span>STATUS / ACTION</span></div>
       ${data.map(session => `
         <div class="schedule-session-row ${session.is_cancelled ? 'is-cancelled' : ''}">
@@ -281,6 +302,69 @@ async function loadProgramSessionManager(panel, programId) {
       `).join('')}
     </div>`;
   }
+
+  panel.querySelectorAll('[data-series-bulk-card]').forEach(card => {
+    const seriesId = card.dataset.seriesBulkCard;
+    const includeOverrides = card.querySelector(`[data-series-include-overrides="${CSS.escape(seriesId)}"]`);
+    const actionButton = card.querySelector(`[data-series-bulk-toggle="${CSS.escape(seriesId)}"]`);
+    const seriesSessions = data.filter(session => session.series_id === seriesId);
+
+    const syncBulkAction = () => {
+      const eligible = includeOverrides?.checked
+        ? seriesSessions
+        : seriesSessions.filter(session => session.series_override !== true);
+      const shouldCancel = eligible.some(session => !session.is_cancelled);
+      if (actionButton) {
+        actionButton.disabled = eligible.length === 0;
+        actionButton.dataset.nextCancelled = String(shouldCancel);
+        actionButton.textContent = shouldCancel ? 'CANCEL ENTIRE SERIES' : 'RESTORE ENTIRE SERIES';
+      }
+      const status = card.querySelector('.schedule-series-bulk-status');
+      if (status) status.textContent = eligible.length
+        ? `${eligible.length} session${eligible.length === 1 ? '' : 's'} selected for this action.`
+        : 'All sessions are individually edited. Select the checkbox to include them.';
+    };
+
+    includeOverrides?.addEventListener('change', syncBulkAction);
+    syncBulkAction();
+
+    actionButton?.addEventListener('click', async () => {
+      const includeEdited = Boolean(includeOverrides?.checked);
+      const eligible = includeEdited
+        ? seriesSessions
+        : seriesSessions.filter(session => session.series_override !== true);
+      if (!eligible.length) return;
+      const nextCancelled = actionButton.dataset.nextCancelled === 'true';
+      const actionLabel = nextCancelled ? 'cancel' : 'restore';
+      const overrideNote = includeEdited
+        ? 'This will include individually edited sessions.'
+        : 'Individually edited sessions will be left unchanged.';
+      if (!confirm(`Are you sure you want to ${actionLabel} ${eligible.length} session${eligible.length === 1 ? '' : 's'} in this recurring series?\n\n${overrideNote}`)) return;
+
+      const scrollPosition = window.scrollY;
+      actionButton.disabled = true;
+      actionButton.textContent = nextCancelled ? 'CANCELLING…' : 'RESTORING…';
+      let updateQuery = client.from('program_sessions')
+        .update({ is_cancelled: nextCancelled })
+        .eq('program_id', programId)
+        .eq('series_id', seriesId);
+      if (!includeEdited) updateQuery = updateQuery.or('series_override.eq.false,series_override.is.null');
+      const { data: updatedRows, error: bulkError } = await updateQuery.select('id');
+
+      if (bulkError) {
+        actionButton.disabled = false;
+        actionButton.textContent = nextCancelled ? 'CANCEL ENTIRE SERIES' : 'RESTORE ENTIRE SERIES';
+        return setProgramMessage(bulkError.message || 'The recurring series could not be updated.', 'error');
+      }
+
+      const changedCount = updatedRows?.length || 0;
+      setProgramMessage(changedCount
+        ? `${changedCount} session${changedCount === 1 ? '' : 's'} ${nextCancelled ? 'cancelled' : 'restored'} successfully${includeEdited ? ', including individually edited sessions' : '. Individually edited sessions were left unchanged.'}`
+        : 'No sessions needed to be changed.');
+      await loadProgramSessionManager(panel, programId);
+      window.scrollTo({ top: scrollPosition, behavior: 'instant' });
+    });
+  });
 
   panel.querySelectorAll('[data-session-edit-toggle]').forEach(button => button.addEventListener('click', () => {
     const form = panel.querySelector(`[data-session-edit-form="${CSS.escape(button.dataset.sessionEditToggle)}"]`);
@@ -359,12 +443,22 @@ async function loadProgramSessionManager(panel, programId) {
   });
 
   panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async () => {
+    const session = data.find(item => item.id === button.dataset.sessionCancel);
+    const update = { is_cancelled: button.dataset.nextCancelled === 'true' };
+    // A one-session change within a recurring series is an intentional override.
+    if (session?.series_id) update.series_override = true;
+    button.disabled = true;
     const { error: updateError } = await client.from('program_sessions')
-      .update({ is_cancelled: button.dataset.nextCancelled === 'true' })
+      .update(update)
       .eq('id', button.dataset.sessionCancel);
-    if (updateError) return setProgramMessage(updateError.message, 'error');
+    if (updateError) {
+      button.disabled = false;
+      return setProgramMessage(updateError.message, 'error');
+    }
+    setProgramMessage(update.is_cancelled ? 'Session cancelled.' : 'Session restored.');
+    const scrollPosition = window.scrollY;
     await loadProgramSessionManager(panel, programId);
-    await loadPrograms();
+    window.scrollTo({ top: scrollPosition, behavior: 'instant' });
   }));
 
   panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async () => {
