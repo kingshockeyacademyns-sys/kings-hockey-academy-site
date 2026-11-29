@@ -228,6 +228,19 @@ function formatSessionTime(value) {
   return new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
 }
 
+async function refreshProgramSessionManager(panel, programId) {
+  // Refresh only the session list. Rebuilding all program cards with loadPrograms()
+  // collapses the currently open schedule manager and returns the admin to the top.
+  if (!panel || !panel.isConnected) return;
+  const card = panel.closest('[data-program-card]');
+  const manageButton = card?.querySelector('[data-manage-program-schedule]');
+  panel.hidden = false;
+  if (manageButton) manageButton.textContent = 'Hide schedule manager';
+  const scrollPosition = window.scrollY;
+  await loadProgramSessionManager(panel, programId);
+  window.scrollTo({ top: scrollPosition, behavior: 'instant' });
+}
+
 async function loadProgramSessionManager(panel, programId) {
   const list = panel.querySelector('[data-program-session-list]');
   list.innerHTML = '<p>Loading sessions…</p>';
@@ -328,7 +341,9 @@ async function loadProgramSessionManager(panel, programId) {
     includeOverrides?.addEventListener('change', syncBulkAction);
     syncBulkAction();
 
-    actionButton?.addEventListener('click', async () => {
+    actionButton?.addEventListener('click', async event => {
+      event.preventDefault();
+      event.stopPropagation();
       const includeEdited = Boolean(includeOverrides?.checked);
       const eligible = includeEdited
         ? seriesSessions
@@ -341,7 +356,6 @@ async function loadProgramSessionManager(panel, programId) {
         : 'Individually edited sessions will be left unchanged.';
       if (!confirm(`Are you sure you want to ${actionLabel} ${eligible.length} session${eligible.length === 1 ? '' : 's'} in this recurring series?\n\n${overrideNote}`)) return;
 
-      const scrollPosition = window.scrollY;
       actionButton.disabled = true;
       actionButton.textContent = nextCancelled ? 'CANCELLING…' : 'RESTORING…';
       let updateQuery = client.from('program_sessions')
@@ -361,8 +375,7 @@ async function loadProgramSessionManager(panel, programId) {
       setProgramMessage(changedCount
         ? `${changedCount} session${changedCount === 1 ? '' : 's'} ${nextCancelled ? 'cancelled' : 'restored'} successfully${includeEdited ? ', including individually edited sessions' : '. Individually edited sessions were left unchanged.'}`
         : 'No sessions needed to be changed.');
-      await loadProgramSessionManager(panel, programId);
-      window.scrollTo({ top: scrollPosition, behavior: 'instant' });
+      await refreshProgramSessionManager(panel, programId);
     });
   });
 
@@ -437,12 +450,13 @@ async function loadProgramSessionManager(panel, programId) {
 
       const scopeLabel = values.scope === 'series' ? 'recurring series' : values.scope === 'following' ? 'this and following sessions' : 'session';
       setProgramMessage(`Updated ${scopeLabel} successfully.`);
-      await loadProgramSessionManager(panel, programId);
-      await loadPrograms();
+      await refreshProgramSessionManager(panel, programId);
     });
   });
 
-  panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async () => {
+  panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
     const session = data.find(item => item.id === button.dataset.sessionCancel);
     const update = { is_cancelled: button.dataset.nextCancelled === 'true' };
     // A one-session change within a recurring series is an intentional override.
@@ -456,23 +470,21 @@ async function loadProgramSessionManager(panel, programId) {
       return setProgramMessage(updateError.message, 'error');
     }
     setProgramMessage(update.is_cancelled ? 'Session cancelled.' : 'Session restored.');
-    const scrollPosition = window.scrollY;
-    await loadProgramSessionManager(panel, programId);
-    window.scrollTo({ top: scrollPosition, behavior: 'instant' });
+    await refreshProgramSessionManager(panel, programId);
   }));
 
-  panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async () => {
+  panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
     if (!confirm('Permanently delete this session?')) return;
-    const scrollPosition = window.scrollY;
     button.disabled = true;
     const { error: deleteError } = await client.from('program_sessions').delete().eq('id', button.dataset.sessionDelete);
     if (deleteError) {
       button.disabled = false;
       return setProgramMessage(deleteError.message, 'error');
     }
-    await loadProgramSessionManager(panel, programId);
+    await refreshProgramSessionManager(panel, programId);
     setProgramMessage('Session deleted successfully.');
-    window.scrollTo({ top: scrollPosition, behavior: 'instant' });
   }));
 
   const recurringForm = panel.querySelector('[data-recurring-session-form]');
@@ -504,8 +516,7 @@ async function loadProgramSessionManager(panel, programId) {
     if (insertError) return setProgramMessage(insertError.message, 'error');
     setProgramMessage(`${sessions.length} recurring session date${sessions.length === 1 ? '' : 's'} processed. Existing matching sessions were left unchanged.`);
     form.reset();
-    await loadProgramSessionManager(panel, programId);
-    await loadPrograms();
+    await refreshProgramSessionManager(panel, programId);
   };
 
   const singleForm = panel.querySelector('[data-single-session-form]');
@@ -523,8 +534,7 @@ async function loadProgramSessionManager(panel, programId) {
     if (insertError) return setProgramMessage(insertError.message.includes('unique_program_session') ? 'A session already exists for this program at that date and start time.' : insertError.message, 'error');
     setProgramMessage('Individual session added.');
     form.reset();
-    await loadProgramSessionManager(panel, programId);
-    await loadPrograms();
+    await refreshProgramSessionManager(panel, programId);
   };
 }
 
