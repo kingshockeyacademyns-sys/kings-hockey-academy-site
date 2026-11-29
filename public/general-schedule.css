@@ -1,3 +1,5 @@
+/* Honour the hidden attribute even where schedule layout classes set display. */
+.general-schedule-page [hidden],.schedule-shell [hidden]{display:none !important}
 .general-schedule-page{padding:0 0 86px;background:var(--cream)}
 .schedule-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:30px;padding:62px 0 44px;overflow:hidden}
 .schedule-hero>div:first-child{position:relative;z-index:1;max-width:720px}
