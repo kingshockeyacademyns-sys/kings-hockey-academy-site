@@ -105,7 +105,11 @@ if (root) {
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const previousDays = new Date(year, month, 0).getDate();
-    const sessionDates = new Set(visibleSessions.map(session => session.session_date));
+    const sessionDates = new Map();
+    visibleSessions.forEach(session => {
+      if (!sessionDates.has(session.session_date)) sessionDates.set(session.session_date, []);
+      sessionDates.get(session.session_date).push(session);
+    });
     let html = '';
     for (let index = 0; index < 42; index++) {
       let day, date, outside = false;
@@ -113,7 +117,10 @@ if (root) {
       else if (index >= firstDay + daysInMonth) { day = index - firstDay - daysInMonth + 1; date = new Date(year, month + 1, day); outside = true; }
       else { day = index - firstDay + 1; date = new Date(year, month, day); }
       const key = dateKey(date);
-      html += `<button type="button" class="${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${sessionDates.has(key) ? 'has-sessions' : ''}" data-pick-date="${key}" aria-label="${esc(formatDate(key))}">${day}</button>`;
+      const rows = sessionDates.get(key) || [];
+      const hasPast = rows.some(session => session.session_date < todayKey);
+      const hasUpcoming = rows.some(session => session.session_date >= todayKey);
+      html += `<button type="button" class="${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${rows.length ? 'has-sessions ' : ''}${hasPast ? 'has-past-sessions ' : ''}${hasUpcoming ? 'has-upcoming-sessions' : ''}" data-pick-date="${key}" aria-label="${esc(formatDate(key))}${rows.length ? `, ${rows.length} session${rows.length === 1 ? '' : 's'}` : ''}">${day}</button>`;
     }
     miniGrid.innerHTML = html;
     miniGrid.querySelectorAll('[data-pick-date]').forEach(button => button.addEventListener('click', () => {
@@ -147,10 +154,13 @@ if (root) {
       const visible = rows.slice(0, 2);
       const chips = visible.map(session => {
         const program = getProgram(session.program_id);
-        return `<span class="month-event-chip" title="${esc(program?.title)} — ${esc(sessionTime(session))}">${esc(program?.title || 'Program')}<small>${esc(formatTime(session.start_time))}</small></span>`;
+        const sessionState = key < todayKey ? 'is-past' : key === todayKey ? 'is-today' : 'is-upcoming';
+        return `<span class="month-event-chip ${sessionState}" title="${esc(program?.title)} — ${esc(sessionTime(session))}">${esc(program?.title || 'Program')}<small>${esc(formatTime(session.start_time))}</small></span>`;
       }).join('');
       const more = rows.length > 2 ? `<span class="month-event-more">+${rows.length - 2} more</span>` : '';
-      html += `<button type="button" class="month-day ${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${rows.length ? 'has-session-indicator' : ''}" data-pick-month-date="${key}" aria-label="${esc(formatDate(key))}, ${rows.length} session${rows.length === 1 ? '' : 's'}"><span class="month-day-number"><span>${day}</span><span>${rows.length || ''}</span></span><span class="month-day-events">${chips}${more}</span></button>`;
+      const hasPast = rows.some(session => session.session_date < todayKey);
+      const hasUpcoming = rows.some(session => session.session_date >= todayKey);
+      html += `<button type="button" class="month-day ${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${rows.length ? 'has-session-indicator ' : ''}${hasPast ? 'has-past-sessions ' : ''}${hasUpcoming ? 'has-upcoming-sessions' : ''}" data-pick-month-date="${key}" aria-label="${esc(formatDate(key))}, ${rows.length} session${rows.length === 1 ? '' : 's'}"><span class="month-day-number"><span>${day}</span><span>${rows.length || ''}</span></span><span class="month-day-events">${chips}${more}</span></button>`;
     }
     monthGrid.innerHTML = html;
     monthGrid.querySelectorAll('[data-pick-month-date]').forEach(button => button.addEventListener('click', () => {
