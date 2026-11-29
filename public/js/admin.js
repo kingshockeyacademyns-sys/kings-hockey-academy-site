@@ -264,6 +264,13 @@ async function loadProgramSessionManager(panel, programId) {
             <label>Start time<input type="time" name="start_time" value="${esc(String(session.start_time || '').slice(0, 5))}" required></label>
             <label>End time<input type="time" name="end_time" value="${esc(String(session.end_time || '').slice(0, 5))}"></label>
             <label>Location<input type="text" name="location" maxlength="160" value="${esc(session.location || '')}" placeholder="Use program location"></label>
+            <label class="schedule-session-scope-field">Apply changes to
+              <select name="scope" ${session.series_id ? '' : 'disabled'}>
+                <option value="single">This session only</option>
+                ${session.series_id ? '<option value="following">This session and following sessions</option><option value="series">Entire recurring series</option>' : ''}
+              </select>
+            </label>
+            ${session.series_id ? '<label class="schedule-session-override-option" hidden><span><input type="checkbox" name="include_overrides"> Include individually edited sessions</span></label>' : '<p class="schedule-session-series-note">This is not linked to a recurring series, so only this session can be edited.</p>'}
           </div>
           <div class="schedule-session-edit-actions">
             <button type="submit" class="button button-gold">SAVE CHANGES</button>
@@ -289,53 +296,67 @@ async function loadProgramSessionManager(panel, programId) {
     if (form) form.hidden = true;
   }));
 
-  panel.querySelectorAll('[data-session-edit-form]').forEach(form => form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const values = Object.fromEntries(new FormData(form).entries());
-    const message = form.querySelector('[data-session-edit-message]');
-    const showEditError = text => {
-      if (!message) return;
-      message.textContent = text;
-      message.hidden = false;
-      message.classList.add('is-error');
-    };
-
-    if (!values.session_date || !values.start_time) {
-      return showEditError('Enter a session date and start time.');
-    }
-    if (values.end_time && values.end_time <= values.start_time) {
-      return showEditError('The end time must be later than the start time.');
+  panel.querySelectorAll('[data-session-edit-form]').forEach(form => {
+    const scopeSelect = form.querySelector('select[name="scope"]');
+    const overrideOption = form.querySelector('.schedule-session-override-option');
+    if (scopeSelect && overrideOption) {
+      scopeSelect.addEventListener('change', () => {
+        overrideOption.hidden = scopeSelect.value !== 'series';
+      });
     }
 
-    const saveButton = form.querySelector('button[type="submit"]');
-    if (saveButton) {
-      saveButton.disabled = true;
-      saveButton.textContent = 'SAVING…';
-    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form).entries());
+      const message = form.querySelector('[data-session-edit-message]');
+      const showEditError = text => {
+        if (!message) return;
+        message.textContent = text;
+        message.hidden = false;
+        message.classList.add('is-error');
+      };
 
-    const { error: updateError } = await client.from('program_sessions').update({
-      session_date: values.session_date,
-      start_time: values.start_time,
-      end_time: values.end_time || null,
-      location: values.location.trim() || null
-    }).eq('id', form.dataset.sessionEditForm);
+      if (!values.session_date || !values.start_time) {
+        return showEditError('Enter a session date and start time.');
+      }
+      if (values.end_time && values.end_time <= values.start_time) {
+        return showEditError('The end time must be later than the start time.');
+      }
 
-    if (saveButton) {
-      saveButton.disabled = false;
-      saveButton.textContent = 'SAVE CHANGES';
-    }
+      const saveButton = form.querySelector('button[type="submit"]');
+      if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.textContent = 'SAVING…';
+      }
 
-    if (updateError) {
-      const duplicate = updateError.code === '23505' || /unique_program_session|duplicate key/i.test(updateError.message || '');
-      return showEditError(duplicate
-        ? 'Another session already exists for this program on that date and start time. Choose a different date or time.'
-        : (updateError.message || 'The session could not be updated.'));
-    }
+      const { error: updateError } = await client.rpc('admin_update_program_session_scope', {
+        p_session_id: form.dataset.sessionEditForm,
+        p_scope: values.scope || 'single',
+        p_session_date: values.session_date,
+        p_start_time: values.start_time,
+        p_end_time: values.end_time || null,
+        p_location: values.location.trim() || null,
+        p_include_overrides: values.include_overrides === 'on'
+      });
 
-    setProgramMessage('Session updated successfully.');
-    await loadProgramSessionManager(panel, programId);
-    await loadPrograms();
-  }));
+      if (saveButton) {
+        saveButton.disabled = false;
+        saveButton.textContent = 'SAVE CHANGES';
+      }
+
+      if (updateError) {
+        const duplicate = updateError.code === '23505' || /unique_program_session|duplicate key/i.test(updateError.message || '');
+        return showEditError(duplicate
+          ? 'The change would create a duplicate session. No sessions were changed. Choose a different date or time.'
+          : (updateError.message || 'The session could not be updated.'));
+      }
+
+      const scopeLabel = values.scope === 'series' ? 'recurring series' : values.scope === 'following' ? 'this and following sessions' : 'session';
+      setProgramMessage(`Updated ${scopeLabel} successfully.`);
+      await loadProgramSessionManager(panel, programId);
+      await loadPrograms();
+    });
+  });
 
   panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async () => {
     const { error: updateError } = await client.from('program_sessions')
@@ -370,9 +391,10 @@ async function loadProgramSessionManager(panel, programId) {
       return setProgramMessage('Choose a valid start date and an end date on or after it.', 'error');
     }
     const sessions = [];
+    const seriesId = crypto.randomUUID();
     for (let cursor = start; cursor <= end; cursor = addDaysLocal(cursor, 1)) {
       if (weekdays.includes(cursor.getDay())) sessions.push({
-        program_id: programId, session_date: dateOnlyLocal(cursor), start_time: values.start_time,
+        program_id: programId, series_id: seriesId, session_date: dateOnlyLocal(cursor), start_time: values.start_time,
         end_time: values.end_time || null, location: values.location.trim() || null
       });
       if (sessions.length > 400) return setProgramMessage('That recurring range creates more than 400 sessions. Split it into smaller date ranges.', 'error');
