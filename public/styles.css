@@ -426,7 +426,7 @@
 
 .hero.hero-no-logo .eyebrow { margin-bottom: 14px; }
 .hero.hero-no-logo .lead { margin-top: 14px; margin-bottom: 0; }
-.hero.hero-no-logo .hero-note { margin-top: 14px; }
+/* Homepage hero-note removed to keep title panels visually consistent. */
 
 /* Admin dashboard title block: align its vertical rhythm with the public pages. */
 .admin-overview-hero {
@@ -456,20 +456,8 @@
   .hero.hero-no-logo { padding-top: 34px !important; padding-bottom: 26px !important; }
 }
 
-/* Homepage title correction: the homepage has no right-side hero artwork.
-   Remove the unused second grid column so the headline uses the same
-   available width and compact height as the Schedule title section. */
-.hero.hero-no-logo {
-  display: block;
-}
 
-.hero.hero-no-logo .hero-copy {
-  width: 100%;
-  max-width: 960px;
-}
-
-@media (max-width: 620px) {
-  .hero.hero-no-logo .hero-copy {
-    max-width: 100%;
-  }
-}
+/* Homepage title consistency: use the same single-column title treatment as interior pages. */
+.hero.hero-no-logo { display: block; }
+.hero.hero-no-logo .hero-copy { width: 100%; max-width: 960px; }
+@media (max-width: 620px) { .hero.hero-no-logo .hero-copy { max-width: 100%; } }
