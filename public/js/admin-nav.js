@@ -1,6 +1,35 @@
 /* Shared admin navigation. Builds a complete Teams tree so every team, age group,
    roster and schedule is reachable from every admin page. */
 (() => {
+  // Normalize the authenticated admin navigation on every admin page:
+  // Dashboard is a standalone destination, never a Programs submenu item.
+  document.querySelectorAll('.admin-top-actions').forEach((actions) => {
+    const programs = actions.querySelector('.admin-program-dropdown');
+    const submenu = actions.querySelector('.admin-program-submenu');
+    submenu?.querySelectorAll('a').forEach((link) => {
+      if (/^admin-dashboard\.html(?:$|\?)/i.test(link.getAttribute('href') || '')) link.remove();
+    });
+
+    let dashboardLink = actions.querySelector('[data-admin-nav="dashboard"]');
+    if (!dashboardLink) {
+      dashboardLink = document.createElement('a');
+      dashboardLink.className = 'admin-top-link';
+      dashboardLink.dataset.adminNav = 'dashboard';
+      dashboardLink.href = 'admin-dashboard.html';
+      dashboardLink.textContent = 'DASHBOARD';
+      if (programs) actions.insertBefore(dashboardLink, programs);
+      else actions.insertBefore(dashboardLink, actions.firstChild);
+    }
+    if (window.location.pathname.split('/').pop() === 'admin-dashboard.html') {
+      dashboardLink.classList.add('is-current');
+      dashboardLink.setAttribute('aria-current', 'page');
+    } else {
+      dashboardLink.classList.remove('is-current');
+      dashboardLink.removeAttribute('aria-current');
+    }
+  });
+
+
   const teams = [
     { slug: 'nova-scotia-kings', name: 'Nova Scotia Kings' },
     { slug: 'nova-scotia-vipers', name: 'Nova Scotia Vipers' },
