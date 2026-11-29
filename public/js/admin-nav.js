@@ -21,6 +21,7 @@
       const teamUrl = `admin-team.html?team=${team.slug}`;
       const teamBlock = `<details class="admin-team-branch"><summary>${team.name}</summary><div class="admin-team-branch-content">` +
         makeLink('Team Overview', teamUrl, 'class="admin-tree-team-link"') +
+        makeLink('Tryout Registrations', `admin-tryouts.html?team=${team.slug}`, 'class="admin-tree-tryouts-link"') +
         ages.map((age) => {
           const ageUrl = `admin-team-age-group.html?team=${team.slug}&age=${age}`;
           const rosterUrl = `admin-team-roster.html?team=${team.slug}&age=${age}`;
@@ -44,7 +45,9 @@
       const page = url.pathname.split('/').pop();
       const linkTeam = url.searchParams.get('team');
       const linkAge = (url.searchParams.get('age') || '').toUpperCase();
-      if (page === pathname && linkTeam === currentTeam && linkAge === currentAge) {
+      const isTeamTryoutPage = page === 'admin-tryouts.html' && pathname === 'admin-tryouts.html' &&
+        url.searchParams.get('team') === params.get('team');
+      if ((page === pathname && linkTeam === currentTeam && linkAge === currentAge) || isTeamTryoutPage) {
         link.classList.add('active');
         link.setAttribute('aria-current', 'page');
         link.closest('details.admin-age-branch')?.setAttribute('open', '');
