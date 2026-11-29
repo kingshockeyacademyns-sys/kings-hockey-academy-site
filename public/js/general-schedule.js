@@ -78,7 +78,13 @@ if (root) {
     renderList();
     renderSelectedDay();
     const filtered = visibleSessions.length;
-    status.textContent = filtered ? `${filtered} approved session${filtered === 1 ? '' : 's'} across ${new Set(visibleSessions.map(row => row.program_id)).size} approved program${new Set(visibleSessions.map(row => row.program_id)).size === 1 ? '' : 's'}.` : 'No sessions match the selected filters.';
+    if (programs.length === 0) {
+      status.textContent = 'No approved academy sessions are currently published.';
+    } else {
+      status.textContent = filtered
+        ? `${filtered} approved session${filtered === 1 ? '' : 's'} across ${new Set(visibleSessions.map(row => row.program_id)).size} approved program${new Set(visibleSessions.map(row => row.program_id)).size === 1 ? '' : 's'}.`
+        : 'No sessions match the selected filters.';
+    }
   }
   function renderProgramFilters() {
     const sortedPrograms = [...programs].sort((a, b) => String(a.title).localeCompare(String(b.title)));
@@ -171,7 +177,10 @@ if (root) {
     const rows = visibleSessions.filter(session => session.session_date >= todayKey);
     $('[data-list-count]').textContent = `${rows.length} upcoming session${rows.length === 1 ? '' : 's'}`;
     if (!rows.length) {
-      $('[data-schedule-list]').innerHTML = '<p class="schedule-empty-inline">No sessions match your filters.</p>';
+      const message = sessions.length === 0
+        ? 'No approved academy sessions are currently published.'
+        : 'No upcoming sessions match the selected filters.';
+      $('[data-schedule-list]').innerHTML = `<p class="schedule-empty-inline">${message}</p>`;
       return;
     }
     $('[data-schedule-list]').innerHTML = rows.map(session => {
@@ -227,8 +236,18 @@ if (root) {
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   }
   async function initialize() {
+    // Wire the view controls and render an empty calendar immediately. The public
+    // schedule must remain usable even before the first program is approved.
+    wireControls();
+    renderProgramFilters();
+    setView('calendar');
+    emptyState.hidden = true;
+
     if (!client) {
       status.textContent = 'The schedule is temporarily unavailable. Please try again later.';
+      renderCalendar();
+      renderList();
+      renderSelectedDay();
       return;
     }
     try {
@@ -238,38 +257,32 @@ if (root) {
         .order('title', { ascending: true });
       if (programError) throw programError;
       programs = programRows || [];
-      if (!programs.length) {
-        status.textContent = '';
-        calendarView.hidden = true;
-        listView.hidden = true;
-        emptyState.hidden = false;
-        return;
+
+      if (programs.length) {
+        const ids = programs.map(program => program.id);
+        const { data: sessionRows, error: sessionError } = await client.from('program_sessions')
+          .select('id,program_id,session_date,start_time,end_time,location,is_cancelled')
+          .in('program_id', ids)
+          .eq('is_cancelled', false)
+          .order('session_date', { ascending: true })
+          .order('start_time', { ascending: true });
+        if (sessionError) throw sessionError;
+        sessions = (sessionRows || []).filter(row => row.session_date);
+      } else {
+        sessions = [];
       }
-      const ids = programs.map(program => program.id);
-      const { data: sessionRows, error: sessionError } = await client.from('program_sessions')
-        .select('id,program_id,session_date,start_time,end_time,location,is_cancelled')
-        .in('program_id', ids)
-        .eq('is_cancelled', false)
-        .order('session_date', { ascending: true })
-        .order('start_time', { ascending: true });
-      if (sessionError) throw sessionError;
-      sessions = (sessionRows || []).filter(row => row.session_date);
+
       renderProgramFilters();
-      wireControls();
-      emptyState.hidden = sessions.length > 0;
-      if (!sessions.length) {
-        status.textContent = 'Approved programs do not have any active sessions to display yet.';
-        calendarView.hidden = true;
-        listView.hidden = true;
-        return;
-      }
-      setView('calendar');
+      emptyState.hidden = true;
       applyFilters();
     } catch (error) {
       console.error('General Schedule could not be loaded:', error);
       status.textContent = 'We could not load the General Schedule. Please refresh the page or try again later.';
-      calendarView.hidden = true;
-      listView.hidden = true;
+      programs = [];
+      sessions = [];
+      renderCalendar();
+      renderList();
+      renderSelectedDay();
     }
   }
   initialize();
