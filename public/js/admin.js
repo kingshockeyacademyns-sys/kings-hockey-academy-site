@@ -232,29 +232,120 @@ async function loadProgramSessionManager(panel, programId) {
   const list = panel.querySelector('[data-program-session-list]');
   list.innerHTML = '<p>Loading sessions…</p>';
   const { data, error } = await client.from('program_sessions').select('*')
-    .eq('program_id', programId).order('session_date', { ascending: true }).order('start_time', { ascending: true });
+    .eq('program_id', programId)
+    .order('session_date', { ascending: true })
+    .order('start_time', { ascending: true });
+
   if (error) {
     list.innerHTML = `<p class="schedule-admin-error">${esc(error.message)}</p>`;
     return;
   }
+
   if (!data?.length) {
     list.innerHTML = '<p class="schedule-admin-empty">No calendar sessions have been added yet.</p>';
   } else {
-    list.innerHTML = `<div class="schedule-session-table"><div class="schedule-session-heading"><span>DATE</span><span>TIME</span><span>LOCATION</span><span>STATUS / ACTION</span></div>${data.map(session => `
-      <div class="schedule-session-row ${session.is_cancelled ? 'is-cancelled' : ''}">
-        <span>${esc(formatSessionDate(session.session_date))}</span>
-        <span>${esc(formatSessionTime(session.start_time))}${session.end_time ? ` – ${esc(formatSessionTime(session.end_time))}` : ''}</span>
-        <span>${esc(session.location || 'Program location')}</span>
-        <span><b>${session.is_cancelled ? 'CANCELLED' : 'SCHEDULED'}</b><button type="button" class="schedule-session-action" data-session-cancel="${esc(session.id)}" data-next-cancelled="${session.is_cancelled ? 'false' : 'true'}">${session.is_cancelled ? 'Restore' : 'Cancel'}</button><button type="button" class="schedule-session-action is-delete" data-session-delete="${esc(session.id)}">Delete</button></span>
-      </div>`).join('')}</div>`;
+    list.innerHTML = `<div class="schedule-session-table">
+      <div class="schedule-session-heading"><span>DATE</span><span>TIME</span><span>LOCATION</span><span>STATUS / ACTION</span></div>
+      ${data.map(session => `
+        <div class="schedule-session-row ${session.is_cancelled ? 'is-cancelled' : ''}">
+          <span>${esc(formatSessionDate(session.session_date))}</span>
+          <span>${esc(formatSessionTime(session.start_time))}${session.end_time ? ` – ${esc(formatSessionTime(session.end_time))}` : ''}</span>
+          <span>${esc(session.location || 'Program location')}</span>
+          <span>
+            <b>${session.is_cancelled ? 'CANCELLED' : 'SCHEDULED'}</b>
+            <button type="button" class="schedule-session-action" data-session-edit-toggle="${esc(session.id)}">Edit</button>
+            <button type="button" class="schedule-session-action" data-session-cancel="${esc(session.id)}" data-next-cancelled="${session.is_cancelled ? 'false' : 'true'}">${session.is_cancelled ? 'Restore' : 'Cancel'}</button>
+            <button type="button" class="schedule-session-action is-delete" data-session-delete="${esc(session.id)}">Delete</button>
+          </span>
+        </div>
+        <form class="schedule-session-edit-form" data-session-edit-form="${esc(session.id)}" hidden>
+          <div class="schedule-session-edit-fields">
+            <label>Date<input type="date" name="session_date" value="${esc(session.session_date)}" required></label>
+            <label>Start time<input type="time" name="start_time" value="${esc(String(session.start_time || '').slice(0, 5))}" required></label>
+            <label>End time<input type="time" name="end_time" value="${esc(String(session.end_time || '').slice(0, 5))}"></label>
+            <label>Location<input type="text" name="location" maxlength="160" value="${esc(session.location || '')}" placeholder="Use program location"></label>
+          </div>
+          <div class="schedule-session-edit-actions">
+            <button type="submit" class="button button-gold">SAVE CHANGES</button>
+            <button type="button" class="button button-light" data-session-edit-cancel="${esc(session.id)}">CANCEL EDITING</button>
+          </div>
+          <p class="schedule-session-edit-message" data-session-edit-message hidden></p>
+        </form>
+      `).join('')}
+    </div>`;
   }
 
+  panel.querySelectorAll('[data-session-edit-toggle]').forEach(button => button.addEventListener('click', () => {
+    const form = panel.querySelector(`[data-session-edit-form="${CSS.escape(button.dataset.sessionEditToggle)}"]`);
+    if (!form) return;
+    const willOpen = form.hidden;
+    panel.querySelectorAll('[data-session-edit-form]').forEach(other => { other.hidden = true; });
+    form.hidden = !willOpen;
+    if (willOpen) form.querySelector('input[name="session_date"]')?.focus();
+  }));
+
+  panel.querySelectorAll('[data-session-edit-cancel]').forEach(button => button.addEventListener('click', () => {
+    const form = panel.querySelector(`[data-session-edit-form="${CSS.escape(button.dataset.sessionEditCancel)}"]`);
+    if (form) form.hidden = true;
+  }));
+
+  panel.querySelectorAll('[data-session-edit-form]').forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form).entries());
+    const message = form.querySelector('[data-session-edit-message]');
+    const showEditError = text => {
+      if (!message) return;
+      message.textContent = text;
+      message.hidden = false;
+      message.classList.add('is-error');
+    };
+
+    if (!values.session_date || !values.start_time) {
+      return showEditError('Enter a session date and start time.');
+    }
+    if (values.end_time && values.end_time <= values.start_time) {
+      return showEditError('The end time must be later than the start time.');
+    }
+
+    const saveButton = form.querySelector('button[type="submit"]');
+    if (saveButton) {
+      saveButton.disabled = true;
+      saveButton.textContent = 'SAVING…';
+    }
+
+    const { error: updateError } = await client.from('program_sessions').update({
+      session_date: values.session_date,
+      start_time: values.start_time,
+      end_time: values.end_time || null,
+      location: values.location.trim() || null
+    }).eq('id', form.dataset.sessionEditForm);
+
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.textContent = 'SAVE CHANGES';
+    }
+
+    if (updateError) {
+      const duplicate = updateError.code === '23505' || /unique_program_session|duplicate key/i.test(updateError.message || '');
+      return showEditError(duplicate
+        ? 'Another session already exists for this program on that date and start time. Choose a different date or time.'
+        : (updateError.message || 'The session could not be updated.'));
+    }
+
+    setProgramMessage('Session updated successfully.');
+    await loadProgramSessionManager(panel, programId);
+    await loadPrograms();
+  }));
+
   panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async () => {
-    const { error: updateError } = await client.from('program_sessions').update({ is_cancelled: button.dataset.nextCancelled === 'true' }).eq('id', button.dataset.sessionCancel);
+    const { error: updateError } = await client.from('program_sessions')
+      .update({ is_cancelled: button.dataset.nextCancelled === 'true' })
+      .eq('id', button.dataset.sessionCancel);
     if (updateError) return setProgramMessage(updateError.message, 'error');
     await loadProgramSessionManager(panel, programId);
     await loadPrograms();
   }));
+
   panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async () => {
     if (!confirm('Permanently delete this session?')) return;
     const { error: deleteError } = await client.from('program_sessions').delete().eq('id', button.dataset.sessionDelete);
@@ -270,6 +361,9 @@ async function loadProgramSessionManager(panel, programId) {
     const values = Object.fromEntries(new FormData(form).entries());
     const weekdays = [...form.querySelectorAll('[name="weekdays"]:checked')].map(input => Number(input.value));
     if (!weekdays.length) return setProgramMessage('Select at least one weekday.', 'error');
+    if (values.end_time && values.end_time <= values.start_time) {
+      return setProgramMessage('The end time must be later than the start time.', 'error');
+    }
     const start = new Date(`${values.start_date}T12:00:00`);
     const end = new Date(`${values.end_date}T12:00:00`);
     if (!values.start_date || !values.end_date || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
@@ -297,6 +391,9 @@ async function loadProgramSessionManager(panel, programId) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
+    if (values.end_time && values.end_time <= values.start_time) {
+      return setProgramMessage('The end time must be later than the start time.', 'error');
+    }
     const { error: insertError } = await client.from('program_sessions').insert({
       program_id: programId, session_date: values.session_date, start_time: values.start_time,
       end_time: values.end_time || null, location: values.location.trim() || null
