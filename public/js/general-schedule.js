@@ -159,8 +159,9 @@ if (root) {
       }).join('');
       const more = rows.length > 2 ? `<span class="month-event-more">+${rows.length - 2} more</span>` : '';
       const hasPast = rows.some(session => session.session_date < todayKey);
-      const hasUpcoming = rows.some(session => session.session_date >= todayKey);
-      html += `<button type="button" class="month-day ${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${rows.length ? 'has-session-indicator ' : ''}${hasPast ? 'has-past-sessions ' : ''}${hasUpcoming ? 'has-upcoming-sessions' : ''}" data-pick-month-date="${key}" aria-label="${esc(formatDate(key))}, ${rows.length} session${rows.length === 1 ? '' : 's'}"><span class="month-day-number"><span>${day}</span><span>${rows.length || ''}</span></span><span class="month-day-events">${chips}${more}</span></button>`;
+      const hasUpcoming = rows.some(session => session.session_date > todayKey);
+      const dayState = key < todayKey ? 'is-past ' : key === todayKey ? 'is-today ' : 'is-upcoming ';
+      html += `<button type="button" class="month-day ${dayState}${outside ? 'is-outside ' : ''}${key === selectedDate ? 'is-selected ' : ''}${key === todayKey ? 'is-today ' : ''}${rows.length ? 'has-session-indicator ' : ''}${hasPast ? 'has-past-sessions ' : ''}${hasUpcoming ? 'has-upcoming-sessions' : ''}" data-pick-month-date="${key}" aria-label="${esc(formatDate(key))}, ${rows.length} session${rows.length === 1 ? '' : 's'}"><span class="month-day-number"><span>${day}</span><span>${rows.length || ''}</span></span><span class="month-day-events">${chips}${more}</span></button>`;
     }
     monthGrid.innerHTML = html;
     monthGrid.querySelectorAll('[data-pick-month-date]').forEach(button => button.addEventListener('click', () => {
