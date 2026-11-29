@@ -162,6 +162,151 @@ async function loadPrograms() {
     setProgramMessage('Program registration status updated.');
     await loadPrograms();
   }));
+
+  document.querySelectorAll('[data-program-approval]').forEach(button => button.addEventListener('click', async () => {
+    const programId = button.dataset.programApproval;
+    const nextApproved = button.dataset.nextApproved === 'true';
+    if (nextApproved) {
+      const { count, error: countError } = await client.from('program_sessions')
+        .select('id', { count: 'exact', head: true })
+        .eq('program_id', programId).eq('is_cancelled', false);
+      if (countError || !count) {
+        setProgramMessage('Add at least one active calendar session before approving this program.', 'error');
+        return;
+      }
+    }
+    const { error: approvalError } = await client.from('programs').update({
+      is_schedule_approved: nextApproved,
+      schedule_approved_at: nextApproved ? new Date().toISOString() : null
+    }).eq('id', programId);
+    if (approvalError) {
+      setProgramMessage(approvalError.message || 'The schedule approval could not be changed.', 'error');
+      return;
+    }
+    setProgramMessage(nextApproved ? 'Program approved for the General Schedule.' : 'Program removed from the General Schedule.');
+    await loadPrograms();
+  }));
+
+  document.querySelectorAll('[data-manage-program-schedule]').forEach(button => button.addEventListener('click', async () => {
+    const card = button.closest('[data-program-card]');
+    const panel = card?.querySelector('[data-program-schedule-editor]');
+    if (!panel) return;
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    button.textContent = opening ? 'Hide schedule manager' : 'Manage schedule';
+    if (opening) await loadProgramSessionManager(panel, button.dataset.manageProgramSchedule);
+  }));
+}
+
+const weekdayLabels = [
+  ['0', 'Sunday'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'],
+  ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday']
+];
+
+function dateOnlyLocal(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysLocal(date, days) {
+  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function formatSessionDate(value) {
+  if (!value) return '';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-CA', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatSessionTime(value) {
+  if (!value) return '';
+  const [hour, minute] = value.slice(0, 5).split(':').map(Number);
+  return new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+}
+
+async function loadProgramSessionManager(panel, programId) {
+  const list = panel.querySelector('[data-program-session-list]');
+  list.innerHTML = '<p>Loading sessions…</p>';
+  const { data, error } = await client.from('program_sessions').select('*')
+    .eq('program_id', programId).order('session_date', { ascending: true }).order('start_time', { ascending: true });
+  if (error) {
+    list.innerHTML = `<p class="schedule-admin-error">${esc(error.message)}</p>`;
+    return;
+  }
+  if (!data?.length) {
+    list.innerHTML = '<p class="schedule-admin-empty">No calendar sessions have been added yet.</p>';
+  } else {
+    list.innerHTML = `<div class="schedule-session-table"><div class="schedule-session-heading"><span>DATE</span><span>TIME</span><span>LOCATION</span><span>STATUS / ACTION</span></div>${data.map(session => `
+      <div class="schedule-session-row ${session.is_cancelled ? 'is-cancelled' : ''}">
+        <span>${esc(formatSessionDate(session.session_date))}</span>
+        <span>${esc(formatSessionTime(session.start_time))}${session.end_time ? ` – ${esc(formatSessionTime(session.end_time))}` : ''}</span>
+        <span>${esc(session.location || 'Program location')}</span>
+        <span><b>${session.is_cancelled ? 'CANCELLED' : 'SCHEDULED'}</b><button type="button" class="schedule-session-action" data-session-cancel="${esc(session.id)}" data-next-cancelled="${session.is_cancelled ? 'false' : 'true'}">${session.is_cancelled ? 'Restore' : 'Cancel'}</button><button type="button" class="schedule-session-action is-delete" data-session-delete="${esc(session.id)}">Delete</button></span>
+      </div>`).join('')}</div>`;
+  }
+
+  panel.querySelectorAll('[data-session-cancel]').forEach(button => button.addEventListener('click', async () => {
+    const { error: updateError } = await client.from('program_sessions').update({ is_cancelled: button.dataset.nextCancelled === 'true' }).eq('id', button.dataset.sessionCancel);
+    if (updateError) return setProgramMessage(updateError.message, 'error');
+    await loadProgramSessionManager(panel, programId);
+    await loadPrograms();
+  }));
+  panel.querySelectorAll('[data-session-delete]').forEach(button => button.addEventListener('click', async () => {
+    if (!confirm('Permanently delete this session?')) return;
+    const { error: deleteError } = await client.from('program_sessions').delete().eq('id', button.dataset.sessionDelete);
+    if (deleteError) return setProgramMessage(deleteError.message, 'error');
+    await loadProgramSessionManager(panel, programId);
+    await loadPrograms();
+  }));
+
+  const recurringForm = panel.querySelector('[data-recurring-session-form]');
+  recurringForm.onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    const weekdays = [...form.querySelectorAll('[name="weekdays"]:checked')].map(input => Number(input.value));
+    if (!weekdays.length) return setProgramMessage('Select at least one weekday.', 'error');
+    const start = new Date(`${values.start_date}T12:00:00`);
+    const end = new Date(`${values.end_date}T12:00:00`);
+    if (!values.start_date || !values.end_date || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return setProgramMessage('Choose a valid start date and an end date on or after it.', 'error');
+    }
+    const sessions = [];
+    for (let cursor = start; cursor <= end; cursor = addDaysLocal(cursor, 1)) {
+      if (weekdays.includes(cursor.getDay())) sessions.push({
+        program_id: programId, session_date: dateOnlyLocal(cursor), start_time: values.start_time,
+        end_time: values.end_time || null, location: values.location.trim() || null
+      });
+      if (sessions.length > 400) return setProgramMessage('That recurring range creates more than 400 sessions. Split it into smaller date ranges.', 'error');
+    }
+    if (!sessions.length) return setProgramMessage('No dates match the selected weekdays in that range.', 'error');
+    const { error: insertError } = await client.from('program_sessions').upsert(sessions, { onConflict: 'program_id,session_date,start_time', ignoreDuplicates: true });
+    if (insertError) return setProgramMessage(insertError.message, 'error');
+    setProgramMessage(`${sessions.length} recurring session date${sessions.length === 1 ? '' : 's'} processed. Existing matching sessions were left unchanged.`);
+    form.reset();
+    await loadProgramSessionManager(panel, programId);
+    await loadPrograms();
+  };
+
+  const singleForm = panel.querySelector('[data-single-session-form]');
+  singleForm.onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    const { error: insertError } = await client.from('program_sessions').insert({
+      program_id: programId, session_date: values.session_date, start_time: values.start_time,
+      end_time: values.end_time || null, location: values.location.trim() || null
+    });
+    if (insertError) return setProgramMessage(insertError.message.includes('unique_program_session') ? 'A session already exists for this program at that date and start time.' : insertError.message, 'error');
+    setProgramMessage('Individual session added.');
+    form.reset();
+    await loadProgramSessionManager(panel, programId);
+    await loadPrograms();
+  };
 }
 
 const waiverMessage = text => {
@@ -213,7 +358,8 @@ function programCard(program, submissionCount) {
   const closes = program.registration_closes_on ? `Registration closes ${formatProgramDate(program.registration_closes_on)}` : '';
   const perSession = singleSessionPrice(program);
   const facts = [program.dates, startDate, closes, program.session_schedule, program.session_count ? `${program.session_count} sessions` : '', program.single_session_available ? `Single sessions available${perSession === null ? ' · Add session count to calculate price' : ` · ${formatCAD(perSession)} per session`}` : '', program.location, program.age_groups, program.fee ? `Full program CAD $${Number(program.fee).toFixed(2)}` : ''].filter(Boolean);
-  return `<article class="admin-program-card"><div><span class="admin-program-status ${isOpen ? 'is-open' : ''}">${isOpen ? 'OPEN' : 'CLOSED'}</span><h3>${esc(program.title)}</h3><p>${esc(program.season || 'Program')}</p><p class="admin-program-meta">${facts.map(esc).join(' · ')}</p>${program.jersey_size_enabled ? '<small>Jersey size field included</small>' : ''}${program.jersey_number_enabled ? '<small>Jersey number field included</small>' : ''}${program.questions?.length ? `<small class="program-question-count">${program.questions.length} extra question${program.questions.length === 1 ? '' : 's'} on the form</small>` : ''}</div><div class="admin-program-actions">${action}<a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a><button class="admin-delete-button" type="button" data-program-toggle="${esc(program.id)}" data-next-state="${isOpen ? 'false' : 'true'}" data-closed-by-deadline="${closedByDeadline ? 'true' : 'false'}">${isOpen ? 'Close registration' : 'Open registration'}</button></div></article>`;
+  const scheduleApproved = Boolean(program.is_schedule_approved);
+  return `<article class="admin-program-card" data-program-card="${esc(program.id)}"><div class="admin-program-card-main"><span class="admin-program-status ${isOpen ? 'is-open' : ''}">${isOpen ? 'OPEN' : 'CLOSED'}</span><span class="admin-program-schedule-status ${scheduleApproved ? 'is-approved' : ''}">${scheduleApproved ? 'ON GENERAL SCHEDULE' : 'NOT ON GENERAL SCHEDULE'}</span><h3>${esc(program.title)}</h3><p>${esc(program.season || 'Program')}</p><p class="admin-program-meta">${facts.map(esc).join(' · ')}</p>${program.jersey_size_enabled ? '<small>Jersey size field included</small>' : ''}${program.jersey_number_enabled ? '<small>Jersey number field included</small>' : ''}${program.questions?.length ? `<small class="program-question-count">${program.questions.length} extra question${program.questions.length === 1 ? '' : 's'} on the form</small>` : ''}</div><div class="admin-program-actions">${action}<a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a><button class="admin-delete-button" type="button" data-program-toggle="${esc(program.id)}" data-next-state="${isOpen ? 'false' : 'true'}" data-closed-by-deadline="${closedByDeadline ? 'true' : 'false'}">${isOpen ? 'Close registration' : 'Open registration'}</button><button class="schedule-manage-button" type="button" data-manage-program-schedule="${esc(program.id)}">Manage schedule</button><button class="schedule-approval-button ${scheduleApproved ? 'is-approved' : ''}" type="button" data-program-approval="${esc(program.id)}" data-next-approved="${scheduleApproved ? 'false' : 'true'}">${scheduleApproved ? 'Unpublish from General Schedule' : 'Approve for General Schedule'}</button></div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
 }
 
 function localDateString() {
