@@ -4,6 +4,8 @@
 .schedule-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:30px;padding:62px 0 44px;overflow:hidden}
 .schedule-hero>div:first-child{position:relative;z-index:1;max-width:720px}
 .schedule-hero .eyebrow{margin:0 0 14px}
+.schedule-hero .schedule-hero-eyebrow{color:var(--gold)}
+.schedule-hero .schedule-hero-eyebrow>span{background:var(--gold)}
 .schedule-hero h1{margin:0;font:700 clamp(42px,6vw,72px)/.9 var(--serif);letter-spacing:-.055em}
 .schedule-hero h1 em{color:#b98724;font-style:normal}
 .schedule-hero p:last-child{max-width:610px;margin:17px 0 0;color:#746f63;font-size:13px;line-height:1.8}
