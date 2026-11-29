@@ -141,3 +141,26 @@
 .general-schedule-page .month-day.is-past.has-past-sessions::after {
   background: #aaa79f !important;
 }
+
+
+/* Public schedule title: use the same black-and-gold identity as other page heroes. */
+.schedule-hero{
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:52px max(6%,calc((100% - 1160px)/2)) 38px;
+  min-height:0;
+  background:var(--black);
+  color:var(--cream);
+}
+.schedule-hero .eyebrow,
+.schedule-hero .eyebrow.dark{color:#d9ad4b}
+.schedule-hero .eyebrow span{background:#d9ad4b}
+.schedule-hero h1{color:var(--cream)}
+.schedule-hero h1 em{color:var(--gold)}
+.schedule-hero p:last-child{color:#c5bfae}
+.schedule-hero-mark{color:rgba(217,173,75,.09)}
+@media(max-width:620px){
+  .schedule-hero{padding:42px 5% 32px;min-height:0}
+  .schedule-hero-mark{right:-4%;top:8px;font-size:clamp(82px,22vw,140px)}
+}

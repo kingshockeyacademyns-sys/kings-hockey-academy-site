@@ -372,3 +372,52 @@
 
 /* Team-specific tryout registration cards */
 .team-tryout-opportunities{padding:70px 0;background:#f5f0e4;color:#171512}.team-tryout-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:28px}.team-tryout-card{padding:24px;border:1px solid rgba(17,17,17,.18);background:#fff}.team-tryout-card h3{font-size:24px}.team-tryout-card p{line-height:1.6}.team-tryout-card .button{display:inline-flex;margin-top:12px}
+
+
+/* Site-wide title/hero height reduction (approximately 15%). */
+.hero{
+  min-height:510px;
+  padding-top:24px;
+  padding-bottom:61px;
+}
+.page-hero{
+  min-height:408px;
+  padding-top:71px;
+  padding-bottom:67px;
+}
+.registration-hero,
+.about-page-hero{
+  min-height:340px;
+  padding-top:62px;
+  padding-bottom:54px;
+}
+.team-detail-hero{min-height:340px}
+.hero-no-logo{
+  min-height:340px;
+  padding-top:49px;
+  padding-bottom:41px;
+}
+@media(max-width:620px){
+  .hero{
+    min-height:0;
+    padding-top:53px;
+    padding-bottom:46px;
+  }
+  .page-hero{
+    min-height:0;
+    padding-top:60px;
+    padding-bottom:54px;
+  }
+  .registration-hero,
+  .about-page-hero{
+    min-height:0;
+    padding-top:58px;
+    padding-bottom:46px;
+  }
+  .team-detail-hero{min-height:289px}
+  .hero-no-logo{
+    min-height:289px;
+    padding-top:38px;
+    padding-bottom:34px;
+  }
+}
