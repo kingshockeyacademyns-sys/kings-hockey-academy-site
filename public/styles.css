@@ -355,3 +355,13 @@
 @media(max-width:760px){.schedule-session-edit-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.schedule-session-edit-fields{grid-template-columns:1fr}.schedule-session-edit-form{padding:12px}}
 
+
+/* Stage 5: recurring session series editing */
+.schedule-session-edit-fields select{width:100%;min-width:0;padding:9px;border:1px solid #d8d2c5;background:#fff;color:#25251f;font:inherit}
+.schedule-session-scope-field{grid-column:span 2}
+.schedule-session-override-option{align-self:end;display:flex!important;align-items:center;min-height:34px}
+.schedule-session-override-option[hidden]{display:none!important}
+.schedule-session-override-option span{display:flex;align-items:center;gap:7px;font-weight:500}
+.schedule-session-override-option input{width:auto;accent-color:#a47b2d}
+.schedule-session-series-note{grid-column:span 2;align-self:end;margin:0;padding:9px;background:#eeeae0;color:#746f63;font-size:9px}
+@media(max-width:620px){.schedule-session-scope-field,.schedule-session-series-note{grid-column:auto}}
