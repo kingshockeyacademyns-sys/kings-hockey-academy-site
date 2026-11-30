@@ -464,3 +464,33 @@
 .tryout-public > .eyebrow {
   display: none !important;
 }
+
+
+/* Final homepage title-panel height match.
+   Use the same compact, content-driven panel as the interior page heroes. */
+.hero.hero-no-logo {
+  display: block !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  padding-top: var(--kha-title-pad-top) !important;
+  padding-bottom: var(--kha-title-pad-bottom) !important;
+}
+.hero.hero-no-logo .hero-copy {
+  max-width: 800px;
+}
+.hero.hero-no-logo h1 {
+  font-size: var(--kha-title-heading-size) !important;
+  line-height: .9 !important;
+  margin: 0;
+}
+.hero.hero-no-logo .lead {
+  margin-top: 14px !important;
+  margin-bottom: 0 !important;
+}
+@media (max-width: 620px) {
+  .hero.hero-no-logo {
+    padding-top: var(--kha-title-pad-top) !important;
+    padding-bottom: var(--kha-title-pad-bottom) !important;
+  }
+}
