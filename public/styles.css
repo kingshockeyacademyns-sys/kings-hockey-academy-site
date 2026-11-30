@@ -457,11 +457,10 @@
 }
 
 
-/* KHA page-title cleanup: remove the small gold bullet before each page title eyebrow. */
-.hero .eyebrow > span:first-child,
-.page-hero .eyebrow > span:first-child,
-.schedule-hero .eyebrow > span:first-child,
-.admin-overview-hero .eyebrow > span:first-child,
-.team-detail-hero .eyebrow > span:first-child {
+/* KHA page-title cleanup: remove the entire small label above each main page heading. */
+.hero .hero-copy > .eyebrow,
+.page-hero > .eyebrow,
+.schedule-hero > div > .eyebrow,
+.tryout-public > .eyebrow {
   display: none !important;
 }
