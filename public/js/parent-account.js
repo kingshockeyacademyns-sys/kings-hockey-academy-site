@@ -369,17 +369,18 @@ async function syncSession(session) {
   const { data: access, error: accessError } = await client.rpc('kha_my_access');
   const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
   const isFamily = verifiedAccess.has_family_access === true;
+  const isMasterAdmin = verifiedAccess.is_master_admin === true;
   const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
   document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
   document.querySelector('[data-dashboard-family]').hidden = !isFamily;
-  document.querySelector('[data-dashboard-master]').hidden = verifiedAccess.is_master_admin !== true;
+  document.querySelector('[data-dashboard-master]').hidden = !isMasterAdmin;
   document.querySelectorAll('[data-dashboard-permission]').forEach(link => {
-    link.hidden = !adminPermissions.has(link.dataset.dashboardPermission);
+    link.hidden = !isMasterAdmin && !adminPermissions.has(link.dataset.dashboardPermission);
   });
   const roleLabels = [];
   if (isFamily) roleLabels.push('Family account');
   if (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length) roleLabels.push('Team staff');
-  if (verifiedAccess.is_master_admin === true) roleLabels.push('Master Admin');
+  if (isMasterAdmin) roleLabels.push('Master Admin');
   else if (verifiedAccess.is_admin === true) roleLabels.push('Academy administrator');
   document.querySelector('[data-dashboard-role]').textContent = roleLabels.join(' · ') || 'YOUR ACCOUNT';
   document.querySelector('[data-dashboard-summary]').textContent = accessError
