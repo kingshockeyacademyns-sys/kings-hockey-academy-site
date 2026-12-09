@@ -39,6 +39,12 @@
     .staff-account-result strong{display:block;font-size:12px;color:#171512}
     .staff-account-result small{display:block;margin-top:4px;font-size:11px;color:#746f63}
     .staff-account-result[aria-pressed="true"]{border-color:#d9ad4b;background:#fbf4e4}
+    .staff-responsibilities{grid-column:1/-1;display:flex;gap:10px 18px;flex-wrap:wrap;margin:0;padding:14px;border:1px solid #d8cfbf;background:#fff}
+    .staff-responsibilities legend{padding:0 7px;font-size:9px;font-weight:700;letter-spacing:.12em;color:#746f63}
+    .staff-responsibilities label{display:flex;align-items:center;gap:7px;font-size:11px;color:#302d27}
+    .staff-responsibilities input{accent-color:#bd8f35}
+    .staff-responsibility-list{display:flex;gap:4px;flex-wrap:wrap;max-width:220px}
+    .staff-responsibility-list span{background:#f3eee2;color:#5d574d;padding:4px 6px;font-size:9px}
 
     .staff-context{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;background:#080909;color:#f3eee2;border-left:3px solid #d9ad4b;margin:18px 0 24px}
     .staff-context strong{color:#e7bd61}
@@ -76,6 +82,14 @@
         <label>Team<select data-staff-team><option value="nova-scotia-kings">Nova Scotia Kings</option><option value="nova-scotia-vipers">Nova Scotia Vipers</option><option value="quebec-predators">Quebec Predators</option><option value="montreal-sentinels">Montreal Sentinels</option></select></label>
         <label>Age group<select data-staff-age-group><option value="all">All age groups</option><option value="U9">U9</option><option value="U11">U11</option><option value="U13">U13</option><option value="U15">U15</option></select></label>
         <label>Staff position<select data-staff-role><option value="head_coach">Head Coach</option><option value="assistant_coach">Assistant Coach</option><option value="team_manager">Team Manager</option><option value="team_staff">Other Team Staff</option></select></label>
+        <fieldset class="staff-responsibilities staff-form-wide"><legend>ASSIGNED RESPONSIBILITIES</legend>
+          <label><input type="checkbox" data-staff-responsibility value="roster.view" checked> View assigned roster</label>
+          <label><input type="checkbox" data-staff-responsibility value="roster.manage"> Manage assigned roster</label>
+          <label><input type="checkbox" data-staff-responsibility value="schedule.view" checked> View assigned schedule</label>
+          <label><input type="checkbox" data-staff-responsibility value="schedule.manage"> Manage assigned schedule</label>
+          <label><input type="checkbox" data-staff-responsibility value="tryouts.view"> View assigned tryouts</label>
+          <label><input type="checkbox" data-staff-responsibility value="tryouts.manage"> Manage assigned tryouts</label>
+        </fieldset>
       </div>
       <div class="staff-context" data-staff-context><span>Adding staff to <strong data-staff-context-team>Nova Scotia Kings</strong> · <strong data-staff-context-age>All age groups</strong></span><p class="staff-context-fixed" data-staff-context-note>Select the team and age group once. Your selection applies to the entire staff assignment.</p></div>
       <div class="staff-mode-switch" role="group" aria-label="Choose how to add staff">
@@ -101,7 +115,7 @@
     <section class="staff-panel" aria-labelledby="staff-list-heading">
       <p class="eyebrow red">CURRENT TEAM</p><h2 id="staff-list-heading">STAFF MEMBERS.</h2>
       <div class="staff-list-toolbar"><p class="staff-count" data-staff-count>Loading staff…</p><button class="button button-light" data-staff-refresh type="button">REFRESH</button></div>
-      <div class="staff-table-wrap"><table class="staff-table"><thead><tr><th>Email / account</th><th>Position</th><th>Age group</th><th>Status</th><th>Assigned</th><th>Actions</th></tr></thead><tbody data-staff-list><tr><td colspan="6">Loading staff…</td></tr></tbody></table></div>
+      <div class="staff-table-wrap"><table class="staff-table"><thead><tr><th>Email / account</th><th>Position</th><th>Age group</th><th>Responsibilities</th><th>Status</th><th>Assigned</th><th>Actions</th></tr></thead><tbody data-staff-list><tr><td colspan="7">Loading staff…</td></tr></tbody></table></div>
     </section>
   </main>
   <script src="supabase-config.js"></script>

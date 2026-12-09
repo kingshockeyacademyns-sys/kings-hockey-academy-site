@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Family Account | Kings Hockey Academy</title>
+  <title>Account Dashboard | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?v=account-nav-1">
 </head>
 <body class="parent-account-page" data-parent-account-page>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
   <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><div class="nav-dropdown"><a href="teams.html">Teams</a><button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button><div class="nav-submenu"><a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a><a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a><a href="teams/quebec-predators.html">Quebec Predators</a><a href="teams/montreal-sentinels.html">Montreal Sentinels</a></div></div><a href="schedule.html">Schedule</a><a class="nav-register" href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
   <main>
-    <section class="page-hero registration-hero no-hero-logo wrap"><p class="eyebrow"><span></span> FAMILY ACCOUNT</p><h1>YOUR FAMILY.<br><em>READY TO PLAY.</em></h1><p class="lead">Manage your family details, saved players, and program registration history in one place.</p><span class="hero-vertical">FAMILY PORTAL</span></section>
+    <section class="page-hero registration-hero no-hero-logo wrap"><p class="eyebrow"><span></span> KINGS HOCKEY ACADEMY · ACCOUNT</p><h1>YOUR<br><em>DASHBOARD.</em></h1><p class="lead">One account for family services, assigned team work, and academy administration.</p><span class="hero-vertical">ACCOUNT DASHBOARD</span></section>
     <section class="parent-account-main"><div class="wrap parent-account-layout">
-      <aside class="registration-aside"><p class="eyebrow dark"><span></span> PRIVATE FAMILY PROFILES</p><h2>LESS TYPING.<br><em>MORE TIME ON ICE.</em></h2><p>Create a family account, add each child, and choose a saved profile when registering for a program.</p><div class="reg-note"><strong>Your information stays private</strong><br>Child profiles are visible only to the signed-in account that created them. You can update or delete a profile whenever you need.</div></aside>
+      <aside class="registration-aside"><p class="eyebrow dark"><span></span> ONE ACADEMY ACCOUNT</p><h2>ONE PLACE.<br><em>YOUR ACCESS.</em></h2><p>Sign in to reach the family, team, and academy tools assigned to your account.</p><div class="reg-note"><strong>Your information stays private</strong><br>Family profiles and team information are protected by your account’s database permissions.</div></aside>
       <div class="parent-account-panel">
         <div class="alert" data-parent-message hidden role="status"></div>
         <section data-parent-auth>
           <form class="registration-form parent-account-form" data-parent-signin>
-            <div class="form-title"><span>FAMILY SIGN IN</span><span>EXISTING ACCOUNT</span></div>
+            <div class="form-title"><span>ACCOUNT SIGN IN</span><span>EXISTING ACCOUNT</span></div>
             <label>Email address <b>*</b><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
             <label>Password <b>*</b><input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
             <button class="button button-gold" type="submit">SIGN IN <b>↗</b></button>
-            <p class="parent-account-switch">New to the family portal? <button type="button" data-show-signup>Create an account</button></p>
+            <p class="parent-account-switch">New to the family portal? <button type="button" data-show-signup>Create a family account</button></p>
           </form>
           <form class="registration-form parent-account-form" data-parent-signup hidden>
             <div class="form-title"><span>CREATE A FAMILY ACCOUNT</span><span>ONE ACCOUNT PER FAMILY</span></div>
@@ -58,14 +58,39 @@
             <label>Confirm new password <b>*</b><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
             <button class="button button-gold" type="submit">COMPLETE ACCOUNT SETUP <b>↗</b></button>
           </form>
+          <form class="registration-form parent-account-form password-setup-form" data-role-set-password hidden>
+            <div class="form-title"><span>COMPLETE YOUR ACCOUNT</span><span>TEAM STAFF / ADMINISTRATOR</span></div>
+            <p class="registration-step-intro">Choose a password to finish setting up your assigned academy account.</p>
+            <label>New password <b>*</b><input name="password" type="password" autocomplete="new-password" minlength="8" required><small>Use at least 8 characters.</small></label>
+            <label>Confirm new password <b>*</b><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button class="button button-gold" type="submit">COMPLETE ACCOUNT SETUP <b>↗</b></button>
+          </form>
           <div data-parent-account-content>
           <div class="parent-profile-heading"><div><p class="eyebrow dark">SIGNED IN AS</p><strong data-parent-email></strong></div><button class="admin-logout" data-parent-signout type="button">Sign out</button></div>
-          <nav class="family-portal-nav" aria-label="Family account pages">
-            <a href="?view=account" data-family-view-link="account">Account</a>
-            <a href="?view=players" data-family-view-link="players">Players</a>
-            <a href="?view=registrations" data-family-view-link="registrations">Registrations</a>
+          <nav class="family-portal-nav" aria-label="Account dashboard pages">
+            <a href="?view=dashboard" data-family-view-link="dashboard">Dashboard</a>
+            <a href="?view=account" data-family-view-link="account" data-family-nav hidden>Family account</a>
+            <a href="?view=players" data-family-view-link="players" data-family-nav hidden>Players</a>
+            <a href="?view=registrations" data-family-view-link="registrations" data-family-nav hidden>Registrations</a>
             <a href="?view=teams" data-family-view-link="teams" hidden>My Teams</a>
           </nav>
+          <section data-family-view="dashboard">
+            <div class="form-title"><span>WELCOME TO YOUR DASHBOARD</span><span data-dashboard-role>YOUR ACCOUNT</span></div>
+            <p class="registration-step-intro" data-dashboard-summary>Loading your account access…</p>
+            <div class="parent-my-teams-list" data-dashboard-links>
+              <a class="parent-my-team-card" data-dashboard-family hidden href="?view=account"><h2>Family account</h2><p>Manage family details, saved players and registrations.</p></a>
+              <a class="parent-my-team-card" data-dashboard-teams hidden href="?view=teams"><h2>Assigned teams</h2><p>Open the teams and responsibilities assigned to your account.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="programs.manage" hidden href="admin-programs.html"><h2>Programs</h2><p>Open program tools allowed by your administrator permissions.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="registrations.view" hidden href="admin-dashboard.html"><h2>Registrations</h2><p>Review registration submissions and program history.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="rosters.view" hidden href="admin-teams.html"><h2>Teams and rosters</h2><p>Open roster tools for the academy.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="schedules.view" hidden href="admin-team-schedule.html"><h2>Schedules</h2><p>View and manage team schedules within your assigned access.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="staff.manage" hidden href="admin-team-staff.html"><h2>Team staff</h2><p>Manage staff assignments and responsibilities.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="tryouts.view" hidden href="admin-tryouts.html"><h2>Tryouts</h2><p>View tryout opportunities and submissions.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="waivers.manage" hidden href="admin-waivers.html"><h2>Waivers</h2><p>Manage program waivers.</p></a>
+              <a class="parent-my-team-card" data-dashboard-permission="families.manage" hidden href="admin-accounts.html"><h2>Family accounts</h2><p>Manage family accounts and communications.</p></a>
+              <a class="parent-my-team-card" data-dashboard-master hidden href="master-admin.html"><h2>Administrator access</h2><p>Invite administrators and assign or remove their permissions.</p></a>
+            </div>
+          </section>
           <section data-family-view="account">
             <fieldset class="parent-email-preferences"><legend>NEWS &amp; NEW PROGRAM ANNOUNCEMENTS</legend><label><input type="checkbox" data-email-updates><span>Send me academy news and announcements about new programs.</span></label><small>Optional. You can unsubscribe from these messages at any time. Important changes to programs you’re registered in will still be sent.</small></fieldset>
             <div class="family-profile-summary" data-parent-profile-summary><p>Loading parent details…</p></div>
