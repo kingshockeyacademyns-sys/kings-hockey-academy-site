@@ -684,7 +684,7 @@ async function initializePage() {
   }
 
   if (isLoginPage) {
-    if (session) window.location.replace('admin-dashboard.html');
+    if (session) window.location.replace('parent-account.html?view=dashboard');
     return;
   }
 
@@ -693,8 +693,15 @@ async function initializePage() {
     return;
   }
 
-  const { data: isAdmin, error: roleError } = await client.rpc('kha_is_admin');
-  if (roleError || isAdmin !== true) {
+  const { data: access, error: roleError } = await client.rpc('kha_my_access');
+  const permissions = new Set(Array.isArray(access?.admin_permissions) ? access.admin_permissions : []);
+  const requiredPermission = isProgramsPage ? 'programs.manage' : isWaiversPage ? 'waivers.manage' : 'registrations.view';
+  const permitted = !roleError && access && (
+    access.is_master_admin === true
+    || permissions.has(requiredPermission)
+    || (requiredPermission === 'registrations.view' && permissions.has('registrations.manage'))
+  );
+  if (!permitted) {
     window.location.replace('parent-account.html');
     return;
   }
@@ -874,7 +881,7 @@ login?.addEventListener('submit', async event => {
     return;
   }
 
-  window.location.assign('admin-dashboard.html');
+  window.location.assign('parent-account.html?view=dashboard');
 });
 
 document.querySelector('[data-admin-logout]')?.addEventListener('click', async () => {
@@ -928,7 +935,7 @@ document.querySelector('[data-admin-export]')?.addEventListener('click', async (
 if (client) {
   client.auth.onAuthStateChange(event => {
     if (event === 'SIGNED_OUT' && isAuthenticatedAdminPage) window.location.replace('parent-account.html');
-    if (event === 'SIGNED_IN' && isLoginPage) window.location.replace('admin-dashboard.html');
+    if (event === 'SIGNED_IN' && isLoginPage) window.location.replace('parent-account.html?view=dashboard');
   });
 }
 

@@ -65,8 +65,9 @@ async function init() {
     return;
   }
 
-  const { data: isAdmin, error: adminError } = await client.rpc('kha_is_admin');
-  if (adminError || isAdmin !== true) {
+  const { data: canViewRosters, error: adminError } = await client.rpc('kha_has_admin_permission', { p_permission: 'rosters.view' });
+  const { data: canManageRosters } = await client.rpc('kha_has_admin_permission', { p_permission: 'rosters.manage' });
+  if (adminError || (canViewRosters !== true && canManageRosters !== true)) {
     notice('This page is restricted to approved academy administrators.', true);
     document.querySelector('.team-age-grid')?.setAttribute('aria-disabled', 'true');
     document.querySelectorAll('.team-age-card').forEach(link => {

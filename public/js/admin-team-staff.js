@@ -9,6 +9,7 @@ const teams = {
   'montreal-sentinels': 'Montreal Sentinels'
 };
 const roles = { head_coach: 'Head Coach', assistant_coach: 'Assistant Coach', team_manager: 'Team Manager', team_staff: 'Other Team Staff' };
+const responsibilityLabels = { 'roster.view':'View roster', 'roster.manage':'Manage roster', 'schedule.view':'View schedule', 'schedule.manage':'Manage schedule', 'tryouts.view':'View tryouts', 'tryouts.manage':'Manage tryouts' };
 const params = new URLSearchParams(location.search);
 const teamSelect = document.querySelector('[data-staff-team]');
 const ageGroupSelect = document.querySelector('[data-staff-age-group]');
@@ -25,6 +26,8 @@ const existingAssignButton = document.querySelector('[data-staff-existing-assign
 const existingPanel = document.querySelector('[data-staff-existing-panel]');
 const invitePanel = document.querySelector('[data-staff-invite-panel]');
 let staff = [], selectedAccount = null, searchTimer = null, searchRequest = 0;
+function selectedResponsibilities(){return [...document.querySelectorAll('[data-staff-responsibility]:checked')].map(input=>input.value);}
+function applyRoleDefaults(){const defaults={head_coach:['roster.view','roster.manage','schedule.view','schedule.manage'],assistant_coach:['roster.view','schedule.view'],team_manager:['roster.view','roster.manage','schedule.view','schedule.manage'],team_staff:['roster.view','schedule.view']};const values=new Set(defaults[roleSelect.value]||[]);document.querySelectorAll('[data-staff-responsibility]').forEach(input=>{input.checked=values.has(input.value);});}
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notice(text, isError=false) { if (!message) return; message.textContent=text; message.className=`staff-feedback ${isError?'error':'success'}`; message.hidden=!text; }
 function errorText(error,data) { return data?.error || error?.message || 'The request could not be completed. Please try again.'; }
@@ -42,11 +45,12 @@ function renderStaff(){
   const teamSlug=teamSelect.value; const age=selectedAgeGroup();
   const visible=staff.filter(m=>age==='all'||!m.age_group||m.age_group==='all'||String(m.age_group).toUpperCase()===age);
   if(count) count.textContent=`${visible.length} staff assignment${visible.length===1?'':'s'} for ${teams[teamSlug]||'this team'} · ${age==='all'?'all age groups':age}.`;
-  if(!visible.length){list.innerHTML='<tr><td colspan="6">No staff assignments match this team and age group.</td></tr>';return;}
+  if(!visible.length){list.innerHTML='<tr><td colspan="7">No staff assignments match this team and age group.</td></tr>';return;}
   list.innerHTML=visible.map(m=>{
     const active=m.is_active===true, disabled=m.account_disabled===true, status=disabled?'Account disabled':active?'Active':'Inactive';
     const date=m.created_at?new Date(m.created_at).toLocaleDateString():'—';
-    return `<tr><td><strong>${esc(m.email||'Account email unavailable')}</strong><small>${esc(m.display_name||m.user_id||'')}</small></td><td>${esc(roles[m.staff_role]||m.staff_role||'Unassigned')}</td><td>${esc(m.age_group||'All age groups')}</td><td><span class="staff-status${active&&!disabled?'':' inactive'}">${esc(status)}</span></td><td>${esc(date)}</td><td><div class="staff-actions"><button type="button" class="staff-action" data-staff-active="${esc(m.id)}" data-next-active="${active?'false':'true'}" ${disabled?'disabled':''}>${active?'Deactivate':'Activate'}</button><button type="button" class="staff-action remove" data-staff-remove="${esc(m.id)}">Remove</button></div></td></tr>`;
+    const assigned=(m.responsibilities||[]).map(value=>responsibilityLabels[value]).filter(Boolean);
+    return `<tr><td><strong>${esc(m.email||'Account email unavailable')}</strong><small>${esc(m.display_name||m.user_id||'')}</small></td><td>${esc(roles[m.staff_role]||m.staff_role||'Unassigned')}</td><td>${esc(m.age_group||'All age groups')}</td><td><div class="staff-responsibility-list">${assigned.length?assigned.map(value=>`<span>${esc(value)}</span>`).join(''):'<span>None</span>'}</div></td><td><span class="staff-status${active&&!disabled?'':' inactive'}">${esc(status)}</span></td><td>${esc(date)}</td><td><div class="staff-actions"><button type="button" class="staff-action" data-staff-active="${esc(m.id)}" data-next-active="${active?'false':'true'}" ${disabled?'disabled':''}>${active?'Deactivate':'Activate'}</button><button type="button" class="staff-action remove" data-staff-remove="${esc(m.id)}">Remove</button></div></td></tr>`;
   }).join('');
   list.querySelectorAll('[data-staff-active]').forEach(b=>b.addEventListener('click',()=>void setActive(b)));
   list.querySelectorAll('[data-staff-remove]').forEach(b=>b.addEventListener('click',()=>void removeStaff(b)));
@@ -75,14 +79,14 @@ async function searchAccounts(){
 async function assignExisting(){
   if(!selectedAccount){notice('Search for and select an existing account first.',true);return;}
   const teamSlug=teamSelect.value, age=selectedAgeGroup(), role=roleSelect.value;existingAssignButton.disabled=true;existingAssignButton.textContent='ASSIGNING…';
-  try{await callStaffFunction({action:'assign',user_id:selectedAccount.user_id,team_slug:teamSlug,age_group:age,staff_role:role});const name=selectedAccount.display_name||selectedAccount.email;notice(`${name} assigned to ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`);accountSearch.value='';accountResults.innerHTML='<p class="staff-note">Account assigned. Search again to add another person.</p>';clearSelected();await loadStaff();}
+  try{await callStaffFunction({action:'assign',user_id:selectedAccount.user_id,team_slug:teamSlug,age_group:age,staff_role:role,responsibilities:selectedResponsibilities()});const name=selectedAccount.display_name||selectedAccount.email;notice(`${name} assigned to ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`);accountSearch.value='';accountResults.innerHTML='<p class="staff-note">Account assigned. Search again to add another person.</p>';clearSelected();await loadStaff();}
   catch(e){notice(e.message,true);}finally{existingAssignButton.disabled=!selectedAccount;updateContext();}
 }
 async function inviteStaff(event){
   event.preventDefault();const email=String(new FormData(form).get('email')||'').trim().toLowerCase(),teamSlug=teamSelect.value,age=selectedAgeGroup(),role=roleSelect.value;
   if(!email||!teams[teamSlug]||!roles[role]){notice('Enter a valid email address and confirm the team, age group and position.',true);return;}
   submitButton.disabled=true;submitButton.textContent='SENDING INVITATION…';
-  try{const result=await callStaffFunction({action:'invite',email,team_slug:teamSlug,age_group:age,staff_role:role});form.reset();notice(result.invitation_sent?`Invitation sent to ${email} for ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`:`Existing account ${email} assigned to ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`);await loadStaff();}
+  try{const result=await callStaffFunction({action:'invite',email,team_slug:teamSlug,age_group:age,staff_role:role,responsibilities:selectedResponsibilities()});form.reset();applyRoleDefaults();notice(result.invitation_sent?`Invitation sent to ${email} for ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`:`Existing account ${email} assigned to ${teams[teamSlug]} · ${age==='all'?'all age groups':age} as ${roles[role]}.`);await loadStaff();}
   catch(e){notice(e.message,true);}finally{submitButton.disabled=false;updateContext();}
 }
 async function setActive(button){const id=button.dataset.staffActive,active=button.dataset.nextActive==='true',m=staff.find(x=>x.id===id),label=m?.email||'this staff member';if(!confirm(`${active?'Activate':'Deactivate'} ${label} for ${teams[teamSelect.value]}?`))return;button.disabled=true;try{await callStaffFunction({action:'set_active',membership_id:id,is_active:active});notice(`${label} ${active?'activated':'deactivated'} for ${teams[teamSelect.value]}.`);await loadStaff();}catch(e){notice(e.message,true);button.disabled=false;}}
@@ -90,7 +94,7 @@ async function removeStaff(button){const id=button.dataset.staffRemove,m=staff.f
 async function init(){
   if(!client){notice('Supabase configuration is missing. Check public/supabase-config.js.',true);return;}
   const {data,error}=await client.auth.getSession();if(error||!data.session){location.replace('parent-account.html');return;}
-  const {data:isAdmin,error:adminError}=await client.rpc('kha_is_admin');if(adminError||isAdmin!==true){notice('This page is restricted to approved academy administrators.',true);document.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);return;}
+  const {data:canManageStaff,error:adminError}=await client.rpc('kha_has_admin_permission',{p_permission:'staff.manage'});if(adminError||canManageStaff!==true){notice('This page requires the assigned team staff management permission.',true);document.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);return;}
   const requestedTeam=params.get('team');const requestedAge=(params.get('age_group')||params.get('age')||'').toUpperCase();
   if(requestedTeam&&teams[requestedTeam]){teamSelect.value=requestedTeam;teamSelect.disabled=true;}
   if(['U9','U11','U13','U15'].includes(requestedAge)){ageGroupSelect.value=requestedAge;ageGroupSelect.disabled=true;}
@@ -101,6 +105,6 @@ async function init(){
   accountSearch.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>void searchAccounts(),300);});
   existingAssignButton.addEventListener('click',()=>void assignExisting());form.addEventListener('submit',inviteStaff);
   document.querySelector('[data-staff-refresh]')?.addEventListener('click',()=>void loadStaff(true));
-  updateContext();setMode('existing');await loadStaff();accountResults.innerHTML='<p class="staff-note">Enter at least two characters to search existing accounts.</p>';
+  roleSelect.addEventListener('change',applyRoleDefaults);applyRoleDefaults();updateContext();setMode('existing');await loadStaff();accountResults.innerHTML='<p class="staff-note">Enter at least two characters to search existing accounts.</p>';
 }
 init();

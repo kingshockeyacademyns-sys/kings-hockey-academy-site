@@ -80,7 +80,7 @@ document.querySelector('[data-admin-logout]')?.addEventListener('click',async()=
 async function initialize(){
  if(!client){msg('Supabase is not configured.',true);return;}
  const {data,error}=await client.auth.getSession();if(error||!data.session){location.replace('parent-account.html');return;}
- const {data:isAdmin,error:adminError}=await client.rpc('kha_is_admin');
+ const {data:isAdmin,error:adminError}=await client.rpc('kha_has_admin_permission',{p_permission:'schedules.manage'});
  if(adminError||isAdmin!==true){msg('This page is restricted to approved academy administrators.',true);form.hidden=true;return;}
  document.querySelector('[data-team-admin-email]').textContent=data.session.user.email||'';
  const context=document.querySelector('[data-schedule-context]');if(context&&teams[requestedTeam]&&['U9','U11','U13','U15'].includes(requestedAge)){context.hidden=false;const teamLink=context.querySelector('[data-schedule-context-team]');const ageLink=context.querySelector('[data-schedule-context-age]');teamLink.textContent=teams[requestedTeam].toUpperCase();teamLink.href=`admin-team.html?team=${encodeURIComponent(requestedTeam)}`;ageLink.textContent=requestedAge;ageLink.href=`admin-team-age-group.html?team=${encodeURIComponent(requestedTeam)}&age=${encodeURIComponent(requestedAge)}`;}

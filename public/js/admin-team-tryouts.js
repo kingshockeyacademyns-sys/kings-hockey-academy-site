@@ -27,8 +27,8 @@ async function init() {
   const client = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY);
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData.session) { location.replace('parent-account.html'); return; }
-  const { data: isAdmin, error: adminError } = await client.rpc('kha_is_admin');
-  if (adminError || isAdmin !== true) {
+  const { data: canManageTryouts, error: adminError } = await client.rpc('kha_has_admin_permission', { p_permission: 'tryouts.manage' });
+  if (adminError || canManageTryouts !== true) {
     root.textContent = 'This section is restricted to approved academy administrators.';
     if (manageLink) manageLink.hidden = true;
     return;

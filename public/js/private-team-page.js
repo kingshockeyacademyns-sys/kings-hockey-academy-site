@@ -59,6 +59,25 @@ async function initialize() {
   });
   const isTeamStaff = !staffAccessError && staffAccess === true;
 
+  const adminPermission = pageType === 'roster' ? 'rosters.view' : 'schedules.view';
+  const adminManagePermission = pageType === 'roster' ? 'rosters.manage' : 'schedules.manage';
+  const [{ data: adminCanView }, { data: adminCanManage }, { data: staffCanView }, { data: staffCanManage }] = await Promise.all([
+    client.rpc('kha_has_admin_permission', { p_permission: adminPermission }),
+    client.rpc('kha_has_admin_permission', { p_permission: adminManagePermission }),
+    client.rpc('kha_team_staff_has_responsibility', { p_team_slug: teamSlug, p_age_group: ageGroup, p_responsibility: pageType === 'roster' ? 'roster.view' : 'schedule.view' }),
+    client.rpc('kha_team_staff_has_responsibility', { p_team_slug: teamSlug, p_age_group: ageGroup, p_responsibility: pageType === 'roster' ? 'roster.manage' : 'schedule.manage' }),
+  ]);
+  const hasAssignedFeatureAccess = adminCanView === true || adminCanManage === true || staffCanView === true || staffCanManage === true;
+  const { data: isAdmin } = await client.rpc('kha_is_admin');
+  if (isAdmin === true && adminCanView !== true && adminCanManage !== true) {
+    showMessage('Your administrator account does not have access to this section.');
+    return;
+  }
+  if (isTeamStaff && !hasAssignedFeatureAccess) {
+    showMessage('Your active team assignment does not include access to this section. Contact the academy administrator.');
+    return;
+  }
+
   const { data: rosterProbe, error: accessError } = await client.rpc('get_team_roster', { p_team_slug: teamSlug, p_age_group: ageGroup });
   if (accessError) {
     showMessage('This account has not been granted access to this team age group. Contact the academy administrator.');
@@ -66,25 +85,17 @@ async function initialize() {
   }
   privateContent.hidden = false;
   if (pageType === 'roster') {
-    const { data: adminAccess } = await client.rpc('kha_is_admin');
+    const adminAccess = adminCanView === true || adminCanManage === true;
     const downloadButton = document.querySelector('[data-roster-download]');
-    if (downloadButton && (isTeamStaff || adminAccess === true)) {
+    if (downloadButton && (staffCanView === true || staffCanManage === true || adminAccess)) {
       downloadButton.hidden = false;
-      downloadButton.addEventListener('click', () => void downloadOfficialRoster(client));
+      downloadButton.addEventListener('click', () => void downloadOfficialRoster(rosterProbe));
     }
-    const { data: displayData, error: displayError } = await client.functions.invoke('manage-family-accounts', {
-      body: { action: 'list_team_roster_display', team_slug: teamSlug, age_group: ageGroup }
-    });
-    if (displayError || displayData?.error) {
-      showMessage(displayData?.error || 'The team roster could not be loaded.', 'error');
-      return;
-    }
-    await renderRoster(displayData?.roster || []);
+    await renderRoster(rosterProbe || []);
     await renderTeamStaff(client);
   }
   else {
-    const { data: adminAccess } = await client.rpc('kha_is_admin');
-    scheduleCanManage = isTeamStaff || adminAccess === true;
+    scheduleCanManage = staffCanManage === true || adminCanManage === true;
     if (scheduleCanManage) document.querySelector('[data-schedule-manager]').hidden = false;
     await loadSchedule(client);
   }
@@ -158,19 +169,11 @@ function renderRoster(data) {
   showMessage('Private roster · read-only family access.', 'success');
 }
 
-async function downloadOfficialRoster(client) {
+async function downloadOfficialRoster(roster) {
   const printWindow = window.open('', '_blank');
   if (!printWindow) { showMessage('Allow pop-ups for this site to print the official roster.', 'error'); return; }
   printWindow.document.write('<!doctype html><title>Preparing official roster…</title><p>Preparing official roster…</p>');
-  const { data, error } = await client.functions.invoke('manage-family-accounts', {
-    body: { action: 'download_team_roster', team_slug: teamSlug, age_group: ageGroup }
-  });
-  if (error || data?.error) {
-    printWindow.close();
-    showMessage(data?.error || error?.message || 'The official roster could not be loaded.', 'error');
-    return;
-  }
-  const players = (Array.isArray(data?.roster) ? data.roster : []).slice().sort(compareJerseyNumbers);
+  const players = (Array.isArray(roster) ? roster : []).slice().sort(compareJerseyNumbers);
   const logo = new URL(`assets/${teamLogos[teamSlug] || 'kha-logo.png'}`, location.href).href;
   const rows = players.map(player => `<tr><td>${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</td><td>${esc(player.first_name)} ${esc(player.last_name)}</td><td>${esc(player.date_of_birth || '—')}</td><td>${esc(player.position || '—')}</td><td>${player.leadership_role === 'captain' ? 'Captain' : player.leadership_role === 'alternate_captain' ? 'Alternate Captain' : '—'}</td></tr>`).join('');
   const staffRows = currentTeamStaff.map(person => `<tr><td>${esc(person.display_name)}</td><td>${esc(person.roles.join(' · '))}</td></tr>`).join('');

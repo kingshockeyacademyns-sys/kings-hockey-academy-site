@@ -62,11 +62,17 @@ async function initialize() {
     p_team_slug: teamSlug, p_age_group: ageGroup
   });
   if (!staffAccessError && staffAccess === true) {
+    const [{ data: canViewRoster }, { data: canViewSchedule }] = await Promise.all([
+      client.rpc('kha_team_staff_has_responsibility', { p_team_slug: teamSlug, p_age_group: ageGroup, p_responsibility: 'roster.view' }),
+      client.rpc('kha_team_staff_has_responsibility', { p_team_slug: teamSlug, p_age_group: ageGroup, p_responsibility: 'schedule.view' }),
+    ]);
     const query = `team=${encodeURIComponent(teamSlug)}&age_group=${encodeURIComponent(ageGroup)}`;
     document.querySelector('[data-hub-roster]').href = `team-roster.html?${query}`;
     document.querySelector('[data-hub-schedule]').href = `team-schedule.html?${query}`;
+    document.querySelector('[data-hub-roster]').hidden = canViewRoster !== true;
+    document.querySelector('[data-hub-schedule]').hidden = canViewSchedule !== true;
     document.querySelector('[data-age-group-description]').textContent = `Private team hub for approved ${ageGroup} staff and families.`;
-    showMessage('Your active staff membership grants access to this team age group.', 'success');
+    showMessage(canViewRoster || canViewSchedule ? 'Your active staff membership shows the team sections assigned to your account.' : 'Your active staff membership has no viewing responsibilities for this team age group. Contact the academy administrator.');
     privateContent.hidden = false;
     return;
   }

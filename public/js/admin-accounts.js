@@ -545,8 +545,8 @@ async function initialize() {
   if (!client) { show(notice, 'The account portal is not connected to Supabase.'); return; }
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError || !sessionData.session) { window.location.replace('parent-account.html'); return; }
-  const { data: isAdmin, error: roleError } = await client.rpc('kha_is_admin');
-  if (roleError || isAdmin !== true) { show(notice, 'This account is not approved for family account administration.'); return; }
+  const { data: canManageFamilies, error: roleError } = await client.rpc('kha_has_admin_permission', { p_permission: 'families.manage' });
+  if (roleError || canManageFamilies !== true) { show(notice, 'This account is not approved for family account administration.'); return; }
   adminUser = sessionData.session.user;
   adminMain.hidden = false;
   document.querySelector('[data-account-admin-email]').textContent = adminUser.email || '';
