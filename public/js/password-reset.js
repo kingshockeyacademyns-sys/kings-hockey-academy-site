@@ -45,6 +45,31 @@ function clearAuthCallbackFromAddress() {
   window.history.replaceState({}, '', window.location.pathname);
 }
 
+function getPasswordErrorMessage(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const detail = String(error?.message || '').toLowerCase();
+
+  if (code === 'same_password' || detail.includes('different from the old password')) {
+    return 'Choose a new password that is different from your current password.';
+  }
+
+  if (code === 'weak_password' || detail.includes('weak password')) {
+    return 'Choose a stronger password that meets the account password requirements.';
+  }
+
+  if (
+    code === 'otp_expired'
+    || code === 'session_not_found'
+    || code === 'auth_session_missing'
+    || detail.includes('expired')
+    || detail.includes('session missing')
+  ) {
+    return 'This reset session has expired. Return to sign in and request a new reset link.';
+  }
+
+  return 'Your password could not be changed. Please try again.';
+}
+
 if (!client) {
   requestForm.hidden = true;
   passwordForm.hidden = true;
@@ -81,7 +106,14 @@ requestForm?.addEventListener('submit', async event => {
   const redirectTo = new URL('password-reset.html', window.location.href).toString();
 
   submitButton.disabled = true;
-  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+
+  let error;
+  try {
+    ({ error } = await client.auth.resetPasswordForEmail(email, { redirectTo }));
+  } catch {
+    error = true;
+  }
+
   submitButton.disabled = false;
 
   if (error) {
@@ -118,15 +150,25 @@ passwordForm?.addEventListener('submit', async event => {
   const submitButton = passwordForm.querySelector('button[type="submit"]');
   submitButton.disabled = true;
 
-  const { error } = await client.auth.updateUser({ password });
+  let error;
+  try {
+    ({ error } = await client.auth.updateUser({ password }));
+  } catch {
+    error = true;
+  }
 
   if (error) {
     submitButton.disabled = false;
-    showMessage('Your password could not be changed. The reset link may have expired; request a new one and try again.');
+    showMessage(getPasswordErrorMessage(error));
     return;
   }
 
-  await client.auth.signOut();
+  try {
+    await client.auth.signOut();
+  } catch {
+    // The password update succeeded; continue to sign-in either way.
+  }
+
   requestForm.hidden = true;
   passwordForm.hidden = true;
   showMessage('Your password was updated. Returning to sign in…', 'success');
