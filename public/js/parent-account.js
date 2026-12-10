@@ -366,11 +366,21 @@ async function syncSession(session) {
   accountContent.hidden = passwordSetupRequired;
   if (passwordSetupRequired) return;
 
-  const { data: access, error: accessError } = await client.rpc('kha_my_access');
-  const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
-  const isFamily = verifiedAccess.has_family_access === true;
-  const isMasterAdmin = verifiedAccess.is_master_admin === true;
-  const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
+  
+const { data: access, error: accessError } = await client.rpc('kha_my_access');
+const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
+const isFamily = verifiedAccess.has_family_access === true;
+const isMasterAdmin = verifiedAccess.is_master_admin === true;
+
+// Master Admin accounts go directly to the administrator dashboard.
+// Only redirect after Supabase has successfully verified Master Admin access.
+if (!accessError && isMasterAdmin) {
+  window.location.replace('admin-dashboard.html');
+  return;
+}
+
+const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
+
   document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
   document.querySelector('[data-dashboard-family]').hidden = !isFamily;
   document.querySelector('[data-dashboard-master]').hidden = !isMasterAdmin;
