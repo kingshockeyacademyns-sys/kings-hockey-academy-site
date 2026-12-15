@@ -346,7 +346,7 @@ async function loadApprovedPrograms(userId) {
   programList.innerHTML = '<p class="parent-empty-state">Loading your programs…</p>';
 
   const { data: registrations, error } = await client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,admin_approved,program:programs(title,season,location)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,admin_approved,selected_session_ids,program:programs(title,season,location)')
     .eq('family_user_id', userId)
     .eq('admin_approved', true)
     .not('program_id', 'is', null)
@@ -386,19 +386,22 @@ async function loadApprovedPrograms(userId) {
 
   if (!sessionError) {
     (sessions || []).forEach(session => {
-      if (!nextSessions.has(session.program_id)) nextSessions.set(session.program_id, session);
+      if (!nextSessions.has(session.program_id)) nextSessions.set(session.program_id, []);
+      nextSessions.get(session.program_id).push(session);
     });
   }
 
   programList.innerHTML = programRegistrations.map(registration => {
     const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
-    const session = nextSessions.get(registration.program_id);
+    const selectedIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
+    const session = (nextSessions.get(registration.program_id) || []).find(item => !selectedIds || selectedIds.includes(item.id));
     const title = program?.title || registration.program_type || 'Program';
+    const sessionMode = selectedIds ? 'INDIVIDUAL SESSIONS' : (program?.season || 'PROGRAM');
     const nextSession = session
       ? `<p><strong>Next session:</strong> ${escapeHtml(formatProgramSessionDate(session.session_date))}${session.start_time ? ` · ${escapeHtml(session.start_time.slice(0, 5))}` : ''}</p>`
       : `<p>${sessionError ? 'Session dates could not be loaded right now.' : 'No upcoming session is scheduled.'}</p>`;
     const location = session?.location || program?.location;
-    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">${escapeHtml(program?.season || 'PROGRAM')}</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
+    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">${escapeHtml(sessionMode)}</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${selectedIds ? `<p>${selectedIds.length} selected session${selectedIds.length === 1 ? '' : 's'}</p>` : ''}${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
   }).join('');
 }
 async function loadRegistrations(userId) {
