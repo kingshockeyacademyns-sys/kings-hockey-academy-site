@@ -311,7 +311,7 @@ function renderRegistrationReview(form) {
   const minimumPayment = registrationMode === 'individual_sessions'
     ? perSessionPrice
     : minimumProgramPayment(program || {});
-  const balance = total === null || minimumPayment === null ? 'Contact the academy to confirm' : formatCAD(Math.max(0, total - minimumPayment));
+  const balance = effectiveTotal === null || minimumPayment === null ? 'Contact the academy to confirm' : formatCAD(Math.max(0, effectiveTotal - minimumPayment));
   const paymentCopy = minimumPayment === null
     ? 'Contact the academy to confirm the required minimum payment'
     : minimumPayment === 100
