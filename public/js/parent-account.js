@@ -221,8 +221,103 @@ function renderRegistrations(registrations) {
     const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
     const todayText = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
     const state = program?.is_open === false || (program?.registration_closes_on && program.registration_closes_on < todayText) ? 'Registration closed' : 'Registration open';
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}</li>`;
+    const invoiceButton = registration.admin_approved
+      ? `<button class="button button-light parent-invoice-button" type="button" data-registration-invoice="${escapeHtml(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`
+      : '';
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}${invoiceButton}</li>`;
   }).join('')}</ul></section>`).join('');
+
+  const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
+  registrationsList.querySelectorAll('[data-registration-invoice]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const registration = registrationsById.get(button.dataset.registrationInvoice);
+      if (registration) await openRegistrationInvoice(registration, button);
+    });
+  });
+}
+
+function invoiceAmount(value) {
+  const numeric = String(value ?? '').trim().replace(/,/g, '').replace(/[^\d.-]/g, '');
+  const amount = Number(numeric);
+  return numeric && Number.isFinite(amount) ? amount : null;
+}
+
+function invoiceMoney(value) {
+  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(value);
+}
+
+async function openRegistrationInvoice(registration, button) {
+  const invoiceWindow = window.open('', '_blank');
+  if (!invoiceWindow) {
+    showMessage('Please allow pop-ups for this site to open the printable invoice.');
+    return;
+  }
+
+  const previousText = button.textContent;
+  button.disabled = true;
+  button.textContent = 'PREPARING INVOICE…';
+  invoiceWindow.document.write('<!doctype html><title>Preparing invoice…</title><p style="font:16px Arial;padding:24px">Preparing your invoice…</p>');
+  invoiceWindow.document.close();
+
+  try {
+    const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
+    const selectedIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
+    let selectedSessions = [];
+    if (selectedIds?.length) {
+      const { data, error } = await client.from('program_sessions')
+        .select('id,session_date,start_time,location')
+        .in('id', selectedIds);
+      if (error) throw error;
+      const byId = new Map((data || []).map(session => [String(session.id), session]));
+      selectedSessions = selectedIds.map(id => byId.get(String(id))).filter(Boolean);
+      if (selectedSessions.length !== selectedIds.length) throw new Error('One or more selected session details are unavailable.');
+      selectedSessions.sort((a, b) => `${a.session_date} ${a.start_time || ''}`.localeCompare(`${b.session_date} ${b.start_time || ''}`));
+    }
+
+    const fee = invoiceAmount(program?.fee);
+    const sessionCount = Number(program?.session_count);
+    const perSession = program?.single_session_available && fee !== null && Number.isInteger(sessionCount) && sessionCount > 0
+      ? Math.round((fee / sessionCount + Number.EPSILON) * 100) / 100
+      : null;
+    const total = selectedIds
+      ? (perSession === null ? null : Math.round((perSession * selectedIds.length + Number.EPSILON) * 100) / 100)
+      : fee;
+    const minimumPayment = total === null
+      ? null
+      : program?.single_session_available
+        ? perSession
+        : Math.min(100, total);
+    const balance = total === null || minimumPayment === null ? null : Math.max(0, Math.round((total - minimumPayment + Number.EPSILON) * 100) / 100);
+    const lines = selectedIds
+      ? selectedSessions.map(session => {
+          const label = `${formatProgramSessionDate(session.session_date)}${session.start_time ? ` · ${session.start_time.slice(0, 5)}` : ''}${session.location ? ` · ${session.location}` : ''}`;
+          return `<tr><td>${escapeHtml(label)}</td><td>1</td><td>${perSession === null ? 'Contact academy' : escapeHtml(invoiceMoney(perSession))}</td><td>${perSession === null ? 'Contact academy' : escapeHtml(invoiceMoney(perSession))}</td></tr>`;
+        }).join('')
+      : `<tr><td>${escapeHtml(`${program?.title || registration.program_type || 'Program'}${program?.season ? ` · ${program.season}` : ''} — full program`)}</td><td>1</td><td>${total === null ? 'Contact academy' : escapeHtml(invoiceMoney(total))}</td><td>${total === null ? 'Contact academy' : escapeHtml(invoiceMoney(total))}</td></tr>`;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date());
+    const invoiceNumber = `KHA-${String(registration.id).padStart(6, '0')}`;
+    const parentName = [registration.guardian_first, registration.guardian_last].filter(Boolean).join(' ') || registration.guardian_name || '';
+    const terms = selectedIds?.length
+      ? 'The remaining balance may be paid by e-transfer or cash no later than the second selected session.'
+      : 'The remaining balance may be paid by e-transfer or cash no later than the second session.';
+    const priceSummary = total === null
+      ? '<p>Contact the academy to confirm the total and payment terms.</p>'
+      : `<div class="summary-row"><span>Invoice total</span><strong>${escapeHtml(invoiceMoney(total))}</strong></div><div class="summary-row"><span>Minimum payment to reserve a spot</span><strong>${minimumPayment === null ? 'Contact academy' : escapeHtml(invoiceMoney(minimumPayment))}</strong></div><div class="summary-row"><span>Balance after minimum payment</span><strong>${balance === null ? 'Contact academy' : escapeHtml(invoiceMoney(balance))}</strong></div>`;
+
+    invoiceWindow.document.open();
+    invoiceWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invoice ${escapeHtml(invoiceNumber)} | Kings Hockey Academy</title><style>
+      *{box-sizing:border-box}body{margin:0;background:#f6f1e5;color:#171717;font:14px Arial,Helvetica,sans-serif}.invoice{max-width:820px;margin:32px auto;padding:42px;background:#fffefa;border:1px solid #ddd5c5}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #d9ad4b;padding-bottom:22px}.brand{font:700 24px Georgia,serif}.brand span{display:block;margin-top:6px;color:#9b711f;font:700 10px Arial;letter-spacing:.18em}.meta{text-align:right;color:#5f594d;font-size:12px;line-height:1.8}.label{color:#8c6b28;font-size:10px;font-weight:bold;letter-spacing:.16em;text-transform:uppercase}.parties{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:28px 0}.parties p{margin:7px 0;line-height:1.6}.title{margin:28px 0 8px;font:700 30px Georgia,serif}.sub{margin:0 0 22px;color:#686255}.items{width:100%;border-collapse:collapse}.items th,.items td{padding:12px 9px;border-bottom:1px solid #e5dece;text-align:left;vertical-align:top}.items th{background:#f4f0e6;color:#635b4b;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.items th:not(:first-child),.items td:not(:first-child){text-align:right;white-space:nowrap}.summary{max-width:390px;margin:20px 0 0 auto}.summary-row{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #e5dece}.summary-row strong{white-space:nowrap}.payment{margin-top:24px;padding:18px;border-left:3px solid #d9ad4b;background:#f4f0e6;line-height:1.7}.payment strong{display:block;margin-bottom:6px}.notice{margin-top:20px;color:#716a5d;font-size:11px;line-height:1.6}.actions{display:flex;justify-content:center;margin:24px auto}.actions button{padding:13px 18px;border:0;background:#d9ad4b;color:#171717;font-weight:bold;letter-spacing:.08em;cursor:pointer}@media print{body{background:#fff}.invoice{margin:0 auto;padding:20px;border:0;max-width:none}.actions{display:none}@page{margin:14mm}}@media(max-width:620px){.invoice{margin:0;padding:22px}.top{flex-direction:column}.meta{text-align:left}.parties{grid-template-columns:1fr}.items th,.items td{padding:8px 5px;font-size:11px}}
+      </style></head><body><main class="invoice"><header class="top"><div class="brand">KINGS HOCKEY ACADEMY<span>PLAYER REGISTRATION INVOICE</span></div><div class="meta"><strong>${escapeHtml(invoiceNumber)}</strong><br>Issued ${escapeHtml(today)}<br>CAD</div></header><h1 class="title">Invoice</h1><p class="sub">Registration charges for ${escapeHtml(program?.title || registration.program_type || 'program')}</p><section class="parties"><div><span class="label">Billed to</span><p><strong>${escapeHtml(parentName || 'Parent / guardian')}</strong><br>${escapeHtml(registration.email || '')}<br>${escapeHtml(registration.phone || '')}</p></div><div><span class="label">Player</span><p><strong>${escapeHtml(`${registration.player_first || ''} ${registration.player_last || ''}`.trim())}</strong><br>${program?.season ? `${escapeHtml(program.season)}<br>` : ''}${escapeHtml(program?.location || '')}</p></div></section><table class="items"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${lines}</tbody></table><section class="summary">${priceSummary}</section><section class="payment"><strong>Payment information</strong>Send the minimum payment by e-transfer to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${escapeHtml(terms)}</section><p class="notice">This invoice shows registration charges only. Payment records are not stored in the parent portal, so this document does not reflect payments already made. Contact the academy to confirm your current balance. For a PDF copy, choose <strong>Save as PDF</strong> in the print dialog.</p><div class="actions"><button type="button" onclick="window.print()">DOWNLOAD / PRINT INVOICE</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
+    invoiceWindow.document.close();
+    invoiceWindow.focus();
+  } catch (error) {
+    console.error('Invoice could not be prepared:', error);
+    invoiceWindow.close();
+    showMessage('The invoice could not be prepared. Please refresh and try again.');
+  } finally {
+    button.disabled = false;
+    button.textContent = previousText;
+  }
 }
 
 const TEAM_INFO = {
@@ -411,7 +506,7 @@ async function loadApprovedPrograms(userId) {
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
   const { data, error } = await client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,selected_session_ids,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,admin_approved,selected_session_ids,guardian_first,guardian_last,guardian_name,email,phone,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee)')
     .eq('family_user_id', userId).not('program_id', 'is', null).order('created_at', { ascending: false });
   if (error) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';
