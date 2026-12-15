@@ -27,15 +27,6 @@ function wireRegistrationForm(form) {
     if (form.elements.website.value) { message(form, 'Thanks — your registration inquiry has been received. We’ll be in touch soon.', 'success'); form.reset(); return; }
     if (!client) { message(form, 'The form is being set up. Please email kingshockeyacademyns@gmail.com for help.', 'error'); return; }
     const data = Object.fromEntries(new FormData(form).entries());
-    const registrationMode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
-    const selectedSessionIds = registrationMode === 'individual_sessions'
-      ? [...form.querySelectorAll('[data-session-option]:checked')].map(input => input.value)
-      : null;
-    if (registrationMode === 'individual_sessions' && !selectedSessionIds.length) {
-      message(form, 'Choose at least one session date, or select the full program.', 'error');
-      showStep(0);
-      return;
-    }
     const birthYear = Number(data.birth_year);
     if (birthYear < new Date().getFullYear() - 25 || birthYear > new Date().getFullYear()) {
       message(form, 'Please enter a valid player birth year.', 'error'); return;
@@ -116,6 +107,15 @@ function wireMultistepRegistrationForm(form) {
     if (form.elements.website.value) { resetForm(); message(form, 'Thanks — your registration request has been received. We’ll be in touch soon.', 'success'); return; }
     if (!client) { message(form, 'The form is being set up. Please email kingshockeyacademyns@gmail.com for help.', 'error'); return; }
     const data = Object.fromEntries(new FormData(form).entries());
+    const registrationMode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
+    const selectedSessionIds = registrationMode === 'individual_sessions'
+      ? [...form.querySelectorAll('[data-session-option]:checked')].map(input => input.value)
+      : null;
+    if (registrationMode === 'individual_sessions' && !selectedSessionIds.length) {
+      message(form, 'Choose at least one session date, or select the full program.', 'error');
+      showStep(0);
+      return;
+    }
     const dob = new Date(`${data.date_of_birth}T00:00:00`);
     const birthYear = dob.getFullYear();
     if (!data.date_of_birth || Number.isNaN(dob.getTime()) || dob > new Date() || dob < new Date(new Date().getFullYear() - 25, new Date().getMonth(), new Date().getDate())) {
