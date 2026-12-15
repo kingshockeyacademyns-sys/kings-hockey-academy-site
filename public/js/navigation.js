@@ -15,7 +15,7 @@
       <div class="nav-submenu">${teams.map(([slug,name])=>`<a href="${url(`teams/${slug}.html`)}">${name}</a>`).join('')}</div></div>
       <a href="${url('schedule.html')}">Schedule</a>
       <a class="nav-register" href="${url('registration.html')}">Registration</a>
-      <a class="nav-account-link" data-account-nav href="${url('parent-account.html')}"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a>`;
+      <div class="nav-account-controls" data-account-controls><a class="nav-account-link" data-account-nav href="${url('parent-account.html?view=dashboard')}"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a><button class="nav-signout" data-nav-signout type="button" hidden>Sign out</button></div>`;
   });
   document.querySelectorAll('nav.main-nav').forEach(nav => {
     const file = location.pathname.split('/').pop() || 'index.html';
