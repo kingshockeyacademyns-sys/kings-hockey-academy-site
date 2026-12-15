@@ -24,6 +24,7 @@ if (parentProfileForm) parentProfileForm.insertAdjacentElement('afterend', passw
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
 const myTeamsList = document.querySelector('[data-parent-my-teams]');
+const approvedProgramsList = document.querySelector('[data-parent-approved-programs]');
 const passwordSetup = document.querySelector('[data-parent-set-password]');
 const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
@@ -323,6 +324,69 @@ async function loadMyTeams(userId) {
   return renderMyTeams(staffMemberships, assignmentsResult.data || [], childrenById);
 }
 
+function halifaxTodayKey() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
+}
+
+function formatProgramSessionDate(value) {
+  if (!value) return '';
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  }).format(date);
+}
+
+async function loadApprovedPrograms(userId) {
+  if (!approvedProgramsList) return;
+  approvedProgramsList.innerHTML = '<p>Loading your approved programs…</p>';
+
+  const { data: registrations, error } = await client.from('registrations')
+    .select('id,program_id,program_type,player_first,player_last,admin_approved,program:programs(title,season,location)')
+    .eq('family_user_id', userId)
+    .eq('admin_approved', true)
+    .not('program_id', 'is', null)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    approvedProgramsList.innerHTML = '<p class="parent-empty-state">Approved programs could not be loaded. Please refresh and try again.</p>';
+    return;
+  }
+  if (!registrations?.length) {
+    approvedProgramsList.innerHTML = '<p class="parent-empty-state">No programs have been approved for your players yet. Once the admin approves a registration, it will appear here.</p>';
+    return;
+  }
+
+  const programIds = [...new Set(registrations.map(row => row.program_id).filter(Boolean))];
+  const nextSessions = new Map();
+  const { data: sessions, error: sessionError } = await client.from('program_sessions')
+    .select('id,program_id,session_date,start_time,location,is_cancelled')
+    .in('program_id', programIds)
+    .gte('session_date', halifaxTodayKey())
+    .eq('is_cancelled', false)
+    .order('session_date', { ascending: true })
+    .order('start_time', { ascending: true });
+
+  if (!sessionError) {
+    (sessions || []).forEach(session => {
+      if (!nextSessions.has(session.program_id)) nextSessions.set(session.program_id, session);
+    });
+  }
+
+  approvedProgramsList.innerHTML = registrations.map(registration => {
+    const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
+    const session = nextSessions.get(registration.program_id);
+    const title = program?.title || registration.program_type || 'Approved program';
+    const nextSession = session
+      ? `<p><strong>Next session:</strong> ${escapeHtml(formatProgramSessionDate(session.session_date))}${session.start_time ? ` · ${escapeHtml(session.start_time.slice(0, 5))}` : ''}</p>`
+      : `<p>${sessionError ? 'Session dates could not be loaded right now.' : 'No upcoming session has been scheduled.'}</p>`;
+    const location = session?.location || program?.location;
+    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">APPROVED PROGRAM</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${program?.season ? `<p>${escapeHtml(program.season)}</p>` : ''}${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
+  }).join('');
+}
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
   const { data, error } = await client.from('registrations')
@@ -415,11 +479,11 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
   // The teams navigation and content stay hidden unless at least one assignment
   // is confirmed by the existing Supabase access policies.
   const hasTeamAccess = await loadMyTeams(session.user.id);
-  if (teamViewLink) teamViewLink.hidden = !hasTeamAccess;
-  document.querySelector('[data-dashboard-teams]').hidden = !hasTeamAccess;
+  if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
+  document.querySelector('[data-dashboard-teams]').hidden = !(isFamily || hasTeamAccess);
 
   if (requestedFamilyView === 'teams') {
-    if (hasTeamAccess) {
+    if (isFamily || hasTeamAccess) {
       setFamilyView('teams');
     } else {
       setFamilyView('dashboard');
@@ -435,6 +499,7 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
   if (familyView === 'players') await loadChildren();
   if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
+  if (familyView === 'teams') await loadApprovedPrograms(session.user.id);
 }
 
 async function saveChildProfile(event) {
@@ -745,4 +810,5 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
+
 
