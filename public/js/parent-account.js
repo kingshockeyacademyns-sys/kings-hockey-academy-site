@@ -226,7 +226,8 @@ function renderRegistrations(registrations) {
     const invoiceButton = registration.admin_approved
       ? `<button class="button button-light parent-invoice-button" type="button" data-registration-invoice="${escapeHtml(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`
       : '';
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}${invoiceButton}</li>`;
+    const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${invoiceButton}${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
@@ -234,6 +235,36 @@ function renderRegistrations(registrations) {
     button.addEventListener('click', async () => {
       const registration = registrationsById.get(button.dataset.registrationInvoice);
       if (registration) await openRegistrationInvoice(registration, button);
+    });
+  });
+  registrationsList.querySelectorAll('[data-registration-delete]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const registration = registrationsById.get(button.dataset.registrationDelete);
+      if (!registration) return;
+      const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
+      const title = program?.title || registration.program_type || 'this program';
+      const player = `${registration.player_first || ''} ${registration.player_last || ''}`.trim() || 'this player';
+      const approvalNotice = registration.admin_approved
+        ? ' This registration is approved; deleting it also removes it from My Programs and removes access to its invoice.'
+        : '';
+      if (!confirm(`Delete the ${title} registration for ${player}? This permanently removes it from your registration history and cannot be undone.${approvalNotice}`)) return;
+
+      const previousText = button.textContent;
+      button.disabled = true;
+      button.textContent = 'DELETING…';
+      const { data, error } = await client.from('registrations')
+        .delete()
+        .eq('id', registration.id)
+        .eq('family_user_id', userId)
+        .select('id');
+      if (error || !data?.length) {
+        button.disabled = false;
+        button.textContent = previousText;
+        showMessage('That registration could not be deleted. Please refresh and try again.');
+        return;
+      }
+      showMessage('Registration deleted.', 'success');
+      await loadRegistrations(userId);
     });
   });
 }
