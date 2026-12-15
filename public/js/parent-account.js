@@ -31,7 +31,9 @@ const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
 const allowedViews = new Set(['dashboard', 'account', 'players', 'registrations', 'teams']);
 const activeView = new URLSearchParams(window.location.search).get('view');
-const requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
+let requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
+// Keep old bookmarks working after Players is combined into Family Account.
+if (requestedFamilyView === 'players') requestedFamilyView = 'account';
 // Keep the teams view closed until the signed-in account's actual team access
 // has been checked. Accounts without team access should not see this feature.
 let familyView = requestedFamilyView === 'teams' ? 'account' : requestedFamilyView;
@@ -578,6 +580,7 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
 
   document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
   document.querySelector('[data-dashboard-family]').hidden = !isFamily;
+  document.querySelector('[data-dashboard-registrations]').hidden = !isFamily;
   document.querySelector('[data-dashboard-master]').hidden = !isMasterAdmin;
   document.querySelectorAll('[data-dashboard-permission]').forEach(link => {
     link.hidden = !isMasterAdmin && !adminPermissions.has(link.dataset.dashboardPermission);
@@ -593,12 +596,12 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
     : 'Choose one of the sections below to open the family, team, or academy tools available to your account.';
 
   // Check actual staff and family team assignments for every signed-in account.
-  // The teams navigation and content stay hidden unless at least one assignment
-  // is confirmed by the existing Supabase access policies.
+  // Team access is checked before showing My Programs. Family accounts can also
+  // open it to see approved program registrations.
   const hasTeamAccess = await loadMyTeams(session.user.id);
   if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
   if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
-  document.querySelector('[data-dashboard-teams]').hidden = !hasTeamAccess;
+  document.querySelector('[data-dashboard-teams]').hidden = !(isFamily || hasTeamAccess);
 
   if (requestedFamilyView === 'teams') {
     if (isFamily || hasTeamAccess) {
@@ -614,8 +617,7 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
     setFamilyView(requestedFamilyView);
   }
 
-  if (familyView === 'players') await loadChildren();
-  if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile()]);
+  if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile(), loadChildren()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
   if (familyView === 'teams') await loadApprovedPrograms(session.user.id);
 }
