@@ -73,7 +73,7 @@ async function loadExportPrograms() {
 
 async function loadRows() {
   let query = client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,birth_year,guardian_first,guardian_last,guardian_name,email,created_at,admin_approved,programs(title,season)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,birth_year,guardian_first,guardian_last,guardian_name,email,created_at,admin_approved,selected_session_ids,programs(title,season)')
     .order('created_at', { ascending: false });
   if (submissionProgramId) query = query.eq('program_id', submissionProgramId);
   const { data, error } = await query;
@@ -82,11 +82,24 @@ async function loadRows() {
     return;
   }
 
+  const selectedIds = [...new Set((data || []).flatMap(row => Array.isArray(row.selected_session_ids) ? row.selected_session_ids : []))];
+  let sessionDetails = new Map();
+  if (selectedIds.length) {
+    const { data: sessions } = await client.from('program_sessions')
+      .select('id,session_date,start_time,location')
+      .in('id', selectedIds);
+    sessionDetails = new Map((sessions || []).map(session => [session.id, session]));
+  }
+
   setMessage('');
   const renderRow = row => {
     const guardianName = [row.guardian_first, row.guardian_last].filter(Boolean).join(' ') || row.guardian_name || '';
     const ageGroup = row.date_of_birth ? ageGroupForBirthDate(row.date_of_birth) : (row.birth_year ? 'Full DOB needed' : '—');
-    return `<tr><td>${esc(new Date(row.created_at).toLocaleString())}</td><td>${esc(`${row.player_first || ''} ${row.player_last || ''}`.trim())}</td><td>${esc(row.date_of_birth || row.birth_year || '')}</td><td>${esc(ageGroup || '—')}</td><td>${esc(guardianName)}</td><td><a href="mailto:${esc(row.email)}">${esc(row.email)}</a></td><td><span class="account-status ${row.admin_approved ? '' : 'is-disabled'}">${row.admin_approved ? 'APPROVED' : 'PENDING'}</span><button class="account-action-button" data-registration-approval="${esc(row.id)}" data-next-approved="${row.admin_approved ? 'false' : 'true'}" type="button">${row.admin_approved ? 'REMOVE APPROVAL' : 'APPROVE FOR MY PROGRAMS'}</button></td><td><button class="admin-delete-button" data-delete="${esc(row.id)}" type="button">Delete</button></td></tr>`;
+    const chosenSessions = Array.isArray(row.selected_session_ids) ? row.selected_session_ids.map(id => sessionDetails.get(id)).filter(Boolean) : null;
+    const sessionSummary = chosenSessions
+      ? `<small class="admin-registration-session-list">Individual sessions: ${chosenSessions.map(session => `${esc(session.session_date)}${session.start_time ? ` · ${esc(session.start_time.slice(0, 5))}` : ''}${session.location ? ` · ${esc(session.location)}` : ''}`).join('; ')}</small>`
+      : '<small class="admin-registration-session-list">Full program</small>';
+    return `<tr><td>${esc(new Date(row.created_at).toLocaleString())}</td><td><strong>${esc(`${row.player_first || ''} ${row.player_last || ''}`.trim())}</strong>${sessionSummary}</td><td>${esc(row.date_of_birth || row.birth_year || '')}</td><td>${esc(ageGroup || '—')}</td><td>${esc(guardianName)}</td><td><a href="mailto:${esc(row.email)}">${esc(row.email)}</a></td><td><span class="account-status ${row.admin_approved ? '' : 'is-disabled'}">${row.admin_approved ? 'APPROVED' : 'PENDING'}</span><button class="account-action-button" data-registration-approval="${esc(row.id)}" data-next-approved="${row.admin_approved ? 'false' : 'true'}" type="button">${row.admin_approved ? 'REMOVE APPROVAL' : 'APPROVE FOR MY PROGRAMS'}</button></td><td><button class="admin-delete-button" data-delete="${esc(row.id)}" type="button">Delete</button></td></tr>`;
   };
   document.querySelector('[data-registration-count]').textContent = `${data.length} submission${data.length === 1 ? '' : 's'} received`;
   const seasonNames = new Map([
