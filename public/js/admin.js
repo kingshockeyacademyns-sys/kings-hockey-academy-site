@@ -73,7 +73,7 @@ async function loadExportPrograms() {
 
 async function loadRows() {
   let query = client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,birth_year,guardian_first,guardian_last,guardian_name,email,created_at,programs(title,season)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,birth_year,guardian_first,guardian_last,guardian_name,email,created_at,admin_approved,programs(title,season)')
     .order('created_at', { ascending: false });
   if (submissionProgramId) query = query.eq('program_id', submissionProgramId);
   const { data, error } = await query;
@@ -86,7 +86,7 @@ async function loadRows() {
   const renderRow = row => {
     const guardianName = [row.guardian_first, row.guardian_last].filter(Boolean).join(' ') || row.guardian_name || '';
     const ageGroup = row.date_of_birth ? ageGroupForBirthDate(row.date_of_birth) : (row.birth_year ? 'Full DOB needed' : '—');
-    return `<tr><td>${esc(new Date(row.created_at).toLocaleString())}</td><td>${esc(`${row.player_first || ''} ${row.player_last || ''}`.trim())}</td><td>${esc(row.date_of_birth || row.birth_year || '')}</td><td>${esc(ageGroup || '—')}</td><td>${esc(guardianName)}</td><td><a href="mailto:${esc(row.email)}">${esc(row.email)}</a></td><td><button class="admin-delete-button" data-delete="${esc(row.id)}" type="button">Delete</button></td></tr>`;
+    return `<tr><td>${esc(new Date(row.created_at).toLocaleString())}</td><td>${esc(`${row.player_first || ''} ${row.player_last || ''}`.trim())}</td><td>${esc(row.date_of_birth || row.birth_year || '')}</td><td>${esc(ageGroup || '—')}</td><td>${esc(guardianName)}</td><td><a href="mailto:${esc(row.email)}">${esc(row.email)}</a></td><td><span class="account-status ${row.admin_approved ? '' : 'is-disabled'}">${row.admin_approved ? 'APPROVED' : 'PENDING'}</span><button class="account-action-button" data-registration-approval="${esc(row.id)}" data-next-approved="${row.admin_approved ? 'false' : 'true'}" type="button">${row.admin_approved ? 'REMOVE APPROVAL' : 'APPROVE FOR MY PROGRAMS'}</button></td><td><button class="admin-delete-button" data-delete="${esc(row.id)}" type="button">Delete</button></td></tr>`;
   };
   document.querySelector('[data-registration-count]').textContent = `${data.length} submission${data.length === 1 ? '' : 's'} received`;
   const seasonNames = new Map([
@@ -109,10 +109,26 @@ async function loadRows() {
     const content = programs.size ? [...programs.values()].map(program => `
       <section class="submission-program">
         <div class="submission-group-heading"><div><p class="eyebrow red">PROGRAM SUBMISSIONS</p><h3>${esc(program.title)}</h3></div><span>${program.rows.length} submission${program.rows.length === 1 ? '' : 's'}</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Received</th><th>Player</th><th>Date of birth</th><th>Age group<br><small>July 31 cutoff</small></th><th>Parent / guardian name</th><th>Contact email</th><th>Action</th></tr></thead><tbody>${program.rows.map(renderRow).join('')}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Received</th><th>Player</th><th>Date of birth</th><th>Age group<br><small>July 31 cutoff</small></th><th>Parent / guardian name</th><th>Contact email</th><th>My Programs</th><th>Action</th></tr></thead><tbody>${program.rows.map(renderRow).join('')}</tbody></table></div>
       </section>`).join('') : '<p class="empty">No submissions in this season yet.</p>';
     return `<section class="submission-season"><div class="submission-season-heading"><h2>${seasonNames.get(season)}</h2><span>${count} submission${count === 1 ? '' : 's'}</span></div>${content}</section>`;
   }).join('') || '<p class="empty">No registration submissions have been received yet.</p>';
+  groupRoot.querySelectorAll('[data-registration-approval]').forEach(button => button.addEventListener('click', async () => {
+    const nextApproved = button.dataset.nextApproved === 'true';
+    button.disabled = true;
+    const { data, error: approvalError } = await client.from('registrations')
+      .update({ admin_approved: nextApproved })
+      .eq('id', button.dataset.registrationApproval)
+      .select('id')
+      .maybeSingle();
+    if (approvalError || !data) {
+      setMessage('The registration approval could not be changed. Confirm the approval migration is installed and try again.');
+      button.disabled = false;
+      return;
+    }
+    setMessage(nextApproved ? 'Registration approved for My Programs.' : 'Registration approval removed.');
+    await loadRows();
+  }));
   groupRoot.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', async () => {
     if (!confirm('Delete this registration inquiry? This cannot be undone.')) return;
     const { error: deleteError } = await client.from('registrations').delete().eq('id', button.dataset.delete);
@@ -940,3 +956,4 @@ if (client) {
 }
 
 initializePage();
+
