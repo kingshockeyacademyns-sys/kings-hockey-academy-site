@@ -963,8 +963,3 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
-
-
-
-
-
