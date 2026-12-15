@@ -721,8 +721,9 @@ document.querySelector('[data-parent-forgot]')?.addEventListener('submit', async
 document.querySelector('[data-parent-signup]')?.addEventListener('submit', async event => {
   event.preventDefault();
   if (!client) { showMessage('Family accounts are not connected yet. Please contact the academy.'); return; }
-  const values = new FormData(event.currentTarget);
-  const password = String(values.get('password'));
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const password = String(values.get('password') || '');
   if (password !== String(values.get('confirm_password'))) { showMessage('The passwords do not match.'); return; }
   const email = String(values.get('email') || '').trim();
   const redirectTo = new URL('parent-account.html', window.location.href).toString();
@@ -731,15 +732,41 @@ document.querySelector('[data-parent-signup]')?.addEventListener('submit', async
   const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
   const secondValues = secondFields.map(field => profile[`profile_${field}`]);
   if (secondValues.some(Boolean) && secondValues.some(value => !value)) { showMessage('Complete all second parent / guardian fields, or leave them all blank.'); return; }
-  const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { marketing_opt_in: values.get('marketing_opt_in') === 'true', ...profile } } });
-  if (error) { showMessage(error.message || 'Your family account could not be created. Please try again.'); return; }
-  if (data.session) {
-    showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
-    await syncSession(data.session);
-  } else {
-    event.currentTarget.reset();
+
+  const submitButton = form.querySelector('button[type="submit"]');
+  const originalButtonText = submitButton?.textContent || '';
+  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'CREATING ACCOUNT…'; }
+  showMessage('');
+  try {
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: redirectTo,
+        data: { marketing_opt_in: values.get('marketing_opt_in') === 'true', ...profile }
+      }
+    });
+    if (error) {
+      showMessage(error.message || 'Your family account could not be created. Please try again.');
+      messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (data.session) {
+      showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
+      await syncSession(data.session);
+      return;
+    }
+
+    form.reset();
     showAuthMode('signin');
-    showMessage('Check your email for a confirmation link. After confirming, return here to add your children’s profiles.', 'success');
+    showMessage(`Your account request was received for ${email}. Check that inbox and your spam or junk folder for the confirmation email. After confirming your email, return here and sign in.`, 'success');
+    messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (error) {
+    console.error('Family account sign-up failed:', error);
+    showMessage('We could not complete account creation right now. Please check your connection and try again.');
+    messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } finally {
+    if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalButtonText; }
   }
 });
 
@@ -963,3 +990,8 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
+
+
+
+
+
