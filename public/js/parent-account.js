@@ -331,9 +331,11 @@ async function openRegistrationInvoice(registration, button) {
     const invoiceNumber = `KHA-${String(registration.id).padStart(6, '0')}`;
     const logoUrl = new URL('assets/kha-logo.png', window.location.href).href;
     const parentName = [registration.guardian_first, registration.guardian_last].filter(Boolean).join(' ') || registration.guardian_name || '';
-    const terms = selectedIds?.length
-      ? 'The remaining balance may be paid by e-transfer or cash no later than the second selected session.'
-      : 'The remaining balance may be paid by e-transfer or cash no later than the second session.';
+    const terms = selectedIds?.length === 1
+      ? 'The selected session fee is due in full to reserve this spot.'
+      : selectedIds?.length > 1
+        ? 'Any remaining balance may be paid by e-transfer or cash no later than the second selected session.'
+        : 'Any remaining balance may be paid by e-transfer or cash no later than the second program session.';
     const priceSummary = total === null
       ? '<p>Contact the academy to confirm the total and payment terms.</p>'
       : `<div class="summary-row"><span>Invoice total</span><strong>${escapeHtml(invoiceMoney(total))}</strong></div><div class="summary-row"><span>Minimum payment to reserve a spot</span><strong>${minimumPayment === null ? 'Contact academy' : escapeHtml(invoiceMoney(minimumPayment))}</strong></div><div class="summary-row"><span>Balance after minimum payment</span><strong>${balance === null ? 'Contact academy' : escapeHtml(invoiceMoney(balance))}</strong></div>`;
