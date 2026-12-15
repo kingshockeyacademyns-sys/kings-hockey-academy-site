@@ -331,8 +331,10 @@ function renderRegistrationReview(form) {
     : '';
   const costHeading = registrationMode === 'individual_sessions' ? 'Selected session cost' : 'Full program cost';
   const paymentTerms = registrationMode === 'individual_sessions'
-    ? 'The remaining balance may be paid by e-transfer or cash no later than the second selected session.'
-    : 'The remaining balance may be paid by e-transfer or cash no later than the second session.';
+    ? selectedSessionIds.length === 1
+      ? 'The selected session must be paid in full to reserve your spot.'
+      : 'Any remaining balance may be paid by e-transfer or cash no later than the second selected session.'
+    : 'Any remaining balance may be paid by e-transfer or cash no later than the second program session.';
   review.innerHTML = `<div class="review-program"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="color:#746f63;font-size:8px;font-weight:700;letter-spacing:.12em">SELECTED PROGRAM</span>${editButton(0, 'program and selected sessions')}</div><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${registrationSummary}${section('PLAYER DETAILS', playerRows, 0)}${section('PARENT / GUARDIAN DETAILS', parentRows, 1)}${section('EMERGENCY CONTACT', emergencyRows, 1)}${waivers.length ? section('WAIVER APPROVALS', waivers, 2) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>${costHeading}</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${paymentTerms}</p></section>`;
 }
 
@@ -504,7 +506,7 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     if (note) {
       const minimumPayment = minimumProgramPayment(program);
       const minimumText = minimumPayment === null ? 'confirmed minimum payment' : minimumPayment === 100 ? 'CAD $100' : formatCAD(minimumPayment);
-      note.innerHTML = `<strong>Please note</strong><br>Sending this form does not confirm your place. To secure a spot, send the minimum payment of ${escapeHtml(minimumText)} by e-transfer to kingshockeyacademyns@gmail.com. The remaining balance may be paid by e-transfer or cash no later than the second session.`;
+      note.innerHTML = `<strong>Please note</strong><br>Sending this form does not confirm your place. To secure a spot, send the minimum payment of ${escapeHtml(minimumText)} by e-transfer to kingshockeyacademyns@gmail.com. A single-session registration must be paid in full to reserve the selected session. For multiple selected sessions, any remaining balance may be paid by e-transfer or cash no later than the second selected session. For full-program registrations, any remaining balance may be paid by e-transfer or cash no later than the second program session.`;
     }
     if (form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
   };
