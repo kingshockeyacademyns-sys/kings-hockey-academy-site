@@ -197,7 +197,7 @@ function renderChildProfiles(children) {
   childrenList.querySelectorAll('[data-child-edit-cancel]').forEach(button => button.addEventListener('click', () => { button.closest('[data-child-edit]').hidden = true; }));
 }
 
-function renderRegistrations(registrations) {
+function renderRegistrations(registrations, userId) {
   if (!registrations.length) {
     registrationsList.innerHTML = '<p class="parent-empty-state">No registrations are linked to your family account yet. Sign in before submitting a registration to see it here.</p>';
     return;
@@ -546,7 +546,7 @@ async function loadRegistrations(userId) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';
     return;
   }
-  renderRegistrations(data || []);
+  renderRegistrations(data || [], userId);
 }
 
 async function loadChildren() {
