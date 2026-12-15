@@ -24,6 +24,7 @@ if (parentProfileForm) parentProfileForm.insertAdjacentElement('afterend', passw
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
 const myTeamsList = document.querySelector('[data-parent-my-teams]');
+const myTeamsSection = document.querySelector('[data-parent-my-teams-section]');
 const programList = document.querySelector('[data-parent-programs]');
 const passwordSetup = document.querySelector('[data-parent-set-password]');
 const rolePasswordSetup = document.querySelector('[data-role-set-password]');
@@ -492,8 +493,9 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
   // The teams navigation and content stay hidden unless at least one assignment
   // is confirmed by the existing Supabase access policies.
   const hasTeamAccess = await loadMyTeams(session.user.id);
+  if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
   if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
-  document.querySelector('[data-dashboard-teams]').hidden = !(isFamily || hasTeamAccess);
+  document.querySelector('[data-dashboard-teams]').hidden = !hasTeamAccess;
 
   if (requestedFamilyView === 'teams') {
     if (isFamily || hasTeamAccess) {
@@ -823,6 +825,7 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
+
 
 
 
