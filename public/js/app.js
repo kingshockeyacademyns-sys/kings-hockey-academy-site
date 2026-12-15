@@ -84,6 +84,11 @@ function wireMultistepRegistrationForm(form) {
     showStep(activeStep + 1);
   }));
   form.querySelectorAll('[data-step-back]').forEach(button => button.addEventListener('click', () => showStep(activeStep - 1)));
+  form.addEventListener('click', event => {
+    const editButton = event.target.closest?.('[data-review-edit-step]');
+    if (!editButton || !form.contains(editButton)) return;
+    showStep(Number(editButton.dataset.reviewEditStep));
+  });
   const secondGuardianFields = [...form.querySelectorAll('[data-second-guardian-field]')];
   const syncSecondGuardianRequirements = () => {
     const started = secondGuardianFields.some(field => field.value.trim());
@@ -267,7 +272,8 @@ function renderRegistrationReview(form) {
   const data = Object.fromEntries(new FormData(form).entries());
   const program = form._selectedProgram;
   const value = (label, item) => item ? `<div class="review-item"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(item)}</dd></div>` : '';
-  const section = (title, rows) => `<section class="review-section"><h3>${escapeHtml(title)}</h3><dl>${rows.join('') || '<div class="review-item"><dd>None provided</dd></div>'}</dl></section>`;
+  const editButton = (step, label) => `<button type="button" data-review-edit-step="${step}" aria-label="Edit ${escapeHtml(label)}" style="border:1px solid #c9b77d;background:transparent;color:#71541b;padding:6px 9px;font:700 8px Arial,sans-serif;letter-spacing:.1em;cursor:pointer;white-space:nowrap">EDIT</button>`;
+  const section = (title, rows, editStep = null) => `<section class="review-section"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px"><h3 style="margin:0">${escapeHtml(title)}</h3>${editStep === null ? '' : editButton(editStep, title)}</div><dl>${rows.join('') || '<div class="review-item"><dd>None provided</dd></div>'}</dl></section>`;
   const playerRows = [
     value('Player', `${data.player_first || ''} ${data.player_last || ''}`.trim()),
     value('Date of birth', data.date_of_birth), value('Jersey number', data.jersey_number),
@@ -327,7 +333,7 @@ function renderRegistrationReview(form) {
   const paymentTerms = registrationMode === 'individual_sessions'
     ? 'The remaining balance may be paid by e-transfer or cash no later than the second selected session.'
     : 'The remaining balance may be paid by e-transfer or cash no later than the second session.';
-  review.innerHTML = `<div class="review-program"><span>SELECTED PROGRAM</span><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${registrationSummary}${section('PLAYER DETAILS', playerRows)}${section('PARENT / GUARDIAN DETAILS', parentRows)}${section('EMERGENCY CONTACT', emergencyRows)}${waivers.length ? section('WAIVER APPROVALS', waivers) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>${costHeading}</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${paymentTerms}</p></section>`;
+  review.innerHTML = `<div class="review-program"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="color:#746f63;font-size:8px;font-weight:700;letter-spacing:.12em">SELECTED PROGRAM</span>${editButton(0, 'program and selected sessions')}</div><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${registrationSummary}${section('PLAYER DETAILS', playerRows, 0)}${section('PARENT / GUARDIAN DETAILS', parentRows, 1)}${section('EMERGENCY CONTACT', emergencyRows, 1)}${waivers.length ? section('WAIVER APPROVALS', waivers, 2) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>${costHeading}</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${paymentTerms}</p></section>`;
 }
 
 function formatSessionDate(value) {
