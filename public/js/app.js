@@ -27,6 +27,15 @@ function wireRegistrationForm(form) {
     if (form.elements.website.value) { message(form, 'Thanks — your registration inquiry has been received. We’ll be in touch soon.', 'success'); form.reset(); return; }
     if (!client) { message(form, 'The form is being set up. Please email kingshockeyacademyns@gmail.com for help.', 'error'); return; }
     const data = Object.fromEntries(new FormData(form).entries());
+    const registrationMode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
+    const selectedSessionIds = registrationMode === 'individual_sessions'
+      ? [...form.querySelectorAll('[data-session-option]:checked')].map(input => input.value)
+      : null;
+    if (registrationMode === 'individual_sessions' && !selectedSessionIds.length) {
+      message(form, 'Choose at least one session date, or select the full program.', 'error');
+      showStep(0);
+      return;
+    }
     const birthYear = Number(data.birth_year);
     if (birthYear < new Date().getFullYear() - 25 || birthYear > new Date().getFullYear()) {
       message(form, 'Please enter a valid player birth year.', 'error'); return;
@@ -120,6 +129,7 @@ function wireMultistepRegistrationForm(form) {
       const guardianName = `${data.guardian_first.trim()} ${data.guardian_last.trim()}`.trim();
       const submission = {
         program_id: data.program_id, program_type: data.program_type,
+        selected_session_ids: selectedSessionIds,
         player_first: data.player_first.trim(), player_last: data.player_last.trim(), birth_year: birthYear,
         date_of_birth: data.date_of_birth, player_address: data.player_address.trim(), player_postal_code: data.player_postal_code.trim(), player_province: data.player_province.trim(), allergies: data.allergies.trim() || null,
         jersey_number: data.jersey_number?.trim() || null,
@@ -148,7 +158,9 @@ function wireMultistepRegistrationForm(form) {
       return;
     }
     resetForm();
-    message(form, 'Registration request received. Your spot is confirmed once the minimum payment shown in your review is received by e-transfer.', 'success');
+    message(form, selectedSessionIds?.length
+      ? 'Your session request has been received. It will appear in My Programs after the academy approves it.'
+      : 'Your program registration request has been received. It will appear in My Programs after the academy approves it.', 'success');
   });
 }
 
@@ -286,17 +298,73 @@ function renderRegistrationReview(form) {
     return value(title, input.checked ? 'Agreed' : 'Not agreed');
   });
   const total = program ? programCost(program) : null;
-  const cost = total === null ? (program?.fee || 'Contact the academy') : formatCAD(total);
-  const minimumPayment = minimumProgramPayment(program || {});
+  const registrationMode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
+  const selectedSessionIds = registrationMode === 'individual_sessions'
+    ? [...form.querySelectorAll('[data-session-option]:checked')].map(input => input.value)
+    : [];
+  const selectedSessions = (form._availableSessions || []).filter(session => selectedSessionIds.includes(session.id));
+  const perSessionPrice = singleSessionPrice(program || {});
+  const effectiveTotal = registrationMode === 'individual_sessions' && perSessionPrice !== null
+    ? Math.round((perSessionPrice * selectedSessionIds.length + Number.EPSILON) * 100) / 100
+    : total;
+  const cost = effectiveTotal === null ? (program?.fee || 'Contact the academy') : formatCAD(effectiveTotal);
+  const minimumPayment = registrationMode === 'individual_sessions'
+    ? perSessionPrice
+    : minimumProgramPayment(program || {});
   const balance = total === null || minimumPayment === null ? 'Contact the academy to confirm' : formatCAD(Math.max(0, total - minimumPayment));
   const paymentCopy = minimumPayment === null
     ? 'Contact the academy to confirm the required minimum payment'
     : minimumPayment === 100
     ? 'Send the CAD $100 deposit by e-transfer'
     : `Send a minimum payment of ${formatCAD(minimumPayment)} by e-transfer`;
+  const selectedSessionText = selectedSessions.map(session => `${formatSessionDate(session.session_date)}${session.start_time ? ` at ${session.start_time.slice(0, 5)}` : ''}${session.location ? ` · ${session.location}` : ''}`).join('; ');
   const programFacts = publicProgramFacts(program || {}).join(' · ');
   const minimumPaymentText = minimumPayment === null ? 'Contact the academy' : formatCAD(minimumPayment);
-  review.innerHTML = `<div class="review-program"><span>SELECTED PROGRAM</span><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${section('PLAYER DETAILS', playerRows)}${section('PARENT / GUARDIAN DETAILS', parentRows)}${section('EMERGENCY CONTACT', emergencyRows)}${waivers.length ? section('WAIVER APPROVALS', waivers) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>Full program cost</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. The remaining balance may be paid by e-transfer or cash no later than the second session.</p></section>`;
+  const registrationSummary = registrationMode === 'individual_sessions'
+    ? section('SELECTED SESSIONS', [value('Dates', selectedSessionText || 'Choose one or more dates'), value('Session count', selectedSessionIds.length ? String(selectedSessionIds.length) : '' )])
+    : '';
+  const costHeading = registrationMode === 'individual_sessions' ? 'Selected session cost' : 'Full program cost';
+  const paymentTerms = registrationMode === 'individual_sessions'
+    ? 'The remaining balance may be paid by e-transfer or cash no later than the second selected session.'
+    : 'The remaining balance may be paid by e-transfer or cash no later than the second session.';
+  review.innerHTML = `<div class="review-program"><span>SELECTED PROGRAM</span><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${registrationSummary}${section('PLAYER DETAILS', playerRows)}${section('PARENT / GUARDIAN DETAILS', parentRows)}${section('EMERGENCY CONTACT', emergencyRows)}${waivers.length ? section('WAIVER APPROVALS', waivers) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>${costHeading}</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${paymentTerms}</p></section>`;
+}
+
+function formatSessionDate(value) {
+  if (!value) return '';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+async function loadSessionChoices(form, picker, program) {
+  picker.hidden = true;
+  picker.innerHTML = '';
+  form._availableSessions = [];
+  if (!program?.single_session_available || singleSessionPrice(program) === null) return;
+  picker.dataset.programId = program.id;
+  const { data, error } = await client.from('program_sessions')
+    .select('id,program_id,session_date,start_time,end_time,location,is_cancelled')
+    .eq('program_id', program.id)
+    .gte('session_date', localDateString())
+    .eq('is_cancelled', false)
+    .order('session_date', { ascending: true })
+    .order('start_time', { ascending: true });
+  if (picker.dataset.programId !== program.id) return;
+  if (error) {
+    picker.hidden = false;
+    picker.innerHTML = '<p class="session-choice-message">Session dates could not be loaded. Please refresh and try again.</p>';
+    return;
+  }
+  form._availableSessions = data || [];
+  if (!form._availableSessions.length) return;
+  const price = formatCAD(singleSessionPrice(program));
+  const rows = form._availableSessions.map(session => {
+    const time = session.start_time ? ` · ${session.start_time.slice(0, 5)}${session.end_time ? `–${session.end_time.slice(0, 5)}` : ''}` : '';
+    const location = session.location ? `<small>${escapeHtml(session.location)}</small>` : '';
+    return `<label class="session-choice"><input type="checkbox" name="selected_session_ids" data-session-option value="${escapeHtml(session.id)}"><span><strong>${escapeHtml(formatSessionDate(session.session_date))}${escapeHtml(time)}</strong>${location}</span><em>${escapeHtml(price)}</em></label>`;
+  }).join('');
+  picker.innerHTML = `<fieldset class="session-choice-fieldset"><legend>REGISTRATION TYPE</legend><label class="session-mode-option"><input type="radio" name="registration_mode" value="full_program" checked><span><strong>Full program</strong><small>Register for the complete program · ${escapeHtml(formatCAD(programCost(program) ?? 0))}</small></span></label><label class="session-mode-option"><input type="radio" name="registration_mode" value="individual_sessions"><span><strong>Individual sessions</strong><small>Choose the dates you want · ${escapeHtml(price)} per session</small></span></label><div class="session-choice-list" data-session-choice-list hidden><p>Select one or more dates. Your registration will be reviewed by the academy.</p>${rows}</div><p class="session-choice-message" data-session-choice-message role="status" hidden></p></fieldset>`;
+  picker.hidden = false;
 }
 
 function renderProgramDetails(program) {
@@ -363,6 +431,23 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     parentTitle?.after(accountNotice);
   }
   const select = form.querySelector('[data-program-select]');
+  const sessionPicker = document.createElement('section');
+  sessionPicker.className = 'session-registration-picker';
+  sessionPicker.dataset.sessionRegistration = '';
+  sessionPicker.hidden = true;
+  select.closest('label')?.after(sessionPicker);
+  const syncSessionPicker = event => {
+    const mode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
+    const list = sessionPicker.querySelector('[data-session-choice-list]');
+    if (list) list.hidden = mode !== 'individual_sessions';
+    sessionPicker.querySelectorAll('[data-session-option]').forEach(input => {
+      input.required = mode === 'individual_sessions';
+    });
+    if (event.target.matches('[data-session-option]') && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
+    if (event.target.name === 'registration_mode' && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
+  };
+  sessionPicker.addEventListener('change', syncSessionPicker);
+  form.addEventListener('reset', () => setTimeout(() => syncSessionPicker({ target: { name: 'registration_mode', matches: () => false } }), 0));
   const savedChildPicker = form.querySelector('[data-saved-child-picker]');
   if (signedIn && savedChildren.length) {
     savedChildPicker.innerHTML = `<label>Use a saved child profile (optional)<select data-saved-child-select><option value="">Enter player details manually</option>${savedChildren.map(child => `<option value="${escapeHtml(child.id)}">${escapeHtml(child.first_name)} ${escapeHtml(child.last_name)}</option>`).join('')}</select></label>`;
@@ -394,6 +479,7 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     const program = programs.find(item => item.id === select.value);
     if (!program) return;
     form._selectedProgram = program;
+    void loadSessionChoices(form, sessionPicker, program);
     form.querySelector('[data-program-type]').value = program.title;
     renderProgramDetails(program);
     renderWaiverFields(waivers);
