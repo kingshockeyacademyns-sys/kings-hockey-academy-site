@@ -528,3 +528,33 @@
 .session-choice em{color:#9b711f;font-size:11px;font-style:normal;font-weight:700;white-space:nowrap;}
 .session-choice-message{color:#9b3425;font-size:11px;line-height:1.5;}
 .admin-registration-session-list{display:block;margin-top:5px;color:#746e62;font-size:10px;line-height:1.5;}
+
+/* Keep the shared site header usable before the phone breakpoint. */
+@media(max-width:900px){
+  .brand-wrap{min-height:clamp(220px,34vw,280px);padding:8px 0}
+  .brand-wrap .brand-mark{width:clamp(190px,32vw,260px);height:clamp(190px,32vw,260px)}
+  .menu-bar .main-nav{width:94%;position:static;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 clamp(10px,2vw,18px);padding:0 0 7px}
+  .menu-bar .main-nav> a:not(.nav-account-link),.menu-bar .main-nav .nav-dropdown>a{height:42px;font-size:9px;white-space:nowrap}
+  .menu-bar .main-nav .nav-dropdown{height:42px}
+  .menu-bar .main-nav .nav-account-controls{position:static;flex:0 0 100%;width:100%;height:auto;justify-content:center;gap:12px}
+  .menu-bar .main-nav .nav-account-controls .nav-account-link{height:40px;max-width:210px;font-size:8px}
+  .menu-bar .main-nav .nav-account-controls .nav-account-identity{max-width:180px;font-size:8px}
+  .menu-bar .main-nav .nav-signout{padding:7px 9px;font-size:8px}
+}
+
+/* Stack the family intro and account panel while keeping the portal inside the viewport. */
+@media(max-width:760px){
+  .parent-account-main{padding:48px 0 65px}
+  .parent-account-main .wrap.parent-account-layout{width:min(94%,720px);grid-template-columns:minmax(0,1fr);gap:0}
+  .parent-account-layout>*{min-width:0}
+  .parent-account-layout .registration-aside{margin-bottom:25px}
+  .parent-account-panel{width:100%;min-width:0;padding:20px clamp(14px,4vw,24px)}
+  .family-portal-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .family-portal-nav a{min-width:0;padding:11px 7px;font-size:8px;line-height:1.4;overflow-wrap:anywhere}
+  .parent-account-panel [data-family-view]{min-width:0}
+  .parent-registration-player{min-width:0}
+  .admin-head{align-items:flex-start;gap:12px}
+  .admin-top-actions{justify-content:flex-start;gap:8px 14px}
+  .admin-main{min-width:0;padding:46px 6%}
+  .admin-main h1{font-size:clamp(36px,9vw,60px);line-height:.95;overflow-wrap:anywhere}
+}
