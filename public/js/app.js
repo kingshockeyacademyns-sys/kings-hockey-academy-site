@@ -440,11 +440,18 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     const mode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
     const list = sessionPicker.querySelector('[data-session-choice-list]');
     if (list) list.hidden = mode !== 'individual_sessions';
-    sessionPicker.querySelectorAll('[data-session-option]').forEach(input => {
-      input.required = mode === 'individual_sessions';
+    const options = [...sessionPicker.querySelectorAll('[data-session-option]')];
+    const hasSelection = options.some(input => input.checked);
+    options.forEach(input => {
+      input.required = false;
+      input.setCustomValidity('');
     });
-    if (event.target.matches('[data-session-option]') && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
-    if (event.target.name === 'registration_mode' && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
+    if (mode === 'individual_sessions' && options.length && !hasSelection) {
+      options[0].setCustomValidity('Choose at least one session date to continue.');
+    }
+    const target = event?.target;
+    if (target?.matches?.('[data-session-option]') && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
+    if (target?.name === 'registration_mode' && form.querySelector('[data-registration-review]')) renderRegistrationReview(form);
   };
   sessionPicker.addEventListener('change', syncSessionPicker);
   form.addEventListener('reset', () => setTimeout(() => syncSessionPicker({ target: { name: 'registration_mode', matches: () => false } }), 0));
