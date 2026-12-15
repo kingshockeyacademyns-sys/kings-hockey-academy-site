@@ -12,42 +12,33 @@ const emailUpdates = document.querySelector('[data-email-updates]');
 const parentProfileForm = document.querySelector('[data-parent-profile]');
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
-const myTeamsList = document.querySelector('[data-parent-my-teams]');
 const passwordSetup = document.querySelector('[data-parent-set-password]');
-const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
-const allowedViews = new Set(['dashboard', 'account', 'players', 'registrations', 'teams']);
+const allowedViews = new Set(['account', 'players', 'registrations']);
 const activeView = new URLSearchParams(window.location.search).get('view');
-const requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
-// Keep the teams view closed until the signed-in account's actual team access
-// has been checked. Accounts without team access should not see this feature.
-let familyView = requestedFamilyView === 'teams' ? 'account' : requestedFamilyView;
-const teamViewLink = document.querySelector('[data-family-view-link="teams"]');
-const teamViewSection = document.querySelector('[data-family-view="teams"]');
-const authHashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-const authQueryParams = new URLSearchParams(window.location.search);
-// Supabase may return invitation/recovery links as a hash (type=invite) or
-// as a PKCE callback (?code=...). Keep the profile/password setup form active
-// for either callback shape so invited parents cannot skip their details.
-let passwordSetupRequired = ['invite', 'recovery'].includes(authHashParams.get('type'))
-  || ['invite', 'recovery'].includes(authQueryParams.get('type'))
-  || authQueryParams.get('invite') === '1'
-  || Boolean(authQueryParams.get('code'));
-let roleSetupCompleted = false;
+const familyView = allowedViews.has(activeView) ? activeView : 'account';
+let passwordSetupRequired = /(?:^|&)type=(?:invite|recovery)(?:&|$)/.test(window.location.hash.slice(1));
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-function setFamilyView(view) {
-  familyView = view;
-  document.querySelectorAll('[data-family-view]').forEach(section => { section.hidden = section.dataset.familyView !== view; });
-  document.querySelectorAll('[data-family-view-link]').forEach(link => {
-    if (link.dataset.familyViewLink === view) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  });
+const passwordChangeForm = document.createElement('form');
+passwordChangeForm.className = 'registration-form parent-account-form';
+passwordChangeForm.hidden = true;
+passwordChangeForm.innerHTML = `
+  <div class="form-title"><span>CHANGE ACCOUNT PASSWORD</span><span>SECURE ACCOUNT ACCESS</span></div>
+  <label>Current password <b>*</b><input name="current_password" type="password" autocomplete="current-password" required></label>
+  <label>New password <b>*</b><input name="new_password" type="password" autocomplete="new-password" minlength="8" required><small>Use at least 8 characters.</small></label>
+  <label>Confirm new password <b>*</b><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
+  <button class="button button-gold" type="submit">CHANGE PASSWORD <b>↗</b></button>
+`;
+if (parentProfileForm) {
+  parentProfileForm.insertAdjacentElement('afterend', passwordChangeForm);
 }
 
-setFamilyView(familyView);
-if (teamViewLink) teamViewLink.hidden = true;
-if (teamViewSection) teamViewSection.hidden = true;
+document.querySelectorAll('[data-family-view]').forEach(section => { section.hidden = section.dataset.familyView !== familyView; });
+document.querySelectorAll('[data-family-view-link]').forEach(link => {
+  if (link.dataset.familyViewLink === familyView) link.setAttribute('aria-current', 'page');
+  else link.removeAttribute('aria-current');
+});
 
 function showMessage(text, kind = 'error') {
   messageBox.textContent = text;
@@ -130,6 +121,8 @@ async function saveParentProfile(event) {
     return;
   }
   parentProfileForm.hidden = true;
+  passwordChangeForm.hidden = true;
+  passwordChangeForm.reset();
   parentProfileSummary.hidden = false;
   await loadParentProfile();
   showMessage('Parent contact details saved for future registrations.', 'success');
@@ -205,110 +198,6 @@ function renderRegistrations(registrations) {
   }).join('')}</ul></section>`).join('');
 }
 
-const TEAM_INFO = {
-  'nova-scotia-kings': { name: 'Nova Scotia Kings', page: 'teams/nova-scotia-kings.html' },
-  'nova-scotia-vipers': { name: 'Nova Scotia Vipers', page: 'teams/nova-scotia-vipers.html' },
-  'quebec-predators': { name: 'Quebec Predators', page: 'teams/quebec-predators.html' },
-  'montreal-sentinels': { name: 'Montreal Sentinels', page: 'teams/montreal-sentinels.html' }
-};
-const TEAM_AGE_GROUPS = ['U9', 'U11', 'U13', 'U15'];
-const STAFF_ROLE_LABELS = {
-  head_coach: 'Head Coach',
-  assistant_coach: 'Assistant Coach',
-  team_manager: 'Team Manager',
-  team_staff: 'Team Staff'
-};
-const STAFF_RESPONSIBILITY_LABELS = {
-  'roster.view': 'View roster', 'roster.manage': 'Manage roster',
-  'schedule.view': 'View schedule', 'schedule.manage': 'Manage schedule',
-  'tryouts.view': 'View tryouts', 'tryouts.manage': 'Manage tryouts'
-};
-
-function renderMyTeams(staffMemberships, parentAssignments, childrenById) {
-  const cards = new Map();
-  const keyFor = (slug, ageGroup) => `${slug}|${ageGroup}`;
-  const addCard = (slug, ageGroup) => {
-    if (!TEAM_INFO[slug] || !TEAM_AGE_GROUPS.includes(ageGroup)) return null;
-    const key = keyFor(slug, ageGroup);
-    if (!cards.has(key)) cards.set(key, { slug, ageGroup, staffRoles: new Set(), staffResponsibilities: new Set(), players: new Set() });
-    return cards.get(key);
-  };
-
-  staffMemberships.forEach(membership => {
-    const membershipAge = String(membership.age_group || '').toUpperCase();
-    const assignedGroups = TEAM_AGE_GROUPS.filter(ageGroup => !membershipAge || membershipAge === 'ALL' || membershipAge === ageGroup);
-    assignedGroups.forEach(ageGroup => {
-      const card = addCard(membership.team_slug, ageGroup);
-      if (card) {
-        card.staffRoles.add(STAFF_ROLE_LABELS[membership.staff_role] || 'Team Staff');
-        (membership.responsibilities || []).forEach(value => card.staffResponsibilities.add(value));
-      }
-    });
-  });
-
-  parentAssignments.forEach(assignment => {
-    const card = addCard(assignment.team_slug, assignment.age_group);
-    const child = childrenById.get(assignment.player_id);
-    if (card && child) card.players.add(`${child.first_name} ${child.last_name}`.trim());
-  });
-
-  const list = [...cards.values()].sort((a, b) => TEAM_INFO[a.slug].name.localeCompare(TEAM_INFO[b.slug].name) || a.ageGroup.localeCompare(b.ageGroup));
-  if (!list.length) {
-    // Do not disclose the team portal to accounts with no team assignment.
-    myTeamsList.innerHTML = '';
-    return false;
-  }
-
-  myTeamsList.innerHTML = list.map(card => {
-    const info = TEAM_INFO[card.slug];
-    const roles = [...card.staffRoles];
-    const responsibilities = [...card.staffResponsibilities].map(value => STAFF_RESPONSIBILITY_LABELS[value]).filter(Boolean);
-    const players = [...card.players].sort((a, b) => a.localeCompare(b));
-    const accessLabels = [];
-    if (roles.length) accessLabels.push(`Staff · ${roles.join(', ')}`);
-    if (responsibilities.length) accessLabels.push(`Assigned responsibilities · ${responsibilities.join(', ')}`);
-    if (players.length) accessLabels.push(`Parent access · ${players.join(', ')}`);
-    const href = `team-age-group.html?team=${encodeURIComponent(card.slug)}&age_group=${encodeURIComponent(card.ageGroup)}`;
-    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">${escapeHtml(card.ageGroup)} AGE GROUP</p><h2>${escapeHtml(info.name)}</h2></div><span class="parent-my-team-access">${roles.length && players.length ? 'STAFF + FAMILY' : roles.length ? 'STAFF' : 'FAMILY'}</span></div><p>${escapeHtml(accessLabels.join(' · '))}</p><div class="parent-my-team-actions"><a class="button button-gold" href="${href}">OPEN TEAM AREA <b>↗</b></a><a class="parent-my-team-public-link" href="${escapeHtml(info.page)}">TEAM INFORMATION</a></div></article>`;
-  }).join('');
-  return true;
-}
-
-async function loadMyTeams(userId) {
-  myTeamsList.innerHTML = '';
-  const [staffResult, childrenResult] = await Promise.all([
-    client.from('team_staff_memberships').select('team_slug,staff_role,age_group,responsibilities').eq('user_id', userId).eq('is_active', true),
-    client.from('parent_children').select('id,first_name,last_name')
-  ]);
-
-  if (staffResult.error) {
-    // Fail closed if staff access cannot be verified.
-    return false;
-  }
-
-  const staffMemberships = staffResult.data || [];
-  if (childrenResult.error) {
-    // Preserve verified staff access, but do not infer family team access.
-    return renderMyTeams(staffMemberships, [], new Map());
-  }
-  const children = childrenResult.data || [];
-  const childrenById = new Map(children.map(child => [child.id, child]));
-  const playerIds = children.map(child => child.id).filter(Boolean);
-  let assignmentsResult = { data: [], error: null };
-  if (playerIds.length) {
-    assignmentsResult = await client.from('team_age_group_access')
-      .select('team_slug,age_group,player_id')
-      .in('player_id', playerIds)
-      .not('player_id', 'is', null);
-  }
-
-  if (assignmentsResult.error) {
-    // Preserve verified staff access, but do not infer family team access.
-    return renderMyTeams(staffMemberships, [], childrenById);
-  }
-  return renderMyTeams(staffMemberships, assignmentsResult.data || [], childrenById);
-}
-
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
   const { data, error } = await client.from('registrations')
@@ -348,76 +237,12 @@ async function syncSession(session) {
   accountArea.hidden = !session;
   if (!session) {
     document.querySelector('[data-parent-email]').textContent = '';
-    if (rolePasswordSetup) rolePasswordSetup.hidden = true;
-    if (teamViewLink) teamViewLink.hidden = true;
-    if (teamViewSection) teamViewSection.hidden = true;
-    document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = true; });
-    document.querySelector('[data-dashboard-summary]').textContent = 'Sign in to see the family, team, or academy tools assigned to your account.';
-    setFamilyView('dashboard');
     return;
   }
-
   document.querySelector('[data-parent-email]').textContent = session.user.email || '';
-  const accountType = String(session.user.user_metadata?.kha_account_type || '');
-  const isAssignedAccount = ['admin', 'team_staff'].includes(accountType);
-  const isRoleSetup = passwordSetupRequired && isAssignedAccount;
-  passwordSetup.hidden = !passwordSetupRequired || isRoleSetup;
-  if (rolePasswordSetup) rolePasswordSetup.hidden = !isRoleSetup;
+  passwordSetup.hidden = !passwordSetupRequired;
   accountContent.hidden = passwordSetupRequired;
   if (passwordSetupRequired) return;
-
-  
-const { data: access, error: accessError } = await client.rpc('kha_my_access');
-const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
-const isFamily = verifiedAccess.has_family_access === true;
-const isMasterAdmin = verifiedAccess.is_master_admin === true;
-
-// Master Admin accounts go directly to the administrator dashboard.
-// Only redirect after Supabase has successfully verified Master Admin access.
-if (!accessError && isMasterAdmin) {
-  window.location.replace('admin-dashboard.html');
-  return;
-}
-
-const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
-
-  document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
-  document.querySelector('[data-dashboard-family]').hidden = !isFamily;
-  document.querySelector('[data-dashboard-master]').hidden = !isMasterAdmin;
-  document.querySelectorAll('[data-dashboard-permission]').forEach(link => {
-    link.hidden = !isMasterAdmin && !adminPermissions.has(link.dataset.dashboardPermission);
-  });
-  const roleLabels = [];
-  if (isFamily) roleLabels.push('Family account');
-  if (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length) roleLabels.push('Team staff');
-  if (isMasterAdmin) roleLabels.push('Master Admin');
-  else if (verifiedAccess.is_admin === true) roleLabels.push('Academy administrator');
-  document.querySelector('[data-dashboard-role]').textContent = roleLabels.join(' · ') || 'YOUR ACCOUNT';
-  document.querySelector('[data-dashboard-summary]').textContent = accessError
-    ? 'Your account is signed in, but its current access could not be loaded. Refresh this page to try again.'
-    : 'Choose one of the sections below to open the family, team, or academy tools available to your account.';
-
-  // Check actual staff and family team assignments for every signed-in account.
-  // The teams navigation and content stay hidden unless at least one assignment
-  // is confirmed by the existing Supabase access policies.
-  const hasTeamAccess = await loadMyTeams(session.user.id);
-  if (teamViewLink) teamViewLink.hidden = !hasTeamAccess;
-  document.querySelector('[data-dashboard-teams]').hidden = !hasTeamAccess;
-
-  if (requestedFamilyView === 'teams') {
-    if (hasTeamAccess) {
-      setFamilyView('teams');
-    } else {
-      setFamilyView('dashboard');
-      window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
-    }
-  } else if (['account', 'players', 'registrations'].includes(requestedFamilyView) && !isFamily) {
-    setFamilyView('dashboard');
-    window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
-  } else {
-    setFamilyView(requestedFamilyView);
-  }
-
   if (familyView === 'players') await loadChildren();
   if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
@@ -492,75 +317,73 @@ document.querySelector('[data-parent-signup]')?.addEventListener('submit', async
 
 document.querySelector('[data-parent-set-password]')?.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!client) { showMessage('Family accounts are not connected yet. Please contact the academy.'); return; }
-
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const password = String(values.get('password') || '');
-  if (password.length < 8) { showMessage('Use a password with at least 8 characters.'); return; }
-  if (password !== String(values.get('confirm_password') || '')) { showMessage('The passwords do not match.'); return; }
-
-  const profile = parentProfileValues(form);
-  const requiredProfileFields = ['first_name', 'last_name', 'phone', 'street_number', 'postal_code', 'province', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
-  if (requiredProfileFields.some(field => !profile[`profile_${field}`])) {
-    showMessage('Complete all required parent, address, and emergency contact fields.');
-    return;
-  }
-
-  const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
-  const secondValues = secondFields.map(field => profile[`profile_${field}`]);
-  if (secondValues.some(Boolean) && secondValues.some(value => !value)) {
-    showMessage('Complete all second parent / guardian fields, or leave them all blank.');
-    return;
-  }
-
-  const { data: sessionData, error: sessionError } = await client.auth.getSession();
-  const userId = sessionData.session?.user?.id;
-  if (sessionError || !userId) {
-    showMessage('Your invitation session has expired. Open the invitation link from your email again.');
-    return;
-  }
-
-  const record = Object.fromEntries(parentProfileFields.map(field => [field, profile[`profile_${field}`] || null]));
-  Object.assign(record, { user_id: userId, updated_at: new Date().toISOString() });
-  const { error: profileError } = await client.from('parent_profiles').upsert(record, { onConflict: 'user_id' });
-  if (profileError) {
-    console.error('Invited parent profile save failed:', profileError);
-    showMessage(`Your parent details could not be saved (${profileError.code || 'database error'}). Please try again or contact the academy.`);
-    return;
-  }
-
-  const { error: passwordError } = await client.auth.updateUser({ password });
-  if (passwordError) {
-    console.error('Invited parent password update failed:', passwordError);
-    showMessage('Your details were saved, but your password could not be set. Please try again.');
-    return;
-  }
-
+  const values = new FormData(event.currentTarget);
+  const password = String(values.get('password'));
+  if (password !== String(values.get('confirm_password'))) { showMessage('The passwords do not match.'); return; }
+  const { error } = await client.auth.updateUser({ password });
+  if (error) { showMessage('Your password could not be saved. Please try again.'); return; }
   passwordSetupRequired = false;
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-  form.reset();
+  event.currentTarget.reset();
   showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
   const { data } = await client.auth.getSession();
   await syncSession(data.session);
 });
 
-rolePasswordSetup?.addEventListener('submit', async event => {
+passwordChangeForm.addEventListener('submit', async event => {
   event.preventDefault();
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const password = String(values.get('password') || '');
-  if (password.length < 8) { showMessage('Use a password with at least 8 characters.'); return; }
-  if (password !== String(values.get('confirm_password') || '')) { showMessage('The passwords do not match.'); return; }
-  const { data, error } = await client.auth.updateUser({ password });
-  if (error) { showMessage('Your password could not be set. Please try again.'); return; }
-  passwordSetupRequired = false;
-  roleSetupCompleted = true;
-  window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
-  rolePasswordSetup.hidden = true;
-  form.reset();
-  showMessage('Your account setup is complete.', 'success');
-  await syncSession(data.user ? { user: data.user } : (await client.auth.getSession()).data.session);
+
+  const values = new FormData(passwordChangeForm);
+  const currentPassword = String(values.get('current_password') || '');
+  const newPassword = String(values.get('new_password') || '');
+  const confirmPassword = String(values.get('confirm_password') || '');
+
+  if (newPassword.length < 8) {
+    showMessage('Use a new password with at least 8 characters.');
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    showMessage('The new passwords do not match.');
+    return;
+  }
+  if (newPassword === currentPassword) {
+    showMessage('Choose a new password that is different from your current password.');
+    return;
+  }
+
+  const submitButton = passwordChangeForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  showMessage('');
+
+  try {
+    const { error } = await client.auth.updateUser({
+      password: newPassword,
+      current_password: currentPassword
+    });
+
+    if (error) {
+      const code = String(error.code || '');
+      const details = String(error.message || '').toLowerCase();
+
+      if (code === 'current_password_mismatch' || code === 'current_password_required') {
+        showMessage('Your current password is incorrect. Check it and try again.');
+      } else if (code === 'same_password' || details.includes('different from your current password')) {
+        showMessage('Choose a new password that is different from your current password.');
+      } else if (code === 'weak_password' || details.includes('password should be')) {
+        showMessage('Supabase rejected that password. Choose a stronger password and try again.');
+      } else {
+        showMessage('Your password could not be changed. Check your current password and try again.');
+      }
+      return;
+    }
+
+    passwordChangeForm.reset();
+    showMessage('Your password has been changed.', 'success');
+  } catch (error) {
+    showMessage('Your password could not be changed right now. Check your connection and try again.');
+  } finally {
+    submitButton.disabled = false;
+  }
 });
 
 emailUpdates?.addEventListener('change', async () => {
@@ -601,11 +424,14 @@ parentProfileSummary?.addEventListener('click', event => {
   if (!event.target.closest('[data-parent-profile-edit]')) return;
   parentProfileSummary.hidden = true;
   parentProfileForm.hidden = false;
+  passwordChangeForm.hidden = false;
 });
 document.querySelector('[data-parent-profile-cancel]')?.addEventListener('click', () => {
   parentProfileForm.reset();
   parentProfileForm.hidden = true;
   parentProfileSummary.hidden = false;
+  passwordChangeForm.reset();
+  passwordChangeForm.hidden = true;
 });
 
 const childCreateForm = document.querySelector('[data-child-create]');
@@ -652,12 +478,7 @@ if (!client) {
   showMessage('Family accounts are not connected yet. Please contact the academy.');
 } else {
   client.auth.onAuthStateChange((event, session) => {
-    if (!roleSetupCompleted && (event === 'PASSWORD_RECOVERY' || authQueryParams.get('invite') === '1'
-      || ['invite', 'recovery'].includes(authHashParams.get('type'))
-      || ['invite', 'recovery'].includes(authQueryParams.get('type'))
-      || Boolean(authQueryParams.get('code')))) {
-      passwordSetupRequired = true;
-    }
+    if (event === 'PASSWORD_RECOVERY') passwordSetupRequired = true;
     setTimeout(() => { void syncSession(session); }, 0);
   });
   client.auth.getSession().then(({ data, error }) => {
