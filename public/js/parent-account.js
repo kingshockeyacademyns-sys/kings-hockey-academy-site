@@ -24,7 +24,7 @@ if (parentProfileForm) parentProfileForm.insertAdjacentElement('afterend', passw
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
 const myTeamsList = document.querySelector('[data-parent-my-teams]');
-const approvedProgramsList = document.querySelector('[data-parent-approved-programs]');
+const approvedProgramsList = myTeamsList;
 const passwordSetup = document.querySelector('[data-parent-set-password]');
 const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
@@ -341,8 +341,9 @@ function formatProgramSessionDate(value) {
 }
 
 async function loadApprovedPrograms(userId) {
-  if (!approvedProgramsList) return;
-  approvedProgramsList.innerHTML = '<p>Loading your approved programs…</p>';
+  const list = approvedProgramsList;
+  if (!list) return;
+  if (!list.children.length) list.innerHTML = '<p class="parent-empty-state" data-program-loading>Loading your programs…</p>';
 
   const { data: registrations, error } = await client.from('registrations')
     .select('id,program_id,program_type,player_first,player_last,admin_approved,program:programs(title,season,location)')
@@ -352,14 +353,19 @@ async function loadApprovedPrograms(userId) {
     .order('created_at', { ascending: false });
 
   if (error) {
-    approvedProgramsList.innerHTML = '<p class="parent-empty-state">Approved programs could not be loaded. Please refresh and try again.</p>';
+    const message = '<p class="parent-empty-state">Your programs could not be loaded. Please refresh and try again.</p>';
+    if (list.querySelector('.parent-my-team-card')) list.insertAdjacentHTML('beforeend', message);
+    else list.innerHTML = message;
     return;
   }
   if (!registrations?.length) {
-    approvedProgramsList.innerHTML = '<p class="parent-empty-state">No programs have been approved for your players yet. Once the admin approves a registration, it will appear here.</p>';
+    if (!list.querySelector('.parent-my-team-card')) {
+      list.innerHTML = '<p class="parent-empty-state">Your programs and team areas will appear here when they are available.</p>';
+    }
     return;
   }
 
+  list.querySelector('[data-program-loading]')?.remove();
   const programIds = [...new Set(registrations.map(row => row.program_id).filter(Boolean))];
   const nextSessions = new Map();
   const { data: sessions, error: sessionError } = await client.from('program_sessions')
@@ -376,16 +382,18 @@ async function loadApprovedPrograms(userId) {
     });
   }
 
-  approvedProgramsList.innerHTML = registrations.map(registration => {
+  const cards = registrations.map(registration => {
     const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
     const session = nextSessions.get(registration.program_id);
-    const title = program?.title || registration.program_type || 'Approved program';
+    const title = program?.title || registration.program_type || 'Program';
     const nextSession = session
       ? `<p><strong>Next session:</strong> ${escapeHtml(formatProgramSessionDate(session.session_date))}${session.start_time ? ` · ${escapeHtml(session.start_time.slice(0, 5))}` : ''}</p>`
-      : `<p>${sessionError ? 'Session dates could not be loaded right now.' : 'No upcoming session has been scheduled.'}</p>`;
+      : `<p>${sessionError ? 'Session dates could not be loaded right now.' : 'No upcoming session is scheduled.'}</p>`;
     const location = session?.location || program?.location;
-    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">APPROVED PROGRAM</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${program?.season ? `<p>${escapeHtml(program.season)}</p>` : ''}${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
+    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">${escapeHtml(program?.season || 'PROGRAM')}</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
   }).join('');
+
+  list.insertAdjacentHTML('beforeend', cards);
 }
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
@@ -810,5 +818,6 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
+
 
 
