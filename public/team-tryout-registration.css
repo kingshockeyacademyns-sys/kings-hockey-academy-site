@@ -1,0 +1,261 @@
+/* Kings Hockey Academy — Tryout Registration
+   Visual-only alignment with the standard Camps & Registration forms.
+   Form fields, waiver content, validation and submission logic remain in team-tryout-registration.js. */
+
+.tryout-public {
+  width: min(920px, calc(100% - 48px));
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 42px 0 80px;
+  color: var(--black, #171512);
+}
+
+.tryout-public h1 {
+  margin: 0 0 24px;
+  font-family: var(--serif, Georgia, serif);
+  font-size: clamp(42px, 6vw, 72px);
+  line-height: .9;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+}
+
+.tryout-public h1 em {
+  color: var(--gold, #b98724);
+  font-style: normal;
+}
+
+.tryout-public-card {
+  margin: 0;
+  padding: clamp(22px, 3.5vw, 32px);
+  border: 1px solid #e2dccd;
+  background: #fffdf7;
+  box-shadow: 0 15px 40px rgba(29, 24, 10, .06);
+  color: var(--black, #171512);
+}
+
+.tryout-public-card > .eyebrow {
+  margin: 0 0 12px;
+  color: #966b1e;
+  font: 700 9px/1.4 var(--sans, Arial, sans-serif);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.tryout-public-card > h2 {
+  margin: 0 0 12px;
+  color: var(--black, #171512);
+  font: 700 clamp(22px, 3vw, 30px)/1.08 var(--serif, Georgia, serif);
+}
+
+.tryout-public-card > p {
+  margin: 0 0 13px;
+  color: #514b3c;
+  font: 12px/1.75 var(--sans, Arial, sans-serif);
+}
+
+.tryout-public-card > p strong {
+  color: #211d14;
+  font-weight: 700;
+}
+
+.tryout-public-card [data-message] {
+  margin: 16px 0;
+}
+
+.tryout-public form {
+  display: grid;
+  gap: 15px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #e9e4d9;
+}
+
+.tryout-public form h3 {
+  margin: 7px 0 0;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #e9e4d9;
+  color: #966b1e;
+  font: 700 10px/1.3 var(--sans, Arial, sans-serif);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.tryout-public label:not(.consent) {
+  display: block;
+  color: #484438;
+  font: 700 10px/1.5 var(--sans, Arial, sans-serif);
+}
+
+.tryout-public label:not(.consent) > input,
+.tryout-public label:not(.consent) > select,
+.tryout-public label:not(.consent) > textarea {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 7px;
+  padding: 11px 12px;
+  border: 1px solid #ddd7c9;
+  border-radius: 0;
+  outline: none;
+  background: #fffefa;
+  color: var(--black, #171512);
+  font: 12px/1.5 var(--sans, Arial, sans-serif);
+  box-sizing: border-box;
+}
+
+.tryout-public label:not(.consent) > textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.tryout-public label:not(.consent) > input:focus,
+.tryout-public label:not(.consent) > select:focus,
+.tryout-public label:not(.consent) > textarea:focus {
+  border-color: #bc8a2c;
+  box-shadow: 0 0 0 2px rgba(188, 138, 44, .12);
+}
+
+.tryout-public .row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.tryout-public .consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #6a6458;
+  font: 400 10px/1.65 var(--sans, Arial, sans-serif);
+}
+
+.tryout-public .consent input {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: #b58320;
+}
+
+.tryout-public .waiver {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e2dccd;
+  background: #fffefa;
+}
+
+.tryout-public .waiver > strong {
+  color: #211d14;
+  font: 700 17px/1.2 var(--serif, Georgia, serif);
+}
+
+.tryout-public .waiver-body {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid #e9e4d9;
+  background: #f8f6f0;
+  color: #514b3c;
+  font: 11px/1.8 var(--sans, Arial, sans-serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tryout-public .waiver .consent {
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid #e9e4d9;
+}
+
+.tryout-public .button.button-gold {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 3px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--gold, #d9ad4b);
+  color: #171512;
+  font: 700 9px/1.3 var(--sans, Arial, sans-serif);
+  letter-spacing: .1em;
+  cursor: pointer;
+}
+
+.tryout-public .button.button-gold:hover {
+  background: #c99d3d;
+}
+
+.tryout-public .button.button-gold:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.tryout-public form > small {
+  color: #827b6d;
+  font: 9px/1.7 var(--sans, Arial, sans-serif);
+}
+
+.tryout-public .trap {
+  position: absolute;
+  left: -10000px;
+}
+
+.tryout-public .alert {
+  padding: 14px 16px;
+  border: 1px solid #e2dccd;
+  font: 11px/1.6 var(--sans, Arial, sans-serif);
+}
+
+.tryout-public .alert.success {
+  border-color: var(--gold, #c99d3d);
+  border-left: 4px solid var(--gold, #c99d3d);
+  background: #080808;
+  color: #f4f0e4;
+}
+
+.tryout-public .alert.error {
+  border-color: #d8b4aa;
+  background: #f7e8e2;
+  color: #8a3028;
+}
+
+.tryout-public :focus-visible {
+  outline: 2px solid #b98724;
+  outline-offset: 3px;
+}
+
+@media (max-width: 650px) {
+  .tryout-public {
+    width: min(100% - 32px, 920px);
+    padding: 34px 0 56px;
+  }
+
+  .tryout-public-card {
+    padding: 20px 16px;
+  }
+
+  .tryout-public .row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .tryout-public .button.button-gold {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tryout-public *,
+  .tryout-public *::before,
+  .tryout-public *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
