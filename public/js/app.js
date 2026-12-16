@@ -191,14 +191,18 @@ function wireMultistepRegistrationForm(form) {
       }
     }
     resetForm();
-    if (isSignedIn) {
-      message(form, 'Your registration request has been received. It will appear in My Programs after the academy approves it.', 'success');
-      return;
-    }
-
-    message(form, accountEmailRequested
-      ? 'Your registration request has been received. If this email does not already have a family account, we sent a secure account setup link so you can claim it. If you already have an account, sign in with this email. Your registration appears in My Programs after academy approval.'
-      : 'Your registration request has been received. We could not send the account setup email right now. You can still create a family account using this same email address; the registration will link after you confirm your email. It will appear in My Programs after academy approval.', 'success');
+    // Keep the success message visible, but remove the completed form so it
+    // cannot be mistaken for an unfinished form or submitted a second time.
+    form.hidden = true;
+    const successMessage = isSignedIn
+      ? 'Your registration request has been received. Your place is not confirmed yet. The academy must approve the request first; after approval, you can find it under My Programs.'
+      : accountEmailRequested
+        ? 'Your registration request has been received. Your place is not confirmed yet. We sent a secure account setup link if this email does not already have a family account. If you already have an account, sign in with this email. After academy approval, the registration will appear under My Programs.'
+        : 'Your registration request has been received. Your place is not confirmed yet. We could not send the account setup email right now. You can still create a family account using this same email address; the registration will link after you confirm your email. After academy approval, it will appear under My Programs.';
+    message(form, successMessage, 'success');
+    const successBox = form.closest('.form-wrap')?.querySelector('[data-form-message]') || form.querySelector('[data-form-message]');
+    successBox.classList.add('registration-success-panel');
+    if (isSignedIn) return;
     const accountDraft = {
       email: data.email.trim(),
       profile_first_name: data.guardian_first.trim(),
