@@ -220,14 +220,12 @@ function renderRegistrations(registrations, userId) {
       ? `${selectedSessionIds.length} selected session${selectedSessionIds.length === 1 ? '' : 's'}`
       : (program?.session_count ? `${program.session_count} sessions` : '');
     const facts = [program?.season, program?.dates, startDate, program?.session_schedule, sessionCountFact, program?.single_session_available && !selectedSessionIds ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
-    const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-    const todayText = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
-    const state = program?.is_open === false || (program?.registration_closes_on && program.registration_closes_on < todayText) ? 'Registration closed' : 'Registration open';
+    const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
     const invoiceButton = registration.admin_approved
       ? `<button class="button button-light parent-invoice-button" type="button" data-registration-invoice="${escapeHtml(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`
       : '';
     const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${invoiceButton}${deleteButton}</div></li>`;
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${invoiceButton}${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
