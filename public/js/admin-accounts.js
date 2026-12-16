@@ -408,7 +408,7 @@ async function refreshCampaignAudience() {
       return;
     }
 
-    audience.textContent = `${count} registered email address${count === 1 ? '' : 'es'}`;
+    audience.textContent = String(count);
     audience.removeAttribute('title');
     show(feedback, '');
     console.info('Family email audience loaded:', {
