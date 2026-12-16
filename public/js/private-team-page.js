@@ -85,6 +85,16 @@ async function initialize() {
     showMessage('This account has not been granted access to this team age group. Contact the academy administrator.');
     return;
   }
+  const { data: leadershipRows } = await client
+    .from('team_age_group_access')
+    .select('player_id,leadership_role')
+    .eq('team_slug', teamSlug)
+    .eq('age_group', ageGroup);
+  const leadershipByPlayer = new Map((leadershipRows || []).map(row => [row.player_id, row.leadership_role]));
+  const rosterWithLeadership = (rosterProbe || []).map(player => ({
+    ...player,
+    leadership_role: leadershipByPlayer.get(player.player_id) || null
+  }));
   privateContent.hidden = false;
   if (pageType === 'roster') {
     const adminAccess = adminCanView === true || adminCanManage === true;
@@ -94,9 +104,9 @@ async function initialize() {
     if (isTeamStaff && accessLabel) accessLabel.textContent = canManageRoster ? 'TEAM STAFF ROSTER MANAGEMENT' : 'TEAM STAFF ACCESS';
     if (downloadButton && (staffCanView === true || staffCanManage === true || adminAccess)) {
       downloadButton.hidden = false;
-      downloadButton.addEventListener('click', () => void downloadOfficialRoster(rosterProbe));
+      downloadButton.addEventListener('click', () => void downloadOfficialRoster(rosterWithLeadership));
     }
-    await renderRoster(rosterProbe || [], canManageRoster);
+    await renderRoster(rosterWithLeadership, canManageRoster);
     await renderTeamStaff(client);
   }
   else {
@@ -172,14 +182,15 @@ async function renderRoster(data, canManage = false) {
     const editor = canManage ? `<form class="private-roster-edit" data-roster-edit="${esc(player.player_id)}">
       <label>Jersey number<input type="number" name="jersey_number" min="0" max="99" step="1" inputmode="numeric" value="${esc(player.jersey_number || '')}" placeholder="—"></label>
       <label>Position<select name="position"><option value="">Unassigned</option>${['Centre', 'Left Wing', 'Right Wing', 'Defence', 'Goalie', 'Forward'].map(position => `<option value="${esc(position)}" ${player.position === position ? 'selected' : ''}>${esc(position)}</option>`).join('')}</select></label>
+      <label>Leadership<select name="leadership_role"><option value="" ${!player.leadership_role ? 'selected' : ''}>None</option><option value="captain" ${player.leadership_role === 'captain' ? 'selected' : ''}>Captain</option><option value="alternate_captain" ${player.leadership_role === 'alternate_captain' ? 'selected' : ''}>Alternate Captain</option></select></label>
       <button class="button button-gold" type="submit">SAVE ROSTER DETAILS</button>
       <p class="roster-edit-feedback" data-roster-edit-feedback aria-live="polite"></p>
     </form>` : '';
-    return `<article class="private-roster-card"><span class="private-roster-number">${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</span><div class="private-roster-player"><h3>${esc(player.first_name)} ${esc(player.last_name)}</h3><p>${esc(player.position || 'POSITION TBC')}</p>${leadership}</div>${editor}</article>`;
+    return `<article class="private-roster-card"><span class="private-roster-number">${player.jersey_number ? `#${esc(player.jersey_number)}` : '—'}</span><div class="private-roster-player"><h3>${esc(player.first_name)} ${esc(player.last_name)}</h3><p>${esc(player.position || 'POSITION TBC')}</p><div class="private-roster-leadership">${leadership}</div></div>${editor}</article>`;
   }).join('');
   if (canManage) {
     list.querySelectorAll('[data-roster-edit]').forEach(form => form.addEventListener('submit', event => void saveRosterDetails(event)));
-    showMessage('Team staff roster management · update jersey numbers and positions below.', 'success');
+    showMessage('Team staff roster management · update jersey numbers, positions and leadership below.', 'success');
   } else {
     showMessage('Private roster · read-only family access.', 'success');
   }
@@ -201,12 +212,13 @@ async function saveRosterDetails(event) {
   }
   const jerseyNumber = rawNumber ? String(Number(rawNumber)) : null;
   const position = String(values.get('position') || '').trim() || null;
+  const leadershipRole = String(values.get('leadership_role') || '').trim() || null;
   button.disabled = true;
   feedback.textContent = 'Saving roster details…';
   feedback.classList.remove('is-error');
   const { data, error } = await teamPageClient
     .from('team_age_group_access')
-    .update({ jersey_number: jerseyNumber, position })
+    .update({ jersey_number: jerseyNumber, position, leadership_role: leadershipRole })
     .eq('player_id', playerId)
     .eq('team_slug', teamSlug)
     .eq('age_group', ageGroup)
@@ -214,7 +226,9 @@ async function saveRosterDetails(event) {
     .maybeSingle();
   button.disabled = false;
   if (error || !data) {
-    feedback.textContent = error?.message || 'Roster details could not be saved. Confirm the roster permissions are deployed.';
+    feedback.textContent = error?.code === '23505'
+      ? 'This age group already has a captain or alternate captain assigned.'
+      : error?.message || 'Roster details could not be saved. Confirm the roster permissions are deployed.';
     feedback.classList.add('is-error');
     return;
   }
@@ -222,8 +236,12 @@ async function saveRosterDetails(event) {
   const card = form.closest('.private-roster-card');
   const number = card?.querySelector('.private-roster-number');
   const positionText = card?.querySelector('.private-roster-player p');
+  const leadershipBadge = card?.querySelector('.private-roster-leadership');
   if (number) number.textContent = jerseyNumber ? `#${jerseyNumber}` : '—';
   if (positionText) positionText.textContent = position || 'POSITION TBC';
+  if (leadershipBadge) leadershipBadge.innerHTML = leadershipRole === 'captain'
+    ? '<span class="roster-leadership-badge">CAPTAIN</span>'
+    : leadershipRole === 'alternate_captain' ? '<span class="roster-leadership-badge">ALTERNATE CAPTAIN</span>' : '';
 }
 
 async function downloadOfficialRoster(roster) {
