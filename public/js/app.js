@@ -5,6 +5,14 @@ const configured = window.KHA_SUPABASE_URL?.startsWith('https://') &&
   !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
 const client = configured ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function createGuestClaimToken() {
+  const randomBytes = new Uint8Array(32);
+  crypto.getRandomValues(randomBytes);
+  const token = [...randomBytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return { token, hash };
+}
 document.querySelectorAll('input[name="birth_year"]').forEach(input => {
   input.min = String(new Date().getFullYear() - 25);
   input.max = String(new Date().getFullYear());
@@ -132,6 +140,11 @@ function wireMultistepRegistrationForm(form) {
       return;
     }
     let error;
+    let guestClaim = null;
+    if (!isSignedIn) {
+      try { guestClaim = await createGuestClaimToken(); }
+      catch (tokenError) { console.error('Secure guest account token could not be created:', tokenError); }
+    }
     try {
       const guardianName = `${data.guardian_first.trim()} ${data.guardian_last.trim()}`.trim();
       const submission = {
@@ -156,6 +169,7 @@ function wireMultistepRegistrationForm(form) {
         custom_answers: Object.fromEntries([...form.querySelectorAll('[data-program-answer]')].map(input => [input.dataset.programAnswer, input.value.trim()])),
         waiver_consents: Object.fromEntries([...form.querySelectorAll('[data-waiver-consent]')].map(input => [input.dataset.waiverConsent, input.checked]))
       };
+      if (guestClaim) submission.account_claim_token_hash = guestClaim.hash;
       ({ error } = await client.from('registrations').insert(submission));
     } catch (caughtError) { error = caughtError; }
     if (error) {
@@ -164,13 +178,27 @@ function wireMultistepRegistrationForm(form) {
       message(form, `We couldn’t save your form just now. Please email kingshockeyacademyns@gmail.com for help.${reference}`, 'error');
       return;
     }
+    let accountEmailRequested = false;
+    if (!isSignedIn && guestClaim) {
+      try {
+        const { error: inviteError } = await client.functions.invoke('send-guest-account-invite', {
+          body: { claim_token: guestClaim.token }
+        });
+        if (inviteError) console.error('Guest account email could not be requested:', inviteError);
+        else accountEmailRequested = true;
+      } catch (inviteError) {
+        console.error('Guest account email request failed:', inviteError);
+      }
+    }
     resetForm();
     if (isSignedIn) {
       message(form, 'Your registration request has been received. It will appear in My Programs after the academy approves it.', 'success');
       return;
     }
 
-    message(form, 'Your registration request has been received. To track it in your account, create a family account using this same email address and confirm the email. The registration will then link automatically and appear in My Programs after academy approval. If you already have an account, sign in with this email instead.', 'success');
+    message(form, accountEmailRequested
+      ? 'Your registration request has been received. If this email does not already have a family account, we sent a secure account setup link so you can claim it. If you already have an account, sign in with this email. Your registration appears in My Programs after academy approval.'
+      : 'Your registration request has been received. We could not send the account setup email right now. You can still create a family account using this same email address; the registration will link after you confirm your email. It will appear in My Programs after academy approval.', 'success');
     const accountDraft = {
       email: data.email.trim(),
       profile_first_name: data.guardian_first.trim(),
@@ -193,6 +221,7 @@ function wireMultistepRegistrationForm(form) {
     try {
       sessionStorage.setItem('kha_pending_guest_registration', JSON.stringify(accountDraft));
       sessionStorage.setItem('kha_pending_registration_email', accountDraft.email);
+      if (accountEmailRequested) sessionStorage.setItem('kha_pending_guest_invite_requested', 'true');
     } catch { /* Account creation still works if browser storage is unavailable. */ }
     const messageBox = form.closest('.form-wrap')?.querySelector('[data-form-message]') || form.querySelector('[data-form-message]');
     const accountLink = document.createElement('a');
