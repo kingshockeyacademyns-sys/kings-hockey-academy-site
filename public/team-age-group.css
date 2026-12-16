@@ -4,6 +4,31 @@
   background: var(--cream);
 }
 
+.team-age-groups {
+  padding: 70px 0 86px;
+  background: var(--cream);
+}
+
+.team-age-groups h2 {
+  margin: 0;
+  font: 700 clamp(40px, 5vw, 56px)/.94 var(--serif);
+  letter-spacing: -.04em;
+}
+
+.team-age-groups > .wrap > p:not(.eyebrow) {
+  max-width: 780px;
+  color: #746f63;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.team-age-group-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 26px;
+}
+
 .team-age-group-content > .wrap {
   max-width: 900px;
 }
@@ -89,7 +114,17 @@
   margin-top: 20px;
 }
 
+@media (max-width: 850px) {
+  .team-age-group-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 480px) {
+  .team-age-group-grid {
+    grid-template-columns: 1fr;
+  }
+
   .private-team-hub-links {
     grid-template-columns: 1fr;
   }
