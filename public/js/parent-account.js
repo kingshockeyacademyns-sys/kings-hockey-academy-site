@@ -51,6 +51,16 @@ let passwordSetupRequired = ['invite', 'recovery'].includes(authHashParams.get('
 let roleSetupCompleted = false;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
+function prepareGuestRegistrationAccount() {
+  if (authQueryParams.get('create-account') !== '1') return;
+  showAuthMode('signup');
+  let registrationEmail = '';
+  try { registrationEmail = sessionStorage.getItem('kha_pending_registration_email') || ''; } catch { /* The email can still be entered manually. */ }
+  const emailInput = document.querySelector('[data-parent-signup] [name="email"]');
+  if (emailInput && registrationEmail) emailInput.value = registrationEmail;
+  showMessage('Use the same email address as your registration. After you confirm your email and sign in, matching unlinked registrations will be added to this account. If you already have an account, sign in with that email instead.', 'success');
+}
+
 function setFamilyView(view) {
   familyView = view;
   document.querySelectorAll('[data-family-view]').forEach(section => { section.hidden = section.dataset.familyView !== view; });
@@ -600,6 +610,17 @@ const verifiedAccess = !accessError && access && typeof access === 'object' ? ac
 const isFamily = verifiedAccess.has_family_access === true;
 const isMasterAdmin = verifiedAccess.is_master_admin === true;
 
+// Link only guest registrations whose contact email matches this verified family account.
+// The database function independently verifies the email and only claims unlinked rows.
+if (isFamily) {
+  const { data: linkedCount, error: claimError } = await client.rpc('claim_my_unlinked_registrations');
+  if (claimError) {
+    console.error('Could not link guest registrations to the family account:', claimError);
+  } else if (Number(linkedCount) > 0) {
+    showMessage(`${linkedCount} registration${Number(linkedCount) === 1 ? ' has' : 's have'} been linked to your family account. Pending registrations will appear in My Programs after academy approval.`, 'success');
+  }
+}
+
 // Master Admin accounts go directly to the administrator dashboard.
 // Only redirect after Supabase has successfully verified Master Admin access.
 if (!accessError && isMasterAdmin) {
@@ -988,6 +1009,7 @@ if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
+prepareGuestRegistrationAccount();
 
 
 
