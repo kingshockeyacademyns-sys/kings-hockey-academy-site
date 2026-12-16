@@ -216,3 +216,115 @@
     font-size: 13px;
   }
 }
+
+
+/* Stage 3 — align schedule components with the shared black, gold and cream system.
+   Calendar/list behaviour, data states, and responsive layout are preserved. */
+.general-schedule-page {
+  color: var(--black);
+  font-family: var(--font-body, var(--sans));
+}
+
+.general-schedule-page :where(button, input, select, textarea) {
+  font-family: var(--font-body, var(--sans));
+}
+
+.general-schedule-page :where(h1, h2, h3, .mini-calendar-heading strong,
+  .selected-day-event-copy strong, .schedule-list-date strong,
+  .schedule-list-copy h3, .schedule-empty h2, .schedule-detail-dialog h2) {
+  font-family: var(--font-heading, var(--serif));
+}
+
+/* Replace the unrelated green sidebar treatment with the site's established palette. */
+.general-schedule-page .schedule-sidebar-note {
+  background: var(--black);
+  color: var(--cream);
+  border-left: 3px solid var(--gold);
+}
+
+.general-schedule-page .schedule-sidebar-note strong {
+  color: var(--cream);
+}
+
+.general-schedule-page .schedule-sidebar-note p {
+  color: #c5bfae;
+}
+
+.general-schedule-page .schedule-note-icon {
+  color: var(--gold);
+}
+
+/* The list date accent was green; use the same restrained gold used by calendar events. */
+.general-schedule-page .schedule-list-date {
+  color: #8a6b2b;
+}
+
+/* Keep all secondary schedule controls visually consistent. */
+.general-schedule-page :where(
+  .mini-calendar-heading button,
+  .month-calendar-actions button,
+  .schedule-small-button,
+  .schedule-list-actions a,
+  .schedule-list-actions button
+) {
+  border-color: #b7aa8d;
+  border-radius: 0;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.general-schedule-page :where(
+  .mini-calendar-heading button,
+  .month-calendar-actions button,
+  .schedule-small-button,
+  .schedule-list-actions a,
+  .schedule-list-actions button
+):hover {
+  border-color: var(--gold);
+  background: #f6f1e5;
+  color: var(--black);
+}
+
+.general-schedule-page :where(
+  .mini-calendar-heading button,
+  .month-calendar-actions button,
+  .schedule-view-switch button,
+  .schedule-small-button,
+  .schedule-list-actions a,
+  .schedule-list-actions button,
+  .schedule-filters select,
+  .month-day
+):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.general-schedule-page .schedule-view-switch button.is-active {
+  background: var(--black);
+  color: var(--gold-light);
+}
+
+.general-schedule-page .schedule-list-actions .schedule-register-link,
+.general-schedule-page .schedule-dialog-actions a {
+  border-color: var(--black);
+  background: var(--black);
+  color: var(--gold-light);
+}
+
+.general-schedule-page .schedule-list-actions .schedule-register-link:hover,
+.general-schedule-page .schedule-dialog-actions a:hover {
+  border-color: #8a641e;
+  background: #211d14;
+  color: var(--gold-light);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .general-schedule-page :where(
+    .mini-calendar-heading button,
+    .month-calendar-actions button,
+    .schedule-small-button,
+    .schedule-list-actions a,
+    .schedule-list-actions button
+  ) {
+    transition: none;
+  }
+}
