@@ -318,7 +318,6 @@ async function loadRegistrationOptions() {
   const available = programs.filter(program => program.is_open && (!program.registration_closes_on || program.registration_closes_on >= today));
   if (programSelect) programSelect.innerHTML = available.length ? '<option value="">Select a program</option>' + available.map(program => `<option value="${esc(program.id)}">${esc(program.title)} — ${esc(program.season || '')}</option>`).join('') : '<option value="">No open programs available</option>';
   updateProgramSummary();
-  void refreshCampaignAudience();
 }
 
 function updateCampaignMode() {
@@ -357,6 +356,8 @@ async function getEdgeFunctionError(error, data) {
 
 async function refreshCampaignAudience() {
   const audience = document.querySelector('[data-email-audience]');
+  if (!audience) return;
+
   const announcement = campaignType?.value === 'announcement';
   if (announcement) {
     audience.textContent = String(accounts.filter(a => a.news_opt_in && a.email_confirmed && !a.disabled && !a.is_admin).length);
@@ -371,40 +372,57 @@ async function refreshCampaignAudience() {
     return;
   }
 
-  audience.textContent = 'Checking…';
+  audience.textContent = 'Checking recipients…';
   audience.removeAttribute('title');
+
   try {
-    const { data, error } = await client.functions.invoke('send-family-update', {
+    const result = await client.functions.invoke('send-family-update', {
       body: { action: 'audience', message_type: 'program_update', program_id: programId }
     });
 
+    const data = result?.data;
+    const error = result?.error;
+
     if (error || data?.error) {
       const detail = await getEdgeFunctionError(error, data);
-      console.error('Family email audience lookup failed:', { detail, error, data, programId });
-      audience.textContent = 'Error — see details';
+      console.error('Family email audience lookup failed:', {
+        detail,
+        status: error?.context?.status,
+        error,
+        data,
+        programId
+      });
+      audience.textContent = `Unable to load recipients: ${detail}`;
       audience.title = detail;
-      show(feedback, `Could not load program recipients: ${detail}`);
+      show(feedback, `Recipient lookup failed. ${detail}`);
       return;
     }
 
-    if (!data || !Number.isFinite(Number(data.count))) {
-      const detail = `The email function returned an unexpected response: ${JSON.stringify(data)}`;
-      console.error(detail);
-      audience.textContent = 'Error — see details';
+    const count = Number(data?.count);
+    if (!data || !Number.isFinite(count) || count < 0) {
+      const detail = `Unexpected response from send-family-update: ${JSON.stringify(data)}`;
+      console.error(detail, { programId, result });
+      audience.textContent = detail;
       audience.title = detail;
       show(feedback, detail);
       return;
     }
 
-    audience.textContent = String(Number(data.count));
+    audience.textContent = `${count} registered email address${count === 1 ? '' : 'es'}`;
     audience.removeAttribute('title');
     show(feedback, '');
+    console.info('Family email audience loaded:', {
+      programId,
+      count,
+      programTitle: data.program_title,
+      response: data
+    });
   } catch (error) {
     const detail = error?.message || String(error);
     console.error('Unexpected family email audience lookup error:', error);
-    audience.textContent = 'Error — see details';
+    audience.textContent = `Unable to load recipients: ${detail}`;
     audience.title = detail;
-    show(feedback, `Could not load program recipients: ${detail}`);
+    show(feedback, `Recipient lookup failed. ${detail}`);
   }
 }
 
