@@ -70,7 +70,6 @@
           <nav class="family-portal-nav" aria-label="Account dashboard pages">
             <a href="?view=dashboard" data-family-view-link="dashboard">Dashboard</a>
             <a href="?view=account" data-family-view-link="account" data-family-nav hidden>Family account</a>
-            <a href="?view=players" data-family-view-link="players" data-family-nav hidden>Players</a>
             <a href="?view=registrations" data-family-view-link="registrations" data-family-nav hidden>Registrations</a>
             <a href="?view=teams" data-family-view-link="teams" hidden>My Programs</a>
           </nav>
@@ -79,7 +78,8 @@
             <p class="registration-step-intro" data-dashboard-summary>Loading your account access…</p>
             <div class="parent-my-teams-list" data-dashboard-links>
               <a class="parent-my-team-card" data-dashboard-family hidden href="?view=account"><h2>Family account</h2><p>Manage family details, saved players and registrations.</p></a>
-              <a class="parent-my-team-card" data-dashboard-teams hidden href="?view=teams"><h2>Assigned teams</h2><p>Open the teams and responsibilities assigned to your account.</p></a>
+              <a class="parent-my-team-card" data-dashboard-teams hidden href="?view=teams"><h2>My Programs</h2><p>See your programs and the team areas assigned to your account.</p></a>
+              <a class="parent-my-team-card" data-dashboard-registrations hidden href="?view=registrations"><h2>Registrations</h2><p>Review the programs your players are registered in.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="programs.manage" hidden href="admin-programs.html"><h2>Programs</h2><p>Open program tools allowed by your administrator permissions.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="registrations.view" hidden href="admin-dashboard.html"><h2>Registrations</h2><p>Review registration submissions and program history.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="rosters.view" hidden href="admin-teams.html"><h2>Teams and rosters</h2><p>Open roster tools for the academy.</p></a>
@@ -105,8 +105,7 @@
               <label>Emergency contact phone <b>*</b><input name="profile_emergency_phone" type="tel" maxlength="40" required></label>
               <div class="parent-child-actions"><button class="button button-gold" type="submit">SAVE PARENT DETAILS <b>↗</b></button><button class="parent-cancel-button" data-parent-profile-cancel type="button">CANCEL</button></div>
             </form>
-          </section>
-          <section data-family-view="players" hidden>
+            <div class="account-registration-subsection parent-saved-players">
             <div class="form-title"><span>YOUR PLAYERS</span><span data-child-count>0 SAVED</span></div>
             <p class="registration-step-intro">Your saved players can be selected on future registration forms. Their age groups are calculated from date of birth and update each July 31.</p>
             <div class="parent-children-list" data-parent-children><p>Loading profiles…</p></div>
@@ -120,6 +119,7 @@
               <label>Medical information / allergies<textarea name="medical_information" rows="3" maxlength="3000" placeholder="Optional. Add information the academy should know."></textarea></label>
               <div class="parent-child-actions"><button class="button button-gold" type="submit">SAVE PLAYER <b>↗</b></button><button class="parent-cancel-button" data-child-create-cancel type="button">CANCEL</button></div>
             </form>
+            </div>
           </section>
           <section data-family-view="registrations" hidden>
             <div class="form-title"><span>PLAYER REGISTRATIONS</span><span>PROGRAM HISTORY</span></div>
@@ -127,14 +127,13 @@
             <div class="parent-registrations-list" data-parent-registrations><p>Loading registrations…</p></div>
           </section>
           <section data-family-view="teams" hidden>
-            <div class="form-title"><span>MY PROGRAMS</span><span>APPROVED PROGRAMS &amp; TEAM ACCESS</span></div>
-            <p class="registration-step-intro">See programs approved for your players and open the team areas assigned to your account.</p>
-            <div class="parent-my-teams-list" data-parent-my-teams><p>Loading team access…</p></div>
-            <section class="parent-approved-camps-note" aria-label="Admin-approved programs">
-  <p class="eyebrow dark">MY PROGRAMS</p>
-  <h2>APPROVED PROGRAMS</h2>
-  <div data-parent-approved-programs><p>Loading your approved programs…</p></div>
-</section>
+            <div class="form-title"><span>MY PROGRAMS</span><span>PROGRAM SCHEDULE</span></div>
+            <div class="parent-my-teams-list" data-parent-programs><p>Loading your programs…</p></div>
+            <section data-parent-my-teams-section hidden>
+              <div class="form-title"><span>MY TEAMS</span><span>YOUR TEAM ACCESS</span></div>
+              <p class="registration-step-intro">Open the team and age-group areas assigned to your account.</p>
+              <div class="parent-my-teams-list" data-parent-my-teams><p>Loading team access…</p></div>
+            </section>
           </section>
           </div>
         </section>
@@ -143,10 +142,14 @@
   </main>
   <footer class="site-footer"><div class="wrap footer-main"><div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div><div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div><div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a></div></div></footer>
   <script>document.getElementById('year').textContent=new Date().getFullYear()</script>
-  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=my-programs-approval-1"></script>
+  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=guest-claim-players-programs-2"></script>
 <script src="js/navigation.js?v=central-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 </body>
 </html>
+
+
+
+
 
 
