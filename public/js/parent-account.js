@@ -49,6 +49,7 @@ let passwordSetupRequired = ['invite', 'recovery'].includes(authHashParams.get('
   || authQueryParams.get('invite') === '1'
   || Boolean(authQueryParams.get('code'));
 let roleSetupCompleted = false;
+let guestInviteNoticeActive = false;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
 function prepareGuestRegistrationAccount() {
@@ -63,9 +64,10 @@ function prepareGuestRegistrationAccount() {
     try { accountDraft.email = sessionStorage.getItem('kha_pending_registration_email') || ''; } catch { /* The email can still be entered manually. */ }
   }
   if (inviteRequested) {
+    guestInviteNoticeActive = true;
     authArea.hidden = true;
     const destination = accountDraft.email ? ` to ${accountDraft.email}` : '';
-    showMessage(`Your registration was received. We sent a secure account setup email${destination}. Open that email to confirm your address and choose a password. Check your spam or junk folder if you do not see it.`, 'success');
+    showMessage(`Your registration was received. We sent a secure account setup email${destination}. Use the link in that email to confirm your address and choose a password. This page is just to let you know the email was sent. Check your spam or junk folder if you do not see it.`, 'success');
     return;
   }
   authArea.hidden = false;
@@ -598,7 +600,7 @@ async function loadEmailPreferences() {
 }
 
 async function syncSession(session) {
-  authArea.hidden = Boolean(session);
+  authArea.hidden = Boolean(session) || guestInviteNoticeActive;
   accountArea.hidden = !session;
   if (!session) {
     document.querySelector('[data-parent-email]').textContent = '';
