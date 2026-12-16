@@ -85,15 +85,18 @@ async function initialize() {
     showMessage('This account has not been granted access to this team age group. Contact the academy administrator.');
     return;
   }
-  const { data: leadershipRows } = await client
-    .from('team_age_group_access')
-    .select('player_id,leadership_role')
-    .eq('team_slug', teamSlug)
-    .eq('age_group', ageGroup);
-  const leadershipByPlayer = new Map((leadershipRows || []).map(row => [row.player_id, row.leadership_role]));
+  const { data: rosterDetails, error: rosterDetailsError } = await client.rpc('get_team_roster_private_details', {
+    p_team_slug: teamSlug, p_age_group: ageGroup
+  });
+  if (rosterDetailsError) {
+    showMessage('Player print details could not be loaded. Apply the latest roster details database update and refresh.', 'error');
+    return;
+  }
+  const detailsByPlayer = new Map((rosterDetails || []).map(row => [row.player_id, row]));
   const rosterWithLeadership = (rosterProbe || []).map(player => ({
     ...player,
-    leadership_role: leadershipByPlayer.get(player.player_id) || null
+    date_of_birth: detailsByPlayer.get(player.player_id)?.date_of_birth || null,
+    leadership_role: detailsByPlayer.get(player.player_id)?.leadership_role || null
   }));
   privateContent.hidden = false;
   if (pageType === 'roster') {
