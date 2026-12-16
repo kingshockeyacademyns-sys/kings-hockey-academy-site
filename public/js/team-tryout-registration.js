@@ -1,9 +1,371 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
-const root=document.querySelector('[data-tryout-form-root]'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const params=new URLSearchParams(location.search),id=params.get('id'),team=params.get('team');
-function show(text,type='error'){root.innerHTML=`<div class="alert ${type}" role="status">${esc(text)}</div>`;}
-async function init(){if(!client){show('Registration is temporarily unavailable. Please contact kingshockeyacademyns@gmail.com.');return;}if(!id||!team){show('This tryout registration link is incomplete. Please return to the team page.');return;}const {data:t,error}=await client.from('tryout_opportunities').select('*').eq('id',id).eq('team_slug',team).eq('is_published',true).eq('is_open',true).maybeSingle();if(error||!t){show('This tryout registration is not currently available. Please contact the academy.');return;}let waivers=[];if((t.waiver_ids||[]).length){const {data,error:we}=await client.from('waivers').select('id,title,body').in('id',t.waiver_ids).eq('is_active',true);if(we){show('The registration form is being updated. Please contact the academy.');return;}waivers=data||[];}render(t,waivers);}
-function render(t,waivers){root.innerHTML=`<div class="tryout-public-card"><p class="eyebrow dark">${esc(t.team_name)} · ${esc(t.age_groups.join(', '))}</p><h2>${esc(t.title)}</h2><p>${esc(t.description)}</p><p><strong>Dates:</strong> ${esc(t.dates)}<br><strong>Location:</strong> ${esc(t.location)}<br><strong>Eligible age groups:</strong> ${esc(t.age_groups.join(', '))}</p><p>Complete the form below to register your player for consideration. This is a tryout registration, not a camp registration. There are no camp deposits or payment requirements on this form.</p><div class="alert" data-message hidden></div><form data-form><div class="trap"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><h3>PLAYER DETAILS</h3><div class="row"><label>Player first name *<input name="player_first" maxlength="80" required></label><label>Player last name *<input name="player_last" maxlength="80" required></label></div><div class="row"><label>Date of birth *<input name="date_of_birth" type="date" required></label><label>Age group *<select name="age_group" required><option value="">Choose age group</option>${t.age_groups.map(a=>`<option>${esc(a)}</option>`).join('')}</select></label></div><div class="row"><label>Primary position<input name="position" maxlength="80" placeholder="Forward, Defence, Goalie"></label><label>Current team / association<input name="current_team" maxlength="140"></label></div><label>Playing experience / hockey background<textarea name="experience" rows="3" maxlength="2500"></textarea></label><label>Medical information / allergies<textarea name="medical_information" rows="2" maxlength="2000"></textarea></label>${t.questions?.length?`<h3>ADDITIONAL QUESTIONS</h3>${t.questions.map((q,i)=>`<label>${esc(q)}<textarea name="question_${i}" rows="2" maxlength="1500"></textarea></label>`).join('')}`:''}<h3>PARENT / GUARDIAN DETAILS</h3><div class="row"><label>Parent / guardian first name *<input name="guardian_first" maxlength="60" required></label><label>Last name *<input name="guardian_last" maxlength="60" required></label></div><div class="row"><label>Email address *<input name="email" type="email" maxlength="254" required></label><label>Phone number *<input name="phone" type="tel" maxlength="40" required></label></div><label>Street address<input name="address" maxlength="300"></label><div class="row"><label>Postal code<input name="postal_code" maxlength="16"></label><label>Province<input name="province" maxlength="80"></label></div><h3>EMERGENCY CONTACT</h3><div class="row"><label>Full name *<input name="emergency_name" maxlength="120" required></label><label>Relationship *<input name="emergency_relationship" maxlength="80" required></label></div><label>Emergency phone *<input name="emergency_phone" type="tel" maxlength="40" required></label>${waivers.length?`<h3>LIABILITY WAIVERS</h3>${waivers.map(w=>`<div class="waiver"><strong>${esc(w.title)}</strong><div class="waiver-body">${esc(w.body)}</div><label class="consent"><input type="checkbox" name="waiver_${esc(w.id)}" value="1" required><span>I have read and agree to this waiver. *</span></label></div>`).join('')}`:''}<label class="consent"><input type="checkbox" name="consent" value="1" required><span>I confirm that I am the parent/guardian or adult participant, that the information provided is accurate, and that Kings Hockey Academy may use these details to manage this tryout registration and contact me about tryout arrangements. *</span></label><button class="button button-gold" type="submit">SUBMIT TRYOUT REGISTRATION ↗</button><small>Your information is sent securely to Kings Hockey Academy. This form does not require camp payment or a deposit.</small></form></div>`;
-const form=root.querySelector('[data-form]');form.addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;if(f.elements.website.value){show('Thank you.','success');return;}const fd=new FormData(f),dob=fd.get('date_of_birth'),age=fd.get('age_group');if(new Date(`${dob}T00:00:00`)>new Date()){show('Enter a valid date of birth.');return;}const custom={},waiverAcceptances=[];(t.questions||[]).forEach((q,i)=>custom[q]=fd.get(`question_${i}`)||'');waivers.forEach(w=>waiverAcceptances.push({id:w.id,title:w.title,accepted:fd.get(`waiver_${w.id}`)==='1',accepted_at:new Date().toISOString()}));const row={tryout_id:t.id,team_slug:t.team_slug,player_first:fd.get('player_first').trim(),player_last:fd.get('player_last').trim(),date_of_birth:dob,age_group:age,guardian_name:`${fd.get('guardian_first').trim()} ${fd.get('guardian_last').trim()}`.trim(),email:fd.get('email').trim(),phone:fd.get('phone').trim(),emergency_contact:{name:fd.get('emergency_name'),relationship:fd.get('emergency_relationship'),phone:fd.get('emergency_phone')},player_details:{position:fd.get('position'),current_team:fd.get('current_team'),experience:fd.get('experience'),medical_information:fd.get('medical_information'),address:fd.get('address'),postal_code:fd.get('postal_code'),province:fd.get('province')},custom_answers:custom,waiver_acceptances:waiverAcceptances,consent:fd.get('consent')==='1'};const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='SENDING…';const {error}=await client.from('tryout_submissions').insert(row);if(error){button.disabled=false;button.textContent='SUBMIT TRYOUT REGISTRATION ↗';const msg=root.querySelector('[data-message]');msg.textContent='We could not submit your registration. Please check your details and try again.';msg.hidden=false;return;}show('Thank you. Your tryout registration has been received. Kings Hockey Academy will contact you with further information.','success');form.remove();});}
+
+const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
+  ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY)
+  : null;
+
+const root = document.querySelector('[data-tryout-form-root]');
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+
+const params = new URLSearchParams(location.search);
+const id = params.get('id');
+const team = params.get('team');
+
+function show(text, type = 'error') {
+  root.innerHTML = `<div class="alert ${type}" role="status">${esc(text)}</div>`;
+}
+
+async function init() {
+  if (!client) {
+    show('Registration is temporarily unavailable. Please contact kingshockeyacademyns@gmail.com.');
+    return;
+  }
+  if (!id || !team) {
+    show('This tryout registration link is incomplete. Please return to the team page.');
+    return;
+  }
+
+  const { data: opportunity, error } = await client
+    .from('tryout_opportunities')
+    .select('*')
+    .eq('id', id)
+    .eq('team_slug', team)
+    .eq('is_published', true)
+    .eq('is_open', true)
+    .maybeSingle();
+
+  if (error || !opportunity) {
+    show('This tryout registration is not currently available. Please contact the academy.');
+    return;
+  }
+
+  let waivers = [];
+  if ((opportunity.waiver_ids || []).length) {
+    const { data, error: waiverError } = await client
+      .from('waivers')
+      .select('id,title,body')
+      .in('id', opportunity.waiver_ids)
+      .eq('is_active', true);
+
+    if (waiverError) {
+      show('The registration form is being updated. Please contact the academy.');
+      return;
+    }
+    waivers = data || [];
+  }
+
+  render(opportunity, waivers);
+}
+
+function render(opportunity, waivers) {
+  const ageGroups = Array.isArray(opportunity.age_groups) ? opportunity.age_groups : [];
+  const questions = Array.isArray(opportunity.questions) ? opportunity.questions : [];
+
+  root.innerHTML = `
+    <div class="tryout-public-card">
+      <p class="eyebrow dark">${esc(opportunity.team_name)} · ${esc(ageGroups.join(', '))}</p>
+      <h2>${esc(opportunity.title)}</h2>
+      <p>${esc(opportunity.description)}</p>
+      <p><strong>Dates:</strong> ${esc(opportunity.dates)}<br>
+      <strong>Location:</strong> ${esc(opportunity.location)}<br>
+      <strong>Eligible age groups:</strong> ${esc(ageGroups.join(', '))}</p>
+      <p>Complete the form below to register your player for consideration. This is a tryout registration, not a camp registration. There are no camp deposits or payment requirements on this form.</p>
+      <div class="alert" data-message role="alert" hidden></div>
+
+      <form data-form novalidate>
+        <div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <div class="tryout-progress" aria-label="Registration progress">
+          <div class="tryout-progress-top"><span data-step-label>STEP 1 OF 4 · PLAYER DETAILS</span><span data-step-percent>25%</span></div>
+          <div class="tryout-progress-track"><span data-progress-fill></span></div>
+          <div class="tryout-step-dots">
+            <span class="is-current" data-dot="0">1 <b>Player</b></span>
+            <span data-dot="1">2 <b>Parent</b></span>
+            <span data-dot="2">3 <b>Waivers</b></span>
+            <span data-dot="3">4 <b>Review</b></span>
+          </div>
+        </div>
+
+        <section class="tryout-step is-active" data-step="0" aria-label="Player details">
+          <h3>PLAYER DETAILS</h3>
+          <div class="row">
+            <label>Player first name *<input name="player_first" maxlength="80" required></label>
+            <label>Player last name *<input name="player_last" maxlength="80" required></label>
+          </div>
+          <div class="row">
+            <label>Date of birth *<input name="date_of_birth" type="date" required></label>
+            <label>Age group *<select name="age_group" required><option value="">Choose age group</option>${ageGroups.map(age => `<option value="${esc(age)}">${esc(age)}</option>`).join('')}</select></label>
+          </div>
+          <div class="row">
+            <label>Primary position<input name="position" maxlength="80" placeholder="Forward, Defence, Goalie"></label>
+            <label>Current team / association<input name="current_team" maxlength="140"></label>
+          </div>
+          <label>Playing experience / hockey background<textarea name="experience" rows="3" maxlength="2500"></textarea></label>
+          <label>Medical information / allergies<textarea name="medical_information" rows="2" maxlength="2000"></textarea></label>
+          ${questions.length ? `<h3>ADDITIONAL QUESTIONS</h3>${questions.map((question, index) => `<label>${esc(question)}<textarea name="question_${index}" rows="2" maxlength="1500"></textarea></label>`).join('')}` : ''}
+        </section>
+
+        <section class="tryout-step" data-step="1" aria-label="Parent and emergency contacts" hidden>
+          <h3>PARENT / GUARDIAN DETAILS</h3>
+          <div class="row">
+            <label>Parent / guardian first name *<input name="guardian_first" maxlength="60" required></label>
+            <label>Last name *<input name="guardian_last" maxlength="60" required></label>
+          </div>
+          <div class="row">
+            <label>Email address *<input name="email" type="email" maxlength="254" required></label>
+            <label>Phone number *<input name="phone" type="tel" maxlength="40" required></label>
+          </div>
+          <label>Street address<input name="address" maxlength="300"></label>
+          <div class="row">
+            <label>Postal code<input name="postal_code" maxlength="16"></label>
+            <label>Province<input name="province" maxlength="80"></label>
+          </div>
+          <h3>EMERGENCY CONTACT</h3>
+          <div class="row">
+            <label>Full name *<input name="emergency_name" maxlength="120" required></label>
+            <label>Relationship *<input name="emergency_relationship" maxlength="80" required></label>
+          </div>
+          <label>Emergency phone *<input name="emergency_phone" type="tel" maxlength="40" required></label>
+        </section>
+
+        <section class="tryout-step" data-step="2" aria-label="Waivers and agreements" hidden>
+          <h3>LIABILITY WAIVERS</h3>
+          ${waivers.length ? waivers.map(waiver => `
+            <div class="waiver">
+              <strong>${esc(waiver.title)}</strong>
+              <div class="waiver-body">${esc(waiver.body)}</div>
+              <label class="consent"><input type="checkbox" name="waiver_${esc(waiver.id)}" value="1" required><span>I have read and agree to this waiver. *</span></label>
+            </div>`).join('') : '<p class="tryout-no-waivers">There are no additional waivers assigned to this tryout.</p>'}
+          <h3>REGISTRATION CONFIRMATION</h3>
+          <label class="consent"><input type="checkbox" name="consent" value="1" required><span>I confirm that I am the parent/guardian or adult participant, that the information provided is accurate, and that Kings Hockey Academy may use these details to manage this tryout registration and contact me about tryout arrangements. *</span></label>
+          <small>Your information is sent securely to Kings Hockey Academy. This form does not require camp payment or a deposit.</small>
+        </section>
+
+        <section class="tryout-step" data-step="3" aria-label="Final review" hidden>
+          <h3>FINAL REVIEW</h3>
+          <p class="tryout-review-intro">Please review the information below before submitting your tryout registration.</p>
+          <div class="tryout-review-card"><div class="tryout-review-heading">TRYOUT DETAILS</div><dl data-review-opportunity></dl></div>
+          <div class="tryout-review-card"><div class="tryout-review-heading">PLAYER DETAILS</div><dl data-review-player></dl><button type="button" class="tryout-edit" data-edit-step="0">EDIT PLAYER DETAILS</button></div>
+          <div class="tryout-review-card"><div class="tryout-review-heading">PARENT & EMERGENCY CONTACTS</div><dl data-review-parent></dl><button type="button" class="tryout-edit" data-edit-step="1">EDIT CONTACT DETAILS</button></div>
+          <div class="tryout-review-card"><div class="tryout-review-heading">WAIVER APPROVALS</div><div data-review-waivers></div><button type="button" class="tryout-edit" data-edit-step="2">EDIT WAIVERS</button></div>
+          <p class="tryout-review-note">By submitting, you confirm that the details and approvals above are correct. This is a tryout registration request; it does not guarantee a team placement.</p>
+        </section>
+
+        <div class="tryout-step-actions">
+          <button type="button" class="tryout-back" data-back hidden>BACK</button>
+          <button type="button" class="button button-gold" data-next>CONTINUE TO PARENT DETAILS ↗</button>
+          <button type="submit" class="button button-gold" data-submit hidden>SUBMIT TRYOUT REGISTRATION ↗</button>
+        </div>
+      </form>
+    </div>`;
+
+  const form = root.querySelector('[data-form]');
+  const steps = [...form.querySelectorAll('[data-step]')];
+  const nextButton = form.querySelector('[data-next]');
+  const backButton = form.querySelector('[data-back]');
+  const submitButton = form.querySelector('[data-submit]');
+  const message = form.querySelector('[data-message]');
+  let currentStep = 0;
+
+  const stepNames = [
+    'PLAYER DETAILS',
+    'PARENT & EMERGENCY CONTACTS',
+    'WAIVERS & AGREEMENTS',
+    'FINAL REVIEW & SUBMISSION'
+  ];
+  const nextLabels = [
+    'CONTINUE TO PARENT DETAILS ↗',
+    'CONTINUE TO WAIVERS ↗',
+    'REVIEW REGISTRATION ↗'
+  ];
+
+  function showMessage(text, type = 'error') {
+    message.textContent = text;
+    message.className = `alert ${type}`;
+    message.hidden = false;
+    message.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function clearMessage() {
+    message.textContent = '';
+    message.hidden = true;
+    message.className = 'alert';
+  }
+
+  function renderReview() {
+    const value = name => form.elements[name]?.value?.trim() || '—';
+    const row = (label, val) => `<div class="tryout-review-row"><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>`;
+    form.querySelector('[data-review-opportunity]').innerHTML =
+      row('Team', opportunity.team_name) +
+      row('Tryout', opportunity.title) +
+      row('Dates', opportunity.dates) +
+      row('Location', opportunity.location) +
+      row('Age groups', ageGroups.join(', '));
+
+    form.querySelector('[data-review-player]').innerHTML =
+      row('Player', `${value('player_first')} ${value('player_last')}`) +
+      row('Date of birth', value('date_of_birth')) +
+      row('Age group', value('age_group')) +
+      row('Position', value('position')) +
+      row('Current team', value('current_team')) +
+      row('Experience', value('experience')) +
+      row('Medical information', value('medical_information')) +
+      questions.map((question, index) => row(question, value(`question_${index}`))).join('');
+
+    form.querySelector('[data-review-parent]').innerHTML =
+      row('Parent / guardian', `${value('guardian_first')} ${value('guardian_last')}`) +
+      row('Email', value('email')) +
+      row('Phone', value('phone')) +
+      row('Address', [value('address'), value('postal_code'), value('province')].filter(v => v !== '—').join(', ') || '—') +
+      row('Emergency contact', `${value('emergency_name')} · ${value('emergency_relationship')}`) +
+      row('Emergency phone', value('emergency_phone'));
+
+    const waiverReview = form.querySelector('[data-review-waivers]');
+    const acceptedWaivers = waivers.map(waiver => {
+      const accepted = form.elements[`waiver_${waiver.id}`]?.checked;
+      return `<p class="tryout-review-approval">${esc(waiver.title)} <strong>${accepted ? 'Accepted' : 'Not accepted'}</strong></p>`;
+    }).join('');
+    waiverReview.innerHTML = (acceptedWaivers || '<p>No additional waivers assigned.</p>') +
+      `<p class="tryout-review-approval">Registration consent <strong>${form.elements.consent.checked ? 'Accepted' : 'Not accepted'}</strong></p>`;
+  }
+
+  function updateStep() {
+    steps.forEach((step, index) => {
+      const active = index === currentStep;
+      step.hidden = !active;
+      step.classList.toggle('is-active', active);
+    });
+    form.querySelector('[data-step-label]').textContent = `STEP ${currentStep + 1} OF 4 · ${stepNames[currentStep]}`;
+    form.querySelector('[data-step-percent]').textContent = `${Math.round(((currentStep + 1) / 4) * 100)}%`;
+    form.querySelector('[data-progress-fill]').style.width = `${((currentStep + 1) / 4) * 100}%`;
+    form.querySelectorAll('[data-dot]').forEach((dot, index) => {
+      dot.classList.toggle('is-current', index === currentStep);
+      dot.classList.toggle('is-complete', index < currentStep);
+    });
+    backButton.hidden = currentStep === 0;
+    nextButton.hidden = currentStep === 3;
+    submitButton.hidden = currentStep !== 3;
+    if (currentStep < 3) nextButton.textContent = nextLabels[currentStep];
+    if (currentStep === 3) renderReview();
+    clearMessage();
+  }
+
+  function validateStep() {
+    const active = steps[currentStep];
+    const controls = [...active.querySelectorAll('input, select, textarea')].filter(control =>
+      control.type !== 'hidden' && control.name !== 'website'
+    );
+    for (const control of controls) {
+      if (!control.checkValidity()) {
+        control.reportValidity();
+        return false;
+      }
+    }
+    if (currentStep === 0) {
+      const dob = form.elements.date_of_birth.value;
+      if (dob && new Date(`${dob}T00:00:00`) > new Date()) {
+        form.elements.date_of_birth.setCustomValidity('Enter a valid date of birth.');
+        form.elements.date_of_birth.reportValidity();
+        form.elements.date_of_birth.setCustomValidity('');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  nextButton.addEventListener('click', () => {
+    if (!validateStep()) return;
+    currentStep = Math.min(currentStep + 1, 3);
+    updateStep();
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  backButton.addEventListener('click', () => {
+    currentStep = Math.max(currentStep - 1, 0);
+    updateStep();
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  form.querySelectorAll('[data-edit-step]').forEach(button => {
+    button.addEventListener('click', () => {
+      currentStep = Number(button.dataset.editStep);
+      updateStep();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (form.elements.website.value) {
+      showMessage('Thank you.', 'success');
+      return;
+    }
+    if (currentStep !== 3 || !validateStep()) return;
+
+    const formData = new FormData(form);
+    const dob = formData.get('date_of_birth');
+    const custom = {};
+    const waiverAcceptances = [];
+
+    questions.forEach((question, index) => {
+      custom[question] = formData.get(`question_${index}`) || '';
+    });
+
+    waivers.forEach(waiver => {
+      waiverAcceptances.push({
+        id: waiver.id,
+        title: waiver.title,
+        accepted: formData.get(`waiver_${waiver.id}`) === '1',
+        accepted_at: new Date().toISOString()
+      });
+    });
+
+    const row = {
+      tryout_id: opportunity.id,
+      team_slug: opportunity.team_slug,
+      player_first: formData.get('player_first').trim(),
+      player_last: formData.get('player_last').trim(),
+      date_of_birth: dob,
+      age_group: formData.get('age_group'),
+      guardian_name: `${formData.get('guardian_first').trim()} ${formData.get('guardian_last').trim()}`.trim(),
+      email: formData.get('email').trim(),
+      phone: formData.get('phone').trim(),
+      emergency_contact: {
+        name: formData.get('emergency_name'),
+        relationship: formData.get('emergency_relationship'),
+        phone: formData.get('emergency_phone')
+      },
+      player_details: {
+        position: formData.get('position'),
+        current_team: formData.get('current_team'),
+        experience: formData.get('experience'),
+        medical_information: formData.get('medical_information'),
+        address: formData.get('address'),
+        postal_code: formData.get('postal_code'),
+        province: formData.get('province')
+      },
+      custom_answers: custom,
+      waiver_acceptances: waiverAcceptances,
+      consent: formData.get('consent') === '1'
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = 'SENDING…';
+
+    const { error } = await client.from('tryout_submissions').insert(row);
+    if (error) {
+      submitButton.disabled = false;
+      submitButton.textContent = 'SUBMIT TRYOUT REGISTRATION ↗';
+      showMessage('We could not submit your registration. Please check your details and try again.');
+      return;
+    }
+
+    show('Thank you. Your tryout registration has been received. Kings Hockey Academy will contact you with further information.', 'success');
+  });
+
+  updateStep();
+}
+
 init();
