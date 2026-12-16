@@ -332,19 +332,80 @@ function updateCampaignMode() {
   void refreshCampaignAudience();
 }
 
+async function getEdgeFunctionError(error, data) {
+  if (data?.error) return String(data.error);
+  const context = error?.context;
+  if (context) {
+    try {
+      const response = typeof context.clone === 'function' ? context.clone() : context;
+      if (typeof response.json === 'function') {
+        const payload = await response.json();
+        if (payload?.error) return String(payload.error);
+        if (payload?.message) return String(payload.message);
+        return JSON.stringify(payload);
+      }
+      if (typeof response.text === 'function') {
+        const body = await response.text();
+        if (body) return body.slice(0, 500);
+      }
+    } catch (parseError) {
+      console.warn('Could not read the Edge Function error response:', parseError);
+    }
+  }
+  return error?.message || 'The Edge Function request failed without returning an error message.';
+}
+
 async function refreshCampaignAudience() {
   const audience = document.querySelector('[data-email-audience]');
   const announcement = campaignType?.value === 'announcement';
   if (announcement) {
     audience.textContent = String(accounts.filter(a => a.news_opt_in && a.email_confirmed && !a.disabled && !a.is_admin).length);
+    audience.removeAttribute('title');
     return;
   }
+
   const programId = campaignProgram?.value;
-  if (!programId || !client) { audience.textContent = '—'; return; }
-  audience.textContent = '…';
-  const { data, error } = await client.functions.invoke('send-family-update', { body: { action: 'audience', message_type: 'program_update', program_id: programId } });
-  if (error || data?.error) { audience.textContent = 'Unavailable'; return; }
-  audience.textContent = String(data.count || 0);
+  if (!programId || !client) {
+    audience.textContent = '—';
+    audience.removeAttribute('title');
+    return;
+  }
+
+  audience.textContent = 'Checking…';
+  audience.removeAttribute('title');
+  try {
+    const { data, error } = await client.functions.invoke('send-family-update', {
+      body: { action: 'audience', message_type: 'program_update', program_id: programId }
+    });
+
+    if (error || data?.error) {
+      const detail = await getEdgeFunctionError(error, data);
+      console.error('Family email audience lookup failed:', { detail, error, data, programId });
+      audience.textContent = 'Error — see details';
+      audience.title = detail;
+      show(feedback, `Could not load program recipients: ${detail}`);
+      return;
+    }
+
+    if (!data || !Number.isFinite(Number(data.count))) {
+      const detail = `The email function returned an unexpected response: ${JSON.stringify(data)}`;
+      console.error(detail);
+      audience.textContent = 'Error — see details';
+      audience.title = detail;
+      show(feedback, detail);
+      return;
+    }
+
+    audience.textContent = String(Number(data.count));
+    audience.removeAttribute('title');
+    show(feedback, '');
+  } catch (error) {
+    const detail = error?.message || String(error);
+    console.error('Unexpected family email audience lookup error:', error);
+    audience.textContent = 'Error — see details';
+    audience.title = detail;
+    show(feedback, `Could not load program recipients: ${detail}`);
+  }
 }
 
 function updateProgramSummary() {
