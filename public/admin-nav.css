@@ -74,8 +74,7 @@
   max-width:100%;
 }
 .admin-top-actions .admin-top-link,
-.admin-top-actions>[data-admin-nav="staff"],
-.admin-top-actions .admin-logout{
+.admin-top-actions>[data-admin-nav="staff"]{
   min-height:38px;
   display:inline-flex;
   align-items:center;
@@ -91,8 +90,7 @@
 .admin-top-actions .admin-top-link:focus-visible,
 .admin-top-actions .admin-top-link.is-current,
 .admin-top-actions>[data-admin-nav="staff"]:hover,
-.admin-top-actions>[data-admin-nav="staff"].is-current,
-.admin-top-actions .admin-logout:hover{
+.admin-top-actions>[data-admin-nav="staff"].is-current{
   color:var(--gold-light);
 }
 .admin-top-actions .admin-program-toggle,
@@ -125,16 +123,7 @@
   color:var(--gold-light);
   background:rgba(217,173,75,.08);
 }
-.admin-top-actions .admin-logout{
-  border:1px solid rgba(217,173,75,.55);
-  background:transparent;
-  padding:0 13px;
-  cursor:pointer;
-}
-.admin-top-actions .admin-logout:hover{
-  border-color:var(--gold-light);
-  background:rgba(217,173,75,.08);
-}
+
 .admin-main{
   color:var(--black);
 }
@@ -155,10 +144,6 @@
   }
   .admin-top-actions .admin-top-link,
   .admin-top-actions>[data-admin-nav="staff"],
-  .admin-top-actions .admin-logout{
-    min-height:34px;
-    font-size:11px;
-  }
   .admin-top-actions .admin-program-submenu,
   .admin-top-actions .admin-team-submenu{
     max-width:min(86vw,320px);
