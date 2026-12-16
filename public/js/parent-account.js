@@ -10,30 +10,15 @@ const childrenList = document.querySelector('[data-parent-children]');
 const childCount = document.querySelector('[data-child-count]');
 const emailUpdates = document.querySelector('[data-email-updates]');
 const parentProfileForm = document.querySelector('[data-parent-profile]');
-const passwordChangeForm = document.createElement('form');
-passwordChangeForm.className = 'registration-form parent-account-form';
-passwordChangeForm.hidden = true;
-passwordChangeForm.innerHTML = `
-  <div class="form-title"><span>CHANGE ACCOUNT PASSWORD</span><span>SECURE ACCOUNT ACCESS</span></div>
-  <label>Current password <b>*</b><input name="current_password" type="password" autocomplete="current-password" required></label>
-  <label>New password <b>*</b><input name="new_password" type="password" autocomplete="new-password" minlength="8" required><small>Use at least 8 characters.</small></label>
-  <label>Confirm new password <b>*</b><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
-  <button class="button button-gold" type="submit">CHANGE PASSWORD <b>↗</b></button>
-`;
-if (parentProfileForm) parentProfileForm.insertAdjacentElement('afterend', passwordChangeForm);
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
 const myTeamsList = document.querySelector('[data-parent-my-teams]');
-const myTeamsSection = document.querySelector('[data-parent-my-teams-section]');
-const programList = document.querySelector('[data-parent-programs]');
 const passwordSetup = document.querySelector('[data-parent-set-password]');
 const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
 const allowedViews = new Set(['dashboard', 'account', 'players', 'registrations', 'teams']);
 const activeView = new URLSearchParams(window.location.search).get('view');
-let requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
-// Keep old bookmarks working after Players is combined into Family Account.
-if (requestedFamilyView === 'players') requestedFamilyView = 'account';
+const requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
 // Keep the teams view closed until the signed-in account's actual team access
 // has been checked. Accounts without team access should not see this feature.
 let familyView = requestedFamilyView === 'teams' ? 'account' : requestedFamilyView;
@@ -50,34 +35,6 @@ let passwordSetupRequired = ['invite', 'recovery'].includes(authHashParams.get('
   || Boolean(authQueryParams.get('code'));
 let roleSetupCompleted = false;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-
-function prepareGuestRegistrationAccount() {
-  if (authQueryParams.get('create-account') !== '1') return;
-  let inviteRequested = false;
-  try { inviteRequested = sessionStorage.getItem('kha_pending_guest_invite_requested') === 'true'; } catch { /* Continue with normal account creation if storage is unavailable. */ }
-  showAuthMode('signup');
-  let accountDraft = {};
-  try {
-    accountDraft = JSON.parse(sessionStorage.getItem('kha_pending_guest_registration') || '{}');
-  } catch { /* Fall back to the saved email if the form details are unavailable. */ }
-  if (!accountDraft.email) {
-    try { accountDraft.email = sessionStorage.getItem('kha_pending_registration_email') || ''; } catch { /* The email can still be entered manually. */ }
-  }
-  for (const [name, value] of Object.entries(accountDraft)) {
-    const input = document.querySelector(`[data-parent-signup] [name="${name}"]`);
-    if (input && typeof value === 'string' && !input.value) input.value = value;
-  }
-  if (inviteRequested) {
-    const submitButton = document.querySelector('[data-parent-signup] button[type="submit"]');
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.textContent = 'CHECK YOUR EMAIL TO FINISH SETUP';
-    }
-    showMessage('If this email did not already have a family account, we sent a secure setup link to claim this registration. Open that email to confirm your address and set your password. The details below came from your registration. If you already have an account, use the Sign in link.', 'success');
-    return;
-  }
-  showMessage('Use the same email address as your registration. After you confirm your email and sign in, matching unlinked registrations will be added to this account. If you already have an account, sign in with that email instead.', 'success');
-}
 
 function setFamilyView(view) {
   familyView = view;
@@ -101,7 +58,6 @@ function showMessage(text, kind = 'error') {
 function showAuthMode(mode) {
   document.querySelector('[data-parent-signin]').hidden = mode !== 'signin';
   document.querySelector('[data-parent-signup]').hidden = mode !== 'signup';
-  document.querySelector('[data-parent-forgot]').hidden = mode !== 'forgot';
   showMessage('');
 }
 
@@ -174,8 +130,6 @@ async function saveParentProfile(event) {
     return;
   }
   parentProfileForm.hidden = true;
-  passwordChangeForm.hidden = true;
-  passwordChangeForm.reset();
   parentProfileSummary.hidden = false;
   await loadParentProfile();
   showMessage('Parent contact details saved for future registrations.', 'success');
@@ -225,7 +179,7 @@ function renderChildProfiles(children) {
   childrenList.querySelectorAll('[data-child-edit-cancel]').forEach(button => button.addEventListener('click', () => { button.closest('[data-child-edit]').hidden = true; }));
 }
 
-function renderRegistrations(registrations, userId) {
+function renderRegistrations(registrations) {
   if (!registrations.length) {
     registrationsList.innerHTML = '<p class="parent-empty-state">No registrations are linked to your family account yet. Sign in before submitting a registration to see it here.</p>';
     return;
@@ -239,147 +193,16 @@ function renderRegistrations(registrations, userId) {
   registrationsList.innerHTML = [...players.values()].map(player => `<section class="parent-registration-player"><h2>${escapeHtml(player.first)} ${escapeHtml(player.last)}</h2><p class="parent-age-group-label">AGE GROUP <strong>${escapeHtml(ageGroupForBirthDate(player.registrations[0]?.date_of_birth) || 'Not available')}</strong></p><ul>${player.registrations.map(registration => {
     const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
     const title = program?.title || registration.program_type;
-    const selectedSessionIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
     const sessionPrice = program?.single_session_available && Number(program?.session_count) > 0 && Number.isFinite(Number(String(program?.fee ?? '').replace(/,/g, '')))
       ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Math.round((Number(String(program.fee).replace(/,/g, '')) / Number(program.session_count) + Number.EPSILON) * 100) / 100)
       : null;
     const startDate = program?.program_start_date ? `Starts ${new Date(`${program.program_start_date}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : '';
-    const sessionCountFact = selectedSessionIds
-      ? `${selectedSessionIds.length} selected session${selectedSessionIds.length === 1 ? '' : 's'}`
-      : (program?.session_count ? `${program.session_count} sessions` : '');
-    const facts = [program?.season, program?.dates, startDate, program?.session_schedule, sessionCountFact, program?.single_session_available && !selectedSessionIds ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
-    const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
-    const invoiceButton = registration.admin_approved
-      ? `<button class="button button-light parent-invoice-button" type="button" data-registration-invoice="${escapeHtml(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`
-      : '';
-    const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${invoiceButton}${deleteButton}</div></li>`;
+    const facts = [program?.season, program?.dates, startDate, program?.session_schedule, program?.session_count ? `${program.session_count} sessions` : '', program?.single_session_available ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
+    const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const todayText = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+    const state = program?.is_open === false || (program?.registration_closes_on && program.registration_closes_on < todayText) ? 'Registration closed' : 'Registration open';
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${state}</span></div>${facts ? `<small>${facts}</small>` : ''}</li>`;
   }).join('')}</ul></section>`).join('');
-
-  const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
-  registrationsList.querySelectorAll('[data-registration-invoice]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const registration = registrationsById.get(button.dataset.registrationInvoice);
-      if (registration) await openRegistrationInvoice(registration, button);
-    });
-  });
-  registrationsList.querySelectorAll('[data-registration-delete]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const registration = registrationsById.get(button.dataset.registrationDelete);
-      if (!registration) return;
-      const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
-      const title = program?.title || registration.program_type || 'this program';
-      const player = `${registration.player_first || ''} ${registration.player_last || ''}`.trim() || 'this player';
-      const approvalNotice = registration.admin_approved
-        ? ' This registration is approved; deleting it also removes it from My Programs and removes access to its invoice.'
-        : '';
-      if (!confirm(`Delete the ${title} registration for ${player}? This permanently removes it from your registration history and cannot be undone.${approvalNotice}`)) return;
-
-      const previousText = button.textContent;
-      button.disabled = true;
-      button.textContent = 'DELETING…';
-      const { data, error } = await client.from('registrations')
-        .delete()
-        .eq('id', registration.id)
-        .eq('family_user_id', userId)
-        .select('id');
-      if (error || !data?.length) {
-        button.disabled = false;
-        button.textContent = previousText;
-        showMessage('That registration could not be deleted. Please refresh and try again.');
-        return;
-      }
-      showMessage('Registration deleted.', 'success');
-      await loadRegistrations(userId);
-    });
-  });
-}
-
-function invoiceAmount(value) {
-  const numeric = String(value ?? '').trim().replace(/,/g, '').replace(/[^\d.-]/g, '');
-  const amount = Number(numeric);
-  return numeric && Number.isFinite(amount) ? amount : null;
-}
-
-function invoiceMoney(value) {
-  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(value);
-}
-
-async function openRegistrationInvoice(registration, button) {
-  const invoiceWindow = window.open('', '_blank');
-  if (!invoiceWindow) {
-    showMessage('Please allow pop-ups for this site to open the printable invoice.');
-    return;
-  }
-
-  const previousText = button.textContent;
-  button.disabled = true;
-  button.textContent = 'PREPARING INVOICE…';
-  invoiceWindow.document.write('<!doctype html><title>Preparing invoice…</title><p style="font:16px Arial;padding:24px">Preparing your invoice…</p>');
-  invoiceWindow.document.close();
-
-  try {
-    const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
-    const selectedIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
-    let selectedSessions = [];
-    if (selectedIds?.length) {
-      const { data, error } = await client.from('program_sessions')
-        .select('id,session_date,start_time,location')
-        .in('id', selectedIds);
-      if (error) throw error;
-      const byId = new Map((data || []).map(session => [String(session.id), session]));
-      selectedSessions = selectedIds.map(id => byId.get(String(id))).filter(Boolean);
-      if (selectedSessions.length !== selectedIds.length) throw new Error('One or more selected session details are unavailable.');
-      selectedSessions.sort((a, b) => `${a.session_date} ${a.start_time || ''}`.localeCompare(`${b.session_date} ${b.start_time || ''}`));
-    }
-
-    const fee = invoiceAmount(program?.fee);
-    const sessionCount = Number(program?.session_count);
-    const perSession = program?.single_session_available && fee !== null && Number.isInteger(sessionCount) && sessionCount > 0
-      ? Math.round((fee / sessionCount + Number.EPSILON) * 100) / 100
-      : null;
-    const total = selectedIds
-      ? (perSession === null ? null : Math.round((perSession * selectedIds.length + Number.EPSILON) * 100) / 100)
-      : fee;
-    const minimumPayment = total === null
-      ? null
-      : program?.single_session_available
-        ? perSession
-        : Math.min(100, total);
-    const balance = total === null || minimumPayment === null ? null : Math.max(0, Math.round((total - minimumPayment + Number.EPSILON) * 100) / 100);
-    const lines = selectedIds
-      ? selectedSessions.map(session => {
-          const label = `${formatProgramSessionDate(session.session_date)}${session.start_time ? ` · ${session.start_time.slice(0, 5)}` : ''}${session.location ? ` · ${session.location}` : ''}`;
-          return `<tr><td>${escapeHtml(label)}</td><td>1</td><td>${perSession === null ? 'Contact academy' : escapeHtml(invoiceMoney(perSession))}</td><td>${perSession === null ? 'Contact academy' : escapeHtml(invoiceMoney(perSession))}</td></tr>`;
-        }).join('')
-      : `<tr><td>${escapeHtml(`${program?.title || registration.program_type || 'Program'}${program?.season ? ` · ${program.season}` : ''} — full program`)}</td><td>1</td><td>${total === null ? 'Contact academy' : escapeHtml(invoiceMoney(total))}</td><td>${total === null ? 'Contact academy' : escapeHtml(invoiceMoney(total))}</td></tr>`;
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date());
-    const invoiceNumber = `KHA-${String(registration.id).padStart(6, '0')}`;
-    const logoUrl = new URL('assets/kha-logo.png', window.location.href).href;
-    const parentName = [registration.guardian_first, registration.guardian_last].filter(Boolean).join(' ') || registration.guardian_name || '';
-    const terms = selectedIds?.length === 1
-      ? 'The selected session fee is due in full to reserve this spot.'
-      : selectedIds?.length > 1
-        ? 'Any remaining balance may be paid by e-transfer or cash no later than the second selected session.'
-        : 'Any remaining balance may be paid by e-transfer or cash no later than the second program session.';
-    const priceSummary = total === null
-      ? '<p>Contact the academy to confirm the total and payment terms.</p>'
-      : `<div class="summary-row"><span>Invoice total</span><strong>${escapeHtml(invoiceMoney(total))}</strong></div><div class="summary-row"><span>Minimum payment to reserve a spot</span><strong>${minimumPayment === null ? 'Contact academy' : escapeHtml(invoiceMoney(minimumPayment))}</strong></div><div class="summary-row"><span>Balance after minimum payment</span><strong>${balance === null ? 'Contact academy' : escapeHtml(invoiceMoney(balance))}</strong></div>`;
-
-    invoiceWindow.document.open();
-    invoiceWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invoice ${escapeHtml(invoiceNumber)} | Kings Hockey Academy</title><style>
-      *{box-sizing:border-box}body{margin:0;background:#f6f1e5;color:#171717;font:14px Arial,Helvetica,sans-serif}.invoice{max-width:820px;margin:32px auto;padding:42px;background:#fffefa;border:1px solid #ddd5c5}.top{display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:3px solid #d9ad4b;padding-bottom:22px}.brand-lockup{display:flex;align-items:center;gap:15px}.academy-logo{width:118px;height:100px;object-fit:cover;object-position:center;flex:none}.brand{font:700 24px Georgia,serif}.brand span{display:block;margin-top:6px;color:#9b711f;font:700 10px Arial;letter-spacing:.18em}.meta{text-align:right;color:#5f594d;font-size:12px;line-height:1.8}.label{color:#8c6b28;font-size:10px;font-weight:bold;letter-spacing:.16em;text-transform:uppercase}.parties{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:28px 0}.parties p{margin:7px 0;line-height:1.6}.title{margin:28px 0 8px;font:700 30px Georgia,serif}.sub{margin:0 0 22px;color:#686255}.items{width:100%;border-collapse:collapse}.items th,.items td{padding:12px 9px;border-bottom:1px solid #e5dece;text-align:left;vertical-align:top}.items th{background:#f4f0e6;color:#635b4b;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.items th:not(:first-child),.items td:not(:first-child){text-align:right;white-space:nowrap}.summary{max-width:390px;margin:20px 0 0 auto}.summary-row{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #e5dece}.summary-row strong{white-space:nowrap}.payment{margin-top:24px;padding:18px;border-left:3px solid #d9ad4b;background:#f4f0e6;line-height:1.7}.payment strong{display:block;margin-bottom:6px}.notice{margin-top:20px;color:#716a5d;font-size:11px;line-height:1.6}.actions{display:flex;justify-content:center;margin:24px auto}.actions button{padding:13px 18px;border:0;background:#d9ad4b;color:#171717;font-weight:bold;letter-spacing:.08em;cursor:pointer}@media print{body{background:#fff}.invoice{margin:0 auto;padding:20px;border:0;max-width:none}.actions{display:none}@page{margin:14mm}}@media(max-width:620px){.invoice{margin:0;padding:22px}.top{flex-direction:column;align-items:flex-start}.meta{text-align:left}.academy-logo{width:96px;height:82px}.brand-lockup{gap:11px}.brand{font-size:21px}.parties{grid-template-columns:1fr}.items th,.items td{padding:8px 5px;font-size:11px}}
-      </style></head><body><main class="invoice"><header class="top"><div class="brand-lockup"><img class="academy-logo" src="${escapeHtml(logoUrl)}" alt="Kings Hockey Academy logo"><div class="brand">KINGS HOCKEY ACADEMY<span>PLAYER REGISTRATION INVOICE</span></div></div><div class="meta"><strong>${escapeHtml(invoiceNumber)}</strong><br>Issued ${escapeHtml(today)}<br>CAD</div></header><h1 class="title">Invoice</h1><p class="sub">Registration charges for ${escapeHtml(program?.title || registration.program_type || 'program')}</p><section class="parties"><div><span class="label">Billed to</span><p><strong>${escapeHtml(parentName || 'Parent / guardian')}</strong><br>${escapeHtml(registration.email || '')}<br>${escapeHtml(registration.phone || '')}</p></div><div><span class="label">Player</span><p><strong>${escapeHtml(`${registration.player_first || ''} ${registration.player_last || ''}`.trim())}</strong><br>${program?.season ? `${escapeHtml(program.season)}<br>` : ''}${escapeHtml(program?.location || '')}</p></div></section><table class="items"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${lines}</tbody></table><section class="summary">${priceSummary}</section><section class="payment"><strong>Payment information</strong>Send the minimum payment by e-transfer to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${escapeHtml(terms)}</section><p class="notice">This invoice shows registration charges only. Payment records are not stored in the parent portal, so this document does not reflect payments already made. Contact the academy to confirm your current balance. For a PDF copy, choose <strong>Save as PDF</strong> in the print dialog.</p><div class="actions"><button type="button" onclick="window.print()">DOWNLOAD / PRINT INVOICE</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
-    invoiceWindow.document.close();
-    invoiceWindow.focus();
-  } catch (error) {
-    console.error('Invoice could not be prepared:', error);
-    invoiceWindow.close();
-    showMessage('The invoice could not be prepared. Please refresh and try again.');
-  } finally {
-    button.disabled = false;
-    button.textContent = previousText;
-  }
 }
 
 const TEAM_INFO = {
@@ -486,95 +309,16 @@ async function loadMyTeams(userId) {
   return renderMyTeams(staffMemberships, assignmentsResult.data || [], childrenById);
 }
 
-function halifaxTodayKey() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(new Date());
-  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
-}
-
-function formatProgramSessionDate(value) {
-  if (!value) return '';
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-  }).format(date);
-}
-
-async function loadApprovedPrograms(userId) {
-  if (!programList) return;
-  programList.innerHTML = '<p class="parent-empty-state">Loading your programs…</p>';
-
-  const { data: registrations, error } = await client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,admin_approved,selected_session_ids,program:programs(title,season,location)')
-    .eq('family_user_id', userId)
-    .eq('admin_approved', true)
-    .not('program_id', 'is', null)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    programList.innerHTML = '<p class="parent-empty-state">Your programs could not be loaded. Please refresh and try again.</p>';
-    return;
-  }
-  if (!registrations?.length) {
-    programList.innerHTML = '<p class="parent-empty-state">Your programs will appear here when a registration is ready.</p>';
-    return;
-  }
-
-  // Show one card per player and program even if duplicate registration rows exist.
-  const uniqueRegistrations = new Map();
-  registrations.forEach(registration => {
-    const key = [
-      registration.program_id || '',
-      String(registration.player_first || '').trim().toLowerCase(),
-      String(registration.player_last || '').trim().toLowerCase(),
-      registration.date_of_birth || ''
-    ].join('|');
-    if (!uniqueRegistrations.has(key)) uniqueRegistrations.set(key, registration);
-  });
-  const programRegistrations = [...uniqueRegistrations.values()];
-
-  const programIds = [...new Set(programRegistrations.map(row => row.program_id).filter(Boolean))];
-  const nextSessions = new Map();
-  const { data: sessions, error: sessionError } = await client.from('program_sessions')
-    .select('id,program_id,session_date,start_time,location,is_cancelled')
-    .in('program_id', programIds)
-    .gte('session_date', halifaxTodayKey())
-    .eq('is_cancelled', false)
-    .order('session_date', { ascending: true })
-    .order('start_time', { ascending: true });
-
-  if (!sessionError) {
-    (sessions || []).forEach(session => {
-      if (!nextSessions.has(session.program_id)) nextSessions.set(session.program_id, []);
-      nextSessions.get(session.program_id).push(session);
-    });
-  }
-
-  programList.innerHTML = programRegistrations.map(registration => {
-    const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
-    const selectedIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
-    const session = (nextSessions.get(registration.program_id) || []).find(item => !selectedIds || selectedIds.includes(item.id));
-    const title = program?.title || registration.program_type || 'Program';
-    const sessionMode = selectedIds ? 'INDIVIDUAL SESSIONS' : (program?.season || 'PROGRAM');
-    const nextSession = session
-      ? `<p><strong>Next session:</strong> ${escapeHtml(formatProgramSessionDate(session.session_date))}${session.start_time ? ` · ${escapeHtml(session.start_time.slice(0, 5))}` : ''}</p>`
-      : `<p>${sessionError ? 'Session dates could not be loaded right now.' : 'No upcoming session is scheduled.'}</p>`;
-    const location = session?.location || program?.location;
-    return `<article class="parent-my-team-card"><div class="parent-my-team-heading"><div><p class="eyebrow dark">${escapeHtml(sessionMode)}</p><h2>${escapeHtml(title)}</h2></div><span class="parent-my-team-access">${escapeHtml(registration.player_first)} ${escapeHtml(registration.player_last)}</span></div>${selectedIds ? `<p>${selectedIds.length} selected session${selectedIds.length === 1 ? '' : 's'}</p>` : ''}${nextSession}${location ? `<p><strong>Location:</strong> ${escapeHtml(location)}</p>` : ''}</article>`;
-  }).join('');
-}
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
   const { data, error } = await client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,admin_approved,selected_session_ids,guardian_first,guardian_last,guardian_name,email,phone,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee)')
     .eq('family_user_id', userId).not('program_id', 'is', null).order('created_at', { ascending: false });
   if (error) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';
     return;
   }
-  renderRegistrations(data || [], userId);
+  renderRegistrations(data || []);
 }
 
 async function loadChildren() {
@@ -622,35 +366,13 @@ async function syncSession(session) {
   accountContent.hidden = passwordSetupRequired;
   if (passwordSetupRequired) return;
 
-  
-const { data: access, error: accessError } = await client.rpc('kha_my_access');
-const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
-const isFamily = verifiedAccess.has_family_access === true;
-const isMasterAdmin = verifiedAccess.is_master_admin === true;
-
-// Link only guest registrations whose contact email matches this verified family account.
-// The database function independently verifies the email and only claims unlinked rows.
-if (isFamily) {
-  const { data: linkedCount, error: claimError } = await client.rpc('claim_my_unlinked_registrations');
-  if (claimError) {
-    console.error('Could not link guest registrations to the family account:', claimError);
-  } else if (Number(linkedCount) > 0) {
-    showMessage(`${linkedCount} registration${Number(linkedCount) === 1 ? ' has' : 's have'} been linked to your family account. Pending registrations will appear in My Programs after academy approval.`, 'success');
-  }
-}
-
-// Master Admin accounts go directly to the administrator dashboard.
-// Only redirect after Supabase has successfully verified Master Admin access.
-if (!accessError && isMasterAdmin) {
-  window.location.replace('admin-dashboard.html');
-  return;
-}
-
-const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
-
+  const { data: access, error: accessError } = await client.rpc('kha_my_access');
+  const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
+  const isFamily = verifiedAccess.has_family_access === true;
+  const isMasterAdmin = verifiedAccess.is_master_admin === true;
+  const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
   document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
   document.querySelector('[data-dashboard-family]').hidden = !isFamily;
-  document.querySelector('[data-dashboard-registrations]').hidden = !isFamily;
   document.querySelector('[data-dashboard-master]').hidden = !isMasterAdmin;
   document.querySelectorAll('[data-dashboard-permission]').forEach(link => {
     link.hidden = !isMasterAdmin && !adminPermissions.has(link.dataset.dashboardPermission);
@@ -666,15 +388,14 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
     : 'Choose one of the sections below to open the family, team, or academy tools available to your account.';
 
   // Check actual staff and family team assignments for every signed-in account.
-  // Team access is checked before showing My Programs. Family accounts can also
-  // open it to see approved program registrations.
+  // The teams navigation and content stay hidden unless at least one assignment
+  // is confirmed by the existing Supabase access policies.
   const hasTeamAccess = await loadMyTeams(session.user.id);
-  if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
-  if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
-  document.querySelector('[data-dashboard-teams]').hidden = !(isFamily || hasTeamAccess);
+  if (teamViewLink) teamViewLink.hidden = !hasTeamAccess;
+  document.querySelector('[data-dashboard-teams]').hidden = !hasTeamAccess;
 
   if (requestedFamilyView === 'teams') {
-    if (isFamily || hasTeamAccess) {
+    if (hasTeamAccess) {
       setFamilyView('teams');
     } else {
       setFamilyView('dashboard');
@@ -687,9 +408,9 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
     setFamilyView(requestedFamilyView);
   }
 
-  if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile(), loadChildren()]);
+  if (familyView === 'players') await loadChildren();
+  if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
-  if (familyView === 'teams') await loadApprovedPrograms(session.user.id);
 }
 
 async function saveChildProfile(event) {
@@ -723,12 +444,6 @@ async function deleteChildProfile(event) {
 
 document.querySelector('[data-show-signup]')?.addEventListener('click', () => showAuthMode('signup'));
 document.querySelector('[data-show-signin]')?.addEventListener('click', () => showAuthMode('signin'));
-document.querySelector('[data-show-forgot]')?.addEventListener('click', () => {
-  const signInEmail = document.querySelector('[data-parent-signin] [name="email"]');
-  const resetEmail = document.querySelector('[data-parent-forgot] [name="email"]');
-  if (resetEmail && signInEmail) resetEmail.value = signInEmail.value.trim();
-  showAuthMode('forgot');
-});
 
 document.querySelector('[data-parent-signin]')?.addEventListener('submit', async event => {
   event.preventDefault();
@@ -740,27 +455,11 @@ document.querySelector('[data-parent-signin]')?.addEventListener('submit', async
   await syncSession(data.session);
 });
 
-document.querySelector('[data-parent-forgot]')?.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!client) { showMessage('Account access is not connected yet. Please contact the academy.'); return; }
-  const form = event.currentTarget;
-  const email = String(new FormData(form).get('email') || '').trim();
-  const redirectTo = new URL('password-reset.html', window.location.href).toString();
-  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
-  if (error) {
-    showMessage('We could not send a reset link right now. Please try again shortly.');
-    return;
-  }
-  form.reset();
-  showMessage('If an account exists for that email, a password reset link has been sent.', 'success');
-});
-
 document.querySelector('[data-parent-signup]')?.addEventListener('submit', async event => {
   event.preventDefault();
   if (!client) { showMessage('Family accounts are not connected yet. Please contact the academy.'); return; }
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const password = String(values.get('password') || '');
+  const values = new FormData(event.currentTarget);
+  const password = String(values.get('password'));
   if (password !== String(values.get('confirm_password'))) { showMessage('The passwords do not match.'); return; }
   const email = String(values.get('email') || '').trim();
   const redirectTo = new URL('parent-account.html', window.location.href).toString();
@@ -769,41 +468,15 @@ document.querySelector('[data-parent-signup]')?.addEventListener('submit', async
   const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
   const secondValues = secondFields.map(field => profile[`profile_${field}`]);
   if (secondValues.some(Boolean) && secondValues.some(value => !value)) { showMessage('Complete all second parent / guardian fields, or leave them all blank.'); return; }
-
-  const submitButton = form.querySelector('button[type="submit"]');
-  const originalButtonText = submitButton?.textContent || '';
-  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'CREATING ACCOUNT…'; }
-  showMessage('');
-  try {
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectTo,
-        data: { marketing_opt_in: values.get('marketing_opt_in') === 'true', ...profile }
-      }
-    });
-    if (error) {
-      showMessage(error.message || 'Your family account could not be created. Please try again.');
-      messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (data.session) {
-      showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
-      await syncSession(data.session);
-      return;
-    }
-
-    form.reset();
+  const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { marketing_opt_in: values.get('marketing_opt_in') === 'true', ...profile } } });
+  if (error) { showMessage(error.message || 'Your family account could not be created. Please try again.'); return; }
+  if (data.session) {
+    showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
+    await syncSession(data.session);
+  } else {
+    event.currentTarget.reset();
     showAuthMode('signin');
-    showMessage(`Your account request was received for ${email}. Check that inbox and your spam or junk folder for the confirmation email. After confirming your email, return here and sign in.`, 'success');
-    messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } catch (error) {
-    console.error('Family account sign-up failed:', error);
-    showMessage('We could not complete account creation right now. Please check your connection and try again.');
-    messageBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } finally {
-    if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalButtonText; }
+    showMessage('Check your email for a confirmation link. After confirming, return here to add your children’s profiles.', 'success');
   }
 });
 
@@ -823,42 +496,46 @@ document.querySelector('[data-parent-set-password]')?.addEventListener('submit',
     showMessage('Your invitation session has expired. Open the invitation link from your email again.');
     return;
   }
+
   const metadata = currentUser.user_metadata || {};
-  const profile = Object.fromEntries(parentProfileFields.map(field => {
-    const value = String(metadata[`profile_${field}`] || '').trim();
-    return [`profile_${field}`, value];
-  }));
+  const profile = Object.fromEntries(parentProfileFields.map(field => [
+    `profile_${field}`,
+    String(metadata[`profile_${field}`] || '').trim()
+  ]));
   const requiredProfileFields = ['first_name', 'last_name', 'phone', 'street_number', 'postal_code', 'province', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
   const hasCompleteProfile = requiredProfileFields.every(field => profile[`profile_${field}`]);
-  if (hasCompleteProfile) {
-    const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
-    const secondValues = secondFields.map(field => profile[`profile_${field}`]);
-    if (secondValues.some(Boolean) && secondValues.some(value => !value)) {
-      showMessage('The saved second parent / guardian details are incomplete. Contact the academy for help.');
-      return;
-    }
-    const record = Object.fromEntries(parentProfileFields.map(field => [field, profile[`profile_${field}`] || null]));
-    Object.assign(record, { user_id: currentUser.id, updated_at: new Date().toISOString() });
-    const { error: profileError } = await client.from('parent_profiles').upsert(record, { onConflict: 'user_id' });
-    if (profileError) {
-      console.error('Invited parent profile save failed:', profileError);
-      showMessage(`Your parent details could not be saved (${profileError.code || 'database error'}). Please try again or contact the academy.`);
-      return;
-    }
+  if (!hasCompleteProfile) {
+    showMessage('Your registration contact details could not be loaded. Please contact the academy so we can resend your account setup email.');
+    return;
+  }
+
+  const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
+  const secondValues = secondFields.map(field => profile[`profile_${field}`]);
+  if (secondValues.some(Boolean) && secondValues.some(value => !value)) {
+    showMessage('The saved second parent / guardian details are incomplete. Please contact the academy for help.');
+    return;
+  }
+
+  const record = Object.fromEntries(parentProfileFields.map(field => [field, profile[`profile_${field}`] || null]));
+  Object.assign(record, { user_id: currentUser.id, updated_at: new Date().toISOString() });
+  const { error: profileError } = await client.from('parent_profiles').upsert(record, { onConflict: 'user_id' });
+  if (profileError) {
+    console.error('Invited parent profile save failed:', profileError);
+    showMessage(`Your parent details could not be saved (${profileError.code || 'database error'}). Please try again or contact the academy.`);
+    return;
   }
 
   const { error: passwordError } = await client.auth.updateUser({ password });
   if (passwordError) {
     console.error('Invited parent password update failed:', passwordError);
-    showMessage('Your password could not be set. Please try again.');
+    showMessage('Your details were saved, but your password could not be set. Please try again.');
     return;
   }
 
   passwordSetupRequired = false;
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   form.reset();
-  try { sessionStorage.removeItem('kha_pending_guest_invite_requested'); } catch { /* The account setup can complete without browser storage. */ }
-  showMessage(hasCompleteProfile ? 'Your family account is ready. Add your children’s profiles below.' : 'Your account is ready. Add your family contact details from the Family Account page.', 'success');
+  showMessage('Your family account is ready. Your registration contact details have been saved.', 'success');
   const { data } = await client.auth.getSession();
   await syncSession(data.session);
 });
@@ -907,44 +584,6 @@ emailUpdates?.addEventListener('change', async () => {
   showMessage(optedIn ? 'You are signed up for academy news and new-program announcements.' : 'You will not receive academy news or new-program announcements. Required updates about your registrations will still be sent.', 'success');
 });
 
-passwordChangeForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const values = new FormData(passwordChangeForm);
-  const currentPassword = String(values.get('current_password') || '');
-  const newPassword = String(values.get('new_password') || '');
-  const confirmPassword = String(values.get('confirm_password') || '');
-
-  if (newPassword.length < 8) { showMessage('Use a new password with at least 8 characters.'); return; }
-  if (newPassword !== confirmPassword) { showMessage('The new passwords do not match.'); return; }
-  if (newPassword === currentPassword) { showMessage('Choose a new password that is different from your current password.'); return; }
-
-  const submitButton = passwordChangeForm.querySelector('button[type="submit"]');
-  submitButton.disabled = true;
-  showMessage('');
-  try {
-    const { error } = await client.auth.updateUser({ password: newPassword, current_password: currentPassword });
-    if (error) {
-      const code = String(error.code || '');
-      const details = String(error.message || '').toLowerCase();
-      if (code === 'current_password_mismatch' || code === 'current_password_required') {
-        showMessage('Your current password is incorrect. Check it and try again.');
-      } else if (code === 'same_password' || details.includes('different from your current password')) {
-        showMessage('Choose a new password that is different from your current password.');
-      } else if (code === 'weak_password' || details.includes('password should be')) {
-        showMessage('Supabase rejected that password. Choose a stronger password and try again.');
-      } else {
-        showMessage('Your password could not be changed. Check your current password and try again.');
-      }
-      return;
-    }
-    passwordChangeForm.reset();
-    showMessage('Your password has been changed.', 'success');
-  } catch (error) {
-    showMessage('Your password could not be changed right now. Check your connection and try again.');
-  } finally {
-    submitButton.disabled = false;
-  }
-});
 document.querySelector('[data-parent-signout]')?.addEventListener('click', async () => {
   const { error } = await client.auth.signOut();
   if (error) { showMessage('You could not be signed out right now. Please try again.'); return; }
@@ -957,14 +596,11 @@ parentProfileSummary?.addEventListener('click', event => {
   if (!event.target.closest('[data-parent-profile-edit]')) return;
   parentProfileSummary.hidden = true;
   parentProfileForm.hidden = false;
-  passwordChangeForm.hidden = false;
 });
 document.querySelector('[data-parent-profile-cancel]')?.addEventListener('click', () => {
   parentProfileForm.reset();
   parentProfileForm.hidden = true;
   parentProfileSummary.hidden = false;
-  passwordChangeForm.reset();
-  passwordChangeForm.hidden = true;
 });
 
 const childCreateForm = document.querySelector('[data-child-create]');
@@ -1024,13 +660,3 @@ if (!client) {
     else void syncSession(data.session);
   });
 }
-if (authQueryParams.get('password-reset') === 'success') {
-  showAuthMode('signin');
-  showMessage('Your password has been reset. Sign in with your new password.', 'success');
-}
-prepareGuestRegistrationAccount();
-
-
-
-
-
