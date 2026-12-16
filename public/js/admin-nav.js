@@ -6,8 +6,6 @@
   const ages=['U9','U11','U13','U15'];
   const link=(label,path,cls='')=>`<a ${cls?`class="${cls}"`:''} href="${url(path)}">${label}</a>`;
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions=>{
-    const oldLogout=actions.querySelector('[data-admin-logout],[data-staff-admin-logout],.admin-logout');
-    const logoutAttr=oldLogout?.hasAttribute('data-staff-admin-logout')?'data-staff-admin-logout':'data-admin-logout';
     const page=location.pathname.split('/').pop();
     const programPages=['admin-programs.html','admin-submissions.html','admin-waivers.html','admin-accounts.html'];
     actions.innerHTML=`
@@ -23,8 +21,7 @@
         <div class="admin-team-submenu"></div>
       </div>
       <a class="admin-top-link${page==='admin-team-staff.html'?' is-current':''}" data-admin-nav="staff" href="${url('admin-team-staff.html')}">TEAM STAFF</a>
-      <a class="admin-top-link${page==='admin-team-schedule.html'?' is-current':''}" data-admin-nav="schedules" href="${url('admin-team-schedule.html')}">TEAM SCHEDULES</a>
-      <button class="admin-logout" ${logoutAttr} type="button">Sign out</button>`;
+      <a class="admin-top-link${page==='admin-team-schedule.html'?' is-current':''}" data-admin-nav="schedules" href="${url('admin-team-schedule.html')}">TEAM SCHEDULES</a>`;
     const root=actions.querySelector('[data-admin-program-dropdown]'),btn=root.querySelector('.admin-program-toggle');
     btn.addEventListener('click',e=>{e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});
     document.addEventListener('click',e=>{if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});
