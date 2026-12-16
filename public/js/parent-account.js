@@ -53,6 +53,8 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '
 
 function prepareGuestRegistrationAccount() {
   if (authQueryParams.get('create-account') !== '1') return;
+  let inviteRequested = false;
+  try { inviteRequested = sessionStorage.getItem('kha_pending_guest_invite_requested') === 'true'; } catch { /* Continue with normal account creation if storage is unavailable. */ }
   showAuthMode('signup');
   let accountDraft = {};
   try {
@@ -64,6 +66,15 @@ function prepareGuestRegistrationAccount() {
   for (const [name, value] of Object.entries(accountDraft)) {
     const input = document.querySelector(`[data-parent-signup] [name="${name}"]`);
     if (input && typeof value === 'string' && !input.value) input.value = value;
+  }
+  if (inviteRequested) {
+    const submitButton = document.querySelector('[data-parent-signup] button[type="submit"]');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = 'CHECK YOUR EMAIL TO FINISH SETUP';
+    }
+    showMessage('If this email did not already have a family account, we sent a secure setup link to claim this registration. Open that email to confirm your address and set your password. The details below came from your registration. If you already have an account, use the Sign in link.', 'success');
+    return;
   }
   showMessage('Use the same email address as your registration. After you confirm your email and sign in, matching unlinked registrations will be added to this account. If you already have an account, sign in with that email instead.', 'success');
 }
@@ -806,47 +817,48 @@ document.querySelector('[data-parent-set-password]')?.addEventListener('submit',
   if (password.length < 8) { showMessage('Use a password with at least 8 characters.'); return; }
   if (password !== String(values.get('confirm_password') || '')) { showMessage('The passwords do not match.'); return; }
 
-  const profile = parentProfileValues(form);
-  const requiredProfileFields = ['first_name', 'last_name', 'phone', 'street_number', 'postal_code', 'province', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
-  if (requiredProfileFields.some(field => !profile[`profile_${field}`])) {
-    showMessage('Complete all required parent, address, and emergency contact fields.');
-    return;
-  }
-
-  const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
-  const secondValues = secondFields.map(field => profile[`profile_${field}`]);
-  if (secondValues.some(Boolean) && secondValues.some(value => !value)) {
-    showMessage('Complete all second parent / guardian fields, or leave them all blank.');
-    return;
-  }
-
-  const { data: sessionData, error: sessionError } = await client.auth.getSession();
-  const userId = sessionData.session?.user?.id;
-  if (sessionError || !userId) {
+  const { data: userData, error: userError } = await client.auth.getUser();
+  const currentUser = userData?.user;
+  if (userError || !currentUser) {
     showMessage('Your invitation session has expired. Open the invitation link from your email again.');
     return;
   }
-
-  const record = Object.fromEntries(parentProfileFields.map(field => [field, profile[`profile_${field}`] || null]));
-  Object.assign(record, { user_id: userId, updated_at: new Date().toISOString() });
-  const { error: profileError } = await client.from('parent_profiles').upsert(record, { onConflict: 'user_id' });
-  if (profileError) {
-    console.error('Invited parent profile save failed:', profileError);
-    showMessage(`Your parent details could not be saved (${profileError.code || 'database error'}). Please try again or contact the academy.`);
-    return;
+  const metadata = currentUser.user_metadata || {};
+  const profile = Object.fromEntries(parentProfileFields.map(field => {
+    const value = String(metadata[`profile_${field}`] || '').trim();
+    return [`profile_${field}`, value];
+  }));
+  const requiredProfileFields = ['first_name', 'last_name', 'phone', 'street_number', 'postal_code', 'province', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
+  const hasCompleteProfile = requiredProfileFields.every(field => profile[`profile_${field}`]);
+  if (hasCompleteProfile) {
+    const secondFields = parentProfileFields.filter(field => field.startsWith('second_guardian_'));
+    const secondValues = secondFields.map(field => profile[`profile_${field}`]);
+    if (secondValues.some(Boolean) && secondValues.some(value => !value)) {
+      showMessage('The saved second parent / guardian details are incomplete. Contact the academy for help.');
+      return;
+    }
+    const record = Object.fromEntries(parentProfileFields.map(field => [field, profile[`profile_${field}`] || null]));
+    Object.assign(record, { user_id: currentUser.id, updated_at: new Date().toISOString() });
+    const { error: profileError } = await client.from('parent_profiles').upsert(record, { onConflict: 'user_id' });
+    if (profileError) {
+      console.error('Invited parent profile save failed:', profileError);
+      showMessage(`Your parent details could not be saved (${profileError.code || 'database error'}). Please try again or contact the academy.`);
+      return;
+    }
   }
 
   const { error: passwordError } = await client.auth.updateUser({ password });
   if (passwordError) {
     console.error('Invited parent password update failed:', passwordError);
-    showMessage('Your details were saved, but your password could not be set. Please try again.');
+    showMessage('Your password could not be set. Please try again.');
     return;
   }
 
   passwordSetupRequired = false;
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   form.reset();
-  showMessage('Your family account is ready. Add your children’s profiles below.', 'success');
+  try { sessionStorage.removeItem('kha_pending_guest_invite_requested'); } catch { /* The account setup can complete without browser storage. */ }
+  showMessage(hasCompleteProfile ? 'Your family account is ready. Add your children’s profiles below.' : 'Your account is ready. Add your family contact details from the Family Account page.', 'success');
   const { data } = await client.auth.getSession();
   await syncSession(data.session);
 });
