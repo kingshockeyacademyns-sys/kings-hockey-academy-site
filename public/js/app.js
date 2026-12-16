@@ -371,7 +371,13 @@ async function loadSessionChoices(form, picker, program) {
     const location = session.location ? `<small>${escapeHtml(session.location)}</small>` : '';
     return `<label class="session-choice"><input type="checkbox" name="selected_session_ids" data-session-option value="${escapeHtml(session.id)}"><span><strong>${escapeHtml(formatSessionDate(session.session_date))}${escapeHtml(time)}</strong>${location}</span><em>${escapeHtml(price)}</em></label>`;
   }).join('');
-  picker.innerHTML = `<fieldset class="session-choice-fieldset"><legend>REGISTRATION TYPE</legend><label class="session-mode-option"><input type="radio" name="registration_mode" value="full_program" checked><span><strong>Full program</strong><small>Register for the complete program · ${escapeHtml(formatCAD(programCost(program) ?? 0))}</small></span></label><label class="session-mode-option"><input type="radio" name="registration_mode" value="individual_sessions"><span><strong>Individual sessions</strong><small>Choose the dates you want · ${escapeHtml(price)} per session</small></span></label><div class="session-choice-list" data-session-choice-list hidden><p>Select one or more dates. Your registration will be reviewed by the academy.</p>${rows}</div><p class="session-choice-message" data-session-choice-message role="status" hidden></p></fieldset>`;
+  const fullProgramTotal = programCost(program);
+  const fullProgramPrice = fullProgramTotal === null ? 'Contact the academy for pricing' : `${formatCAD(fullProgramTotal)} total`;
+  const sessionCount = Number(program.session_count);
+  const fullProgramDescription = Number.isInteger(sessionCount) && sessionCount > 0
+    ? `Register for all ${sessionCount} sessions.`
+    : 'Register for the complete program.';
+  picker.innerHTML = `<fieldset class="session-choice-fieldset"><legend>REGISTRATION TYPE</legend><label class="session-mode-option"><input type="radio" name="registration_mode" value="full_program" checked><span class="session-mode-copy"><strong>Full program</strong><small>${escapeHtml(fullProgramDescription)}</small></span><span class="session-mode-price">${escapeHtml(fullProgramPrice)}</span></label><label class="session-mode-option"><input type="radio" name="registration_mode" value="individual_sessions"><span class="session-mode-copy"><strong>Individual sessions</strong><small>Select the dates you want. Only those sessions will be included.</small></span><span class="session-mode-price">${escapeHtml(price)} per session</span></label><div class="session-choice-list" data-session-choice-list hidden><p>Select one or more dates. Your registration will be reviewed by the academy.</p>${rows}</div><p class="session-choice-message" data-session-choice-message role="status" hidden></p></fieldset>`;
   picker.hidden = false;
 }
 
