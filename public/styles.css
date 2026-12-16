@@ -514,3 +514,107 @@ html,body{font-family:var(--font-body)}
     padding-bottom: var(--kha-title-pad-bottom) !important;
   }
 }
+
+/* =========================================================
+   KHA SHARED COMPONENT SYSTEM — Stage 2
+   Layout remains page-specific; these rules unify appearance.
+   ========================================================= */
+:where(button,.button,[role="button"],input[type="submit"],input[type="button"]){
+  font-family:var(--font-heading);
+  font-weight:700;
+  letter-spacing:.08em;
+}
+:where(button,.button,[role="button"],input[type="submit"],input[type="button"]):focus-visible,
+:where(a,input,select,textarea):focus-visible{
+  outline:2px solid var(--gold);
+  outline-offset:3px;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea){
+  font-family:var(--font-body);
+  color:var(--black);
+  border:1px solid #d8d0bd;
+  background:#fffefa;
+  border-radius:0;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea)::placeholder{
+  color:#918b7e;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea):focus{
+  border-color:var(--gold);
+  outline:none;
+  box-shadow:0 0 0 2px rgba(217,173,75,.13);
+}
+.button,.button-gold,.button-outline,.button-light,.button-red{
+  min-height:42px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:10px 16px;
+  border-radius:0;
+  font:700 11px/1.15 var(--font-heading);
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+}
+.button-gold{
+  background:var(--gold);
+  border:1px solid var(--gold);
+  color:#120e05;
+}
+.button-gold:hover:not(:disabled){
+  background:var(--gold-light);
+  border-color:var(--gold-light);
+}
+.button-outline{
+  background:transparent;
+  border:1px solid var(--gold);
+  color:var(--black);
+}
+.button-outline:hover:not(:disabled){
+  background:rgba(217,173,75,.1);
+  border-color:var(--gold-light);
+}
+.button-light{
+  background:var(--cream);
+  border:1px solid #d8d0bd;
+  color:var(--black);
+}
+.button-light:hover:not(:disabled){background:#fff}
+.button-red{
+  background:#8d3028;
+  border:1px solid #8d3028;
+  color:#fff;
+}
+.button-red:hover:not(:disabled){background:#70231d;border-color:#70231d}
+:where(button,.button,input[type="submit"],input[type="button"]):disabled{
+  opacity:.48;
+  cursor:not-allowed;
+  transform:none;
+}
+:where(.table-wrap,.account-table-wrap){
+  border:1px solid #d8d0bd;
+  background:#fffefa;
+}
+:where(.table-wrap th,.account-table th){
+  font-family:var(--font-heading);
+  font-weight:700;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+:where(.alert,.admin-notice){
+  border-left:3px solid var(--gold);
+}
+/* Shared panel/card surface: retain each page's layout and intended background. */
+:where(.team-admin-panel,.team-staff-card,.private-roster-card,.mini-calendar-card,
+       .selected-day-panel,.program-editor,.setup-box,.empty,.table-wrap,.account-table-wrap){
+  border-color:#d8d0bd;
+  box-shadow:none;
+}
+:where(.team-admin-panel h2,.team-staff-card h4,.private-roster-card h3,
+       .mini-calendar-heading,.selected-day-heading h3){
+  font-family:var(--font-heading);
+  letter-spacing:.025em;
+}
+
