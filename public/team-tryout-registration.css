@@ -479,3 +479,13 @@
   font-weight: 700;
   text-decoration: underline;
 }
+
+
+.tryout-parent-prefill-notice {
+  margin: 0;
+  padding: 11px 13px;
+  border-left: 3px solid var(--gold, #c99d3d);
+  background: #f8f6f0;
+  color: #625b4e;
+  font: 10px/1.7 var(--sans, Arial, sans-serif);
+}
