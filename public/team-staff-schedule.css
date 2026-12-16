@@ -12,6 +12,8 @@
 .schedule-event-form textarea{resize:vertical}
 .schedule-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .schedule-form-actions{display:flex;flex-wrap:wrap;gap:10px}
+.private-team-section .button-outline{color:#171717;border-color:#98917f}
+.private-team-section .button-outline b{color:#a87920}
 .schedule-manager-feedback{min-height:18px;margin:0;font-size:12px;color:#356b43}
 .schedule-manager-feedback.is-error{color:#a12e2e}
 .team-event-actions{display:flex;gap:8px;margin-top:14px}
