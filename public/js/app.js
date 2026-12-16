@@ -112,6 +112,8 @@ function wireMultistepRegistrationForm(form) {
     if (form.elements.website.value) { resetForm(); message(form, 'Thanks — your registration request has been received. We’ll be in touch soon.', 'success'); return; }
     if (!client) { message(form, 'The form is being set up. Please email kingshockeyacademyns@gmail.com for help.', 'error'); return; }
     const data = Object.fromEntries(new FormData(form).entries());
+    const { data: authState } = await client.auth.getSession();
+    const isSignedIn = Boolean(authState.session?.user);
     const registrationMode = form.querySelector('[name="registration_mode"]:checked')?.value || 'full_program';
     const selectedSessionIds = registrationMode === 'individual_sessions'
       ? [...form.querySelectorAll('[data-session-option]:checked')].map(input => input.value)
@@ -163,9 +165,21 @@ function wireMultistepRegistrationForm(form) {
       return;
     }
     resetForm();
-    message(form, selectedSessionIds?.length
-      ? 'Your session request has been received. It will appear in My Programs after the academy approves it.'
-      : 'Your program registration request has been received. It will appear in My Programs after the academy approves it.', 'success');
+    if (isSignedIn) {
+      message(form, 'Your registration request has been received. It will appear in My Programs after the academy approves it.', 'success');
+      return;
+    }
+
+    message(form, 'Your registration request has been received. To track it in your account, create a family account using this same email address and confirm the email. The registration will then link automatically and appear in My Programs after academy approval. If you already have an account, sign in with this email instead.', 'success');
+    try { sessionStorage.setItem('kha_pending_registration_email', data.email.trim()); } catch { /* Account creation still works if browser storage is unavailable. */ }
+    const messageBox = form.closest('.form-wrap')?.querySelector('[data-form-message]') || form.querySelector('[data-form-message]');
+    const accountLink = document.createElement('a');
+    accountLink.href = 'parent-account.html?create-account=1';
+    accountLink.className = 'button button-gold';
+    accountLink.textContent = 'CREATE FAMILY ACCOUNT';
+    accountLink.style.marginTop = '12px';
+    accountLink.setAttribute('aria-label', 'Create a family account to track this registration');
+    messageBox.append(document.createElement('br'), accountLink);
   });
 }
 
