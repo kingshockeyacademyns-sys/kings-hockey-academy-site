@@ -133,3 +133,61 @@
     padding: 20px;
   }
 }
+
+
+/* Stage 3 — shared public design consistency.
+   Keep team-specific page structure and functionality unchanged. */
+.team-age-group-content,
+.team-age-groups {
+  color: var(--black);
+  font-family: var(--font-body, var(--sans));
+}
+
+.team-age-groups h2,
+.team-age-group-private h2,
+.team-age-group-link > span {
+  font-family: var(--font-heading, var(--serif));
+}
+
+.team-age-group-content .team-age-group-private,
+.team-age-groups .team-age-group-link {
+  border-color: var(--line, #d8d1c2);
+  background: #fffefa;
+}
+
+.team-age-group-link {
+  color: var(--black);
+  transition: transform .18s ease, border-color .18s ease, background-color .18s ease;
+}
+
+.team-age-group-link:hover,
+.team-age-group-link:focus-visible {
+  border-color: var(--gold);
+  background: #fffdf7;
+}
+
+.team-age-group-link:focus-visible,
+.team-age-group-private .button:focus-visible,
+.team-age-group-private a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.team-age-group-link small {
+  color: #80601e;
+}
+
+.team-age-group-empty {
+  border-left-color: var(--gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-age-group-link {
+    transition: none;
+  }
+
+  .team-age-group-link:hover,
+  .team-age-group-link:focus-visible {
+    transform: none;
+  }
+}
