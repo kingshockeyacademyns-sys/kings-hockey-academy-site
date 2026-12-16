@@ -171,7 +171,29 @@ function wireMultistepRegistrationForm(form) {
     }
 
     message(form, 'Your registration request has been received. To track it in your account, create a family account using this same email address and confirm the email. The registration will then link automatically and appear in My Programs after academy approval. If you already have an account, sign in with this email instead.', 'success');
-    try { sessionStorage.setItem('kha_pending_registration_email', data.email.trim()); } catch { /* Account creation still works if browser storage is unavailable. */ }
+    const accountDraft = {
+      email: data.email.trim(),
+      profile_first_name: data.guardian_first.trim(),
+      profile_last_name: data.guardian_last.trim(),
+      profile_phone: data.phone.trim(),
+      profile_street_number: data.guardian_address.trim(),
+      profile_postal_code: data.guardian_postal_code.trim(),
+      profile_province: data.guardian_province.trim(),
+      profile_second_guardian_first: data.second_guardian_first?.trim() || '',
+      profile_second_guardian_last: data.second_guardian_last?.trim() || '',
+      profile_second_guardian_email: data.second_guardian_email?.trim() || '',
+      profile_second_guardian_phone: data.second_guardian_phone?.trim() || '',
+      profile_second_guardian_street_number: data.second_guardian_address?.trim() || '',
+      profile_second_guardian_postal_code: data.second_guardian_postal_code?.trim() || '',
+      profile_second_guardian_province: data.second_guardian_province?.trim() || '',
+      profile_emergency_name: data.emergency_name.trim(),
+      profile_emergency_relationship: data.emergency_relationship.trim(),
+      profile_emergency_phone: data.emergency_phone.trim()
+    };
+    try {
+      sessionStorage.setItem('kha_pending_guest_registration', JSON.stringify(accountDraft));
+      sessionStorage.setItem('kha_pending_registration_email', accountDraft.email);
+    } catch { /* Account creation still works if browser storage is unavailable. */ }
     const messageBox = form.closest('.form-wrap')?.querySelector('[data-form-message]') || form.querySelector('[data-form-message]');
     const accountLink = document.createElement('a');
     accountLink.href = 'parent-account.html?create-account=1';
