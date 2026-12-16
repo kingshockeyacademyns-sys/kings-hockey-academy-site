@@ -516,11 +516,16 @@
 .session-registration-picker{margin:18px 0;padding:18px;border:1px solid #d9ad4b;background:#fbf8f0;}
 .session-choice-fieldset{margin:0;padding:0;border:0;}
 .session-choice-fieldset>legend{width:100%;padding:0 0 10px;border-bottom:1px solid #ddd4c0;color:#766f5f;font-size:9px;font-weight:700;letter-spacing:.16em;}
-.session-mode-option{display:flex;align-items:flex-start;gap:10px;padding:13px 4px;border-bottom:1px solid #e6dfd0;cursor:pointer;}
-.session-mode-option input,.session-choice input{accent-color:#bd902e;flex:none;margin-top:3px;}
-.session-mode-option span{display:grid;gap:4px;}
-.session-mode-option strong{font-size:12px;}
+.session-mode-option{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:13px;min-height:82px;margin:12px 0 0;padding:15px 16px;border:1px solid #ded6c7;background:#fffefa;cursor:pointer;transition:border-color .18s,background-color .18s,box-shadow .18s;}
+.session-mode-option:hover,.session-mode-option:focus-within{border-color:#bd902e;}
+.session-mode-option:has(input:checked){border:2px solid #bd902e;background:#f3ecdc;box-shadow:inset 4px 0 #bd902e;}
+.session-mode-option input,.session-choice input{accent-color:#bd902e;flex:none;width:18px;height:18px;margin:0;}
+.session-mode-copy{display:grid;gap:5px;}
+.session-mode-option strong{font-size:13px;line-height:1.3;}
 .session-mode-option small,.session-choice small{display:block;color:#777064;font-size:10px;line-height:1.5;}
+.session-mode-price{color:#805d18;font-size:12px;font-weight:700;line-height:1.4;text-align:right;white-space:nowrap;}
+.session-mode-option:has(input:checked) .session-mode-price{color:#684a10;}
+.session-mode-option input:focus-visible{outline:2px solid #171717;outline-offset:3px;}
 .session-choice-list{padding:10px 0 0;}
 .session-choice-list>p{color:#6f695d;font-size:11px;line-height:1.6;}
 .session-choice{display:grid;grid-template-columns:18px 1fr auto;align-items:start;gap:10px;padding:12px 8px;border-bottom:1px solid #e6dfd0;cursor:pointer;}
@@ -528,6 +533,7 @@
 .session-choice em{color:#9b711f;font-size:11px;font-style:normal;font-weight:700;white-space:nowrap;}
 .session-choice-message{color:#9b3425;font-size:11px;line-height:1.5;}
 .admin-registration-session-list{display:block;margin-top:5px;color:#746e62;font-size:10px;line-height:1.5;}
+@media(max-width:520px){.session-registration-picker{padding:14px}.session-mode-option{grid-template-columns:20px minmax(0,1fr);gap:10px;padding:13px}.session-mode-price{grid-column:2;text-align:left}.session-mode-copy{grid-column:2}.session-mode-option input{grid-row:1 / span 2;align-self:start;margin-top:2px}}
 
 /* Keep the shared site header usable before the phone breakpoint. */
 @media(max-width:900px){
