@@ -222,14 +222,17 @@ function wireMultistepRegistrationForm(form) {
       sessionStorage.setItem('kha_pending_guest_registration', JSON.stringify(accountDraft));
       sessionStorage.setItem('kha_pending_registration_email', accountDraft.email);
       if (accountEmailRequested) sessionStorage.setItem('kha_pending_guest_invite_requested', 'true');
+      else sessionStorage.removeItem('kha_pending_guest_invite_requested');
     } catch { /* Account creation still works if browser storage is unavailable. */ }
     const messageBox = form.closest('.form-wrap')?.querySelector('[data-form-message]') || form.querySelector('[data-form-message]');
     const accountLink = document.createElement('a');
     accountLink.href = 'parent-account.html?create-account=1';
     accountLink.className = 'button button-gold';
-    accountLink.textContent = 'CREATE FAMILY ACCOUNT';
+    accountLink.textContent = accountEmailRequested ? 'CHECK EMAIL TO CLAIM ACCOUNT' : 'CREATE FAMILY ACCOUNT';
     accountLink.style.marginTop = '12px';
-    accountLink.setAttribute('aria-label', 'Create a family account to track this registration');
+    accountLink.setAttribute('aria-label', accountEmailRequested
+      ? 'Check your email to claim this registration'
+      : 'Create a family account to track this registration');
     messageBox.append(document.createElement('br'), accountLink);
   });
 }
