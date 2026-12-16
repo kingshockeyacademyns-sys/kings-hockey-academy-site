@@ -54,10 +54,17 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '
 function prepareGuestRegistrationAccount() {
   if (authQueryParams.get('create-account') !== '1') return;
   showAuthMode('signup');
-  let registrationEmail = '';
-  try { registrationEmail = sessionStorage.getItem('kha_pending_registration_email') || ''; } catch { /* The email can still be entered manually. */ }
-  const emailInput = document.querySelector('[data-parent-signup] [name="email"]');
-  if (emailInput && registrationEmail) emailInput.value = registrationEmail;
+  let accountDraft = {};
+  try {
+    accountDraft = JSON.parse(sessionStorage.getItem('kha_pending_guest_registration') || '{}');
+  } catch { /* Fall back to the saved email if the form details are unavailable. */ }
+  if (!accountDraft.email) {
+    try { accountDraft.email = sessionStorage.getItem('kha_pending_registration_email') || ''; } catch { /* The email can still be entered manually. */ }
+  }
+  for (const [name, value] of Object.entries(accountDraft)) {
+    const input = document.querySelector(`[data-parent-signup] [name="${name}"]`);
+    if (input && typeof value === 'string' && !input.value) input.value = value;
+  }
   showMessage('Use the same email address as your registration. After you confirm your email and sign in, matching unlinked registrations will be added to this account. If you already have an account, sign in with that email instead.', 'success');
 }
 
