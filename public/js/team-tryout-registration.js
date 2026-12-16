@@ -56,10 +56,20 @@ async function init() {
     waivers = data || [];
   }
 
-  render(opportunity, waivers);
+  const { data: { session } } = await client.auth.getSession();
+  let savedChildren = [];
+  if (session) {
+    const { data: childRows, error: childError } = await client
+      .from('parent_children')
+      .select('id,first_name,last_name,date_of_birth,street_number,postal_code,province,medical_information')
+      .order('created_at', { ascending: true });
+    if (!childError) savedChildren = childRows || [];
+  }
+
+  render(opportunity, waivers, savedChildren, Boolean(session));
 }
 
-function render(opportunity, waivers) {
+function render(opportunity, waivers, savedChildren = [], signedIn = false) {
   const ageGroups = Array.isArray(opportunity.age_groups) ? opportunity.age_groups : [];
   const questions = Array.isArray(opportunity.questions) ? opportunity.questions : [];
 
@@ -90,6 +100,7 @@ function render(opportunity, waivers) {
 
         <section class="tryout-step is-active" data-step="0" aria-label="Player details">
           <h3>PLAYER DETAILS</h3>
+          <div class="tryout-saved-child-picker" data-saved-child-picker></div>
           <div class="row">
             <label>Player first name *<input name="player_first" maxlength="80" required></label>
             <label>Player last name *<input name="player_last" maxlength="80" required></label>
@@ -162,6 +173,40 @@ function render(opportunity, waivers) {
     </div>`;
 
   const form = root.querySelector('[data-form]');
+
+  // Match the saved-player selector used by the general registration form.
+  const savedChildPicker = form.querySelector('[data-saved-child-picker]');
+  if (signedIn && savedChildren.length) {
+    savedChildPicker.innerHTML = `
+      <label>Use an existing player from your family account (optional)
+        <select data-saved-child-select>
+          <option value="">Enter player details manually</option>
+          ${savedChildren.map(child => `<option value="${esc(child.id)}">${esc(child.first_name)} ${esc(child.last_name)}</option>`).join('')}
+        </select>
+      </label>`;
+    savedChildPicker.querySelector('[data-saved-child-select]').addEventListener('change', event => {
+      const child = savedChildren.find(item => item.id === event.currentTarget.value);
+      const fields = {
+        player_first: child?.first_name,
+        player_last: child?.last_name,
+        date_of_birth: child?.date_of_birth,
+        medical_information: child?.medical_information
+      };
+      Object.entries(fields).forEach(([name, value]) => {
+        const input = form.elements[name];
+        if (input) {
+          input.value = value || '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+    });
+  } else if (signedIn) {
+    savedChildPicker.innerHTML = '<p class="saved-child-notice">You are signed in, but there are no saved player profiles on this family account. <a href="parent-account.html">Add a player profile</a>.</p>';
+  } else {
+    savedChildPicker.innerHTML = '<p class="saved-child-notice"><a href="parent-account.html">Sign in to your family account</a> to use an existing player profile.</p>';
+  }
+
   const steps = [...form.querySelectorAll('[data-step]')];
   const nextButton = form.querySelector('[data-next]');
   const backButton = form.querySelector('[data-back]');
