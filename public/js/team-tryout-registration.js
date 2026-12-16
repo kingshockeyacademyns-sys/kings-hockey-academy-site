@@ -58,18 +58,28 @@ async function init() {
 
   const { data: { session } } = await client.auth.getSession();
   let savedChildren = [];
+  let savedParent = null;
   if (session) {
-    const { data: childRows, error: childError } = await client
-      .from('parent_children')
-      .select('id,first_name,last_name,date_of_birth,street_number,postal_code,province,medical_information')
-      .order('created_at', { ascending: true });
-    if (!childError) savedChildren = childRows || [];
+    const [{ data: childRows }, { data: parentRow }] = await Promise.all([
+      client
+        .from('parent_children')
+        .select('id,first_name,last_name,date_of_birth,street_number,postal_code,province,medical_information')
+        .order('created_at', { ascending: true }),
+      client
+        .from('parent_profiles')
+        .select('first_name,last_name,phone,street_number,postal_code,province,second_guardian_first,second_guardian_last,second_guardian_email,second_guardian_phone,second_guardian_street_number,second_guardian_postal_code,second_guardian_province,emergency_name,emergency_relationship,emergency_phone')
+        .maybeSingle()
+    ]);
+    savedChildren = childRows || [];
+    savedParent = parentRow
+      ? { ...parentRow, email: session.user.email || '' }
+      : { email: session.user.email || '' };
   }
 
-  render(opportunity, waivers, savedChildren, Boolean(session));
+  render(opportunity, waivers, savedChildren, savedParent, Boolean(session));
 }
 
-function render(opportunity, waivers, savedChildren = [], signedIn = false) {
+function render(opportunity, waivers, savedChildren = [], savedParent = null, signedIn = false) {
   const ageGroups = Array.isArray(opportunity.age_groups) ? opportunity.age_groups : [];
   const questions = Array.isArray(opportunity.questions) ? opportunity.questions : [];
 
@@ -205,6 +215,36 @@ function render(opportunity, waivers, savedChildren = [], signedIn = false) {
     savedChildPicker.innerHTML = '<p class="saved-child-notice">You are signed in, but there are no saved player profiles on this family account. <a href="parent-account.html">Add a player profile</a>.</p>';
   } else {
     savedChildPicker.innerHTML = '<p class="saved-child-notice"><a href="parent-account.html">Sign in to your family account</a> to use an existing player profile.</p>';
+  }
+
+  // Prefill parent and emergency contact fields from the signed-in family account.
+  if (signedIn && savedParent) {
+    const parentFields = {
+      guardian_first: savedParent.first_name,
+      guardian_last: savedParent.last_name,
+      email: savedParent.email,
+      phone: savedParent.phone,
+      address: savedParent.street_number,
+      postal_code: savedParent.postal_code,
+      province: savedParent.province,
+      emergency_name: savedParent.emergency_name,
+      emergency_relationship: savedParent.emergency_relationship,
+      emergency_phone: savedParent.emergency_phone
+    };
+
+    Object.entries(parentFields).forEach(([name, value]) => {
+      const field = form.elements[name];
+      if (field && value) field.value = value;
+    });
+
+    const parentSection = form.querySelector('[data-step="1"]');
+    const parentHeading = parentSection?.querySelector('h3');
+    if (parentHeading) {
+      const notice = document.createElement('p');
+      notice.className = 'tryout-parent-prefill-notice';
+      notice.textContent = 'Your parent and emergency contact details have been filled from your family account. Please check that they are current.';
+      parentHeading.after(notice);
+    }
   }
 
   const steps = [...form.querySelectorAll('[data-step]')];
