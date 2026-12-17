@@ -543,7 +543,7 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
   form.addEventListener('reset', () => setTimeout(() => syncSessionPicker({ target: { name: 'registration_mode', matches: () => false } }), 0));
   const savedChildPicker = form.querySelector('[data-saved-child-picker]');
   if (signedIn && savedChildren.length) {
-    savedChildPicker.innerHTML = `<label>Use a saved child profile (optional)<select data-saved-child-select><option value="">Enter player details manually</option>${savedChildren.map(child => `<option value="${escapeHtml(child.id)}">${escapeHtml(child.first_name)} ${escapeHtml(child.last_name)}</option>`).join('')}</select></label>`;
+    savedChildPicker.innerHTML = `<label>Use a saved child profile (optional)<select data-saved-child-select><option value="">Select your player</option>${savedChildren.map(child => `<option value="${escapeHtml(child.id)}">${escapeHtml(child.first_name)} ${escapeHtml(child.last_name)}</option>`).join('')}</select></label>`;
     savedChildPicker.querySelector('[data-saved-child-select]').addEventListener('change', event => {
       const child = savedChildren.find(item => item.id === event.currentTarget.value);
       const fields = {
