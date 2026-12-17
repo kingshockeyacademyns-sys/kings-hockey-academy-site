@@ -151,3 +151,64 @@
   .admin-programs-page .existing-programs-heading { align-items: flex-start; flex-direction: column; }
   .admin-programs-page .program-wizard-heading { align-items: flex-start; }
 }
+
+
+/* Group 4 refinement: replace green program/schedule accents with academy gold. */
+.admin-programs-page .admin-program-status.is-open {
+  color: #856018;
+  background: #f4e8c9;
+  border: 1px solid #d9bd7b;
+  padding: 4px 8px;
+}
+.admin-programs-page .admin-program-schedule-status.is-approved {
+  background: #f4e8c9;
+  color: #76551a;
+  border: 1px solid #d9bd7b;
+}
+.admin-programs-page .admin-program-actions .schedule-approval-button,
+.admin-programs-page .admin-program-actions .schedule-manage-button {
+  border: 1px solid #c9b987;
+  background: #f8f5ec;
+  color: #594a2d;
+  border-radius: 0;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.admin-programs-page .admin-program-actions .schedule-approval-button:hover,
+.admin-programs-page .admin-program-actions .schedule-manage-button:hover {
+  border-color: #b98724;
+  background: #211d14;
+  color: #f7f1e3;
+}
+.admin-programs-page .admin-program-actions button[class*="unpublish"],
+.admin-programs-page .admin-program-actions .unpublish-button {
+  border-color: #b98724;
+  background: #f4e8c9;
+  color: #76551a;
+}
+.admin-programs-page .admin-program-actions button[class*="unpublish"]:hover,
+.admin-programs-page .admin-program-actions .unpublish-button:hover {
+  border-color: #211d14;
+  background: #211d14;
+  color: #f7f1e3;
+}
+.admin-programs-page .admin-program-card h3 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 22px;
+}
+.admin-programs-page .admin-head .admin-top-actions {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-programs-page .admin-head .admin-top-link,
+.admin-programs-page .admin-head .admin-logout {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-programs-page .admin-head .admin-logout {
+  border-radius: 0;
+}
+.admin-programs-page .admin-program-card {
+  border-radius: 0;
+}
+
