@@ -39,3 +39,54 @@
 @media(max-width:900px){.admin-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-overview-hero-mark{flex-basis:135px;width:135px;height:135px}.admin-overview-hero-mark span{font-size:80px}}
 @media(max-width:650px){.admin-overview-main{padding:38px 5%}.admin-overview-hero{align-items:flex-start}.admin-overview-hero-mark{display:none}.admin-overview-actions{grid-template-columns:1fr}.admin-overview-section-heading{align-items:flex-start;flex-direction:column;gap:10px}.admin-recent-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px}.admin-recent-row .admin-recent-program{grid-column:1}.admin-recent-date{grid-column:2;grid-row:1/3;align-self:center}}
 @media(max-width:420px){.admin-overview-stats{gap:8px}.admin-overview-stat{padding:14px}.admin-overview-stat>strong{font-size:32px}.admin-overview-stat>span{font-size:7px}.admin-overview-action{padding:16px;gap:11px}.admin-overview-action strong{font-size:17px}}
+
+
+/* Approved academy typography: Barlow Condensed for display text, Inter for UI and reading. */
+.admin-overview-page,
+.admin-overview-page .admin-overview-welcome,
+.admin-overview-page .admin-overview-intro,
+.admin-overview-page .admin-overview-stat,
+.admin-overview-page .admin-overview-action small,
+.admin-overview-page .admin-recent-program,
+.admin-overview-page .admin-recent-date,
+.admin-overview-page .admin-recent-empty,
+.admin-overview-page .admin-overview-loading {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-overview-page :is(h1,h2,h3,h4,.eyebrow,.admin-top-link,.admin-logout,.admin-overview-stat>span,.admin-overview-action strong,.admin-action-number,.admin-overview-text-link) {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-overview-page .admin-overview-hero h1 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  letter-spacing: .005em;
+  line-height: .88;
+}
+.admin-overview-page .admin-overview-hero-mark span {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-overview-page .admin-overview-stat>strong {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  font-size: 42px;
+}
+.admin-overview-page .admin-overview-section-heading h2 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.admin-overview-page .admin-overview-action strong,
+.admin-overview-page .admin-recent-player {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+.admin-overview-page .admin-overview-action small {
+  font-size: 10px;
+}
+.admin-overview-page .admin-overview-stat>a,
+.admin-overview-page .admin-overview-section-heading>span,
+.admin-overview-page .admin-recent-program,
+.admin-overview-page .admin-recent-date {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
