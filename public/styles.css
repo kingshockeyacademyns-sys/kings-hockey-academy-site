@@ -510,12 +510,55 @@
 }
 
 
-/* Family account creation confirmation: align success feedback with the site palette. */
-.parent-account-panel .alert.success {
-  background: var(--black, #070707);
-  color: var(--cream, #f6f1e5);
-  border: 1px solid rgba(217, 173, 75, 0.45);
-  border-left: 4px solid var(--gold, #d9ad4b);
-  padding: 15px 17px;
-  line-height: 1.7;
+/* Parent dashboard visual alignment — approved Group 3 update. */
+/* Use the site's condensed heading face for dashboard destination cards. */
+.parent-my-team-card h2 {
+  margin: 0;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(25px, 2.4vw, 31px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .005em;
+  color: var(--black);
+}
+
+/* Style the signed-in navigation sign-out control like the site's gold buttons.
+   Exclude the Teams dropdown toggle so its arrow control remains unchanged. */
+.menu-bar .main-nav > button:not(.nav-dropdown-toggle) {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 15px;
+  border: 1px solid var(--gold);
+  border-radius: 0;
+  background: var(--gold);
+  color: #120e05;
+  font: 700 9px/1 var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.menu-bar .main-nav > button:not(.nav-dropdown-toggle):hover {
+  border-color: var(--gold-light);
+  background: var(--gold-light);
+  color: #120e05;
+  transform: translateY(-1px);
+}
+
+.menu-bar .main-nav > button:not(.nav-dropdown-toggle):focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .menu-bar .main-nav > button:not(.nav-dropdown-toggle) {
+    width: 100%;
+    min-height: 42px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    margin: 6px 0;
+  }
 }
