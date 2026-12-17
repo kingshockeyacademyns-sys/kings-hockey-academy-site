@@ -219,7 +219,7 @@ if (root) {
     $('[data-dialog-facts]').innerHTML = facts.map(([label, value]) => `<div class="schedule-dialog-fact"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('');
     $('[data-dialog-description]').textContent = program.description || 'Contact Kings Hockey Academy for more information about this program.';
     $('[data-dialog-actions]').innerHTML = registrationIsOpen(program)
-      ? `<a href="program-registration.html?id=${encodeURIComponent(program.id)}">REGISTER FOR THIS PROGRAM ↗</a>`
+      ? `<a href="program-registration.html?id=${encodeURIComponent(program.id)}">REGISTER FOR FULL PROGRAM OR SINGLE SESSION ↗</a>`
       : '<span>Registration is currently closed.</span>';
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
