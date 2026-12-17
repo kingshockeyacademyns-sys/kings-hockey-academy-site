@@ -215,6 +215,11 @@ Deno.serve(async request => {
     return respond({ error: 'Unsupported payment action.' }, 400);
   } catch (error) {
     console.error('Registration payment request failed:', error);
+    const code = String((error as Record<string, unknown>)?.code || '');
+    const detail = String((error as Error)?.message || error || '');
+    if (/^(PGRST20[45]|42P01|42703)$/.test(code) || /registration_payments|amount_due_cents/i.test(detail)) {
+      return respond({ error: 'The payment database is not ready yet. Apply 01-payment-tracking.sql.txt in the Supabase SQL Editor, then retry.' }, 503);
+    }
     return respond({ error: 'The payment request could not be completed. Refresh and try again.' }, 500);
   }
 });
