@@ -1,0 +1,153 @@
+/* Programs & Forms admin — aligned to the Kings Hockey Academy visual system. */
+.admin-programs-page,
+.admin-programs-page :is(p,li,label,input,select,textarea,button,a,small,strong,span) {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-programs-page :is(h1,h2,h3,h4,.eyebrow,.button,.admin-top-link,.admin-logout,.program-step-label,.program-age-group-label) {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-programs-page .admin-main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 58px 7% 70px;
+}
+.admin-programs-page .admin-main > h1 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: clamp(52px, 6.5vw, 76px);
+  font-weight: 700;
+  line-height: .9;
+  letter-spacing: .005em;
+  margin: 17px 0 24px;
+}
+.admin-programs-page .admin-main > h1 em {
+  color: var(--gold, #d9ad4b);
+  font-style: normal;
+}
+.admin-programs-page .admin-program-intro,
+.admin-programs-page [data-admin-email] {
+  color: #746f63;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.admin-programs-page .button {
+  min-height: 46px;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+.admin-programs-page .create-program-button {
+  margin: 24px 0 34px;
+}
+.admin-programs-page .existing-programs-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0 0 17px;
+}
+.admin-programs-page .existing-programs-heading h2,
+.admin-programs-page .program-wizard-heading h2 {
+  margin: 0;
+  color: #171612;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.admin-programs-page .existing-programs-heading p {
+  margin: 0;
+  color: #746f63;
+  font-size: 10px;
+}
+.admin-programs-page .admin-program-list {
+  display: grid;
+  gap: 12px;
+}
+.admin-programs-page .admin-program-list > * {
+  border-radius: 0;
+}
+.admin-programs-page .program-wizard {
+  margin: 0 0 36px;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid #ded6c5;
+  background: #fbf8f0;
+}
+.admin-programs-page .program-wizard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 25px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #ded6c5;
+}
+.admin-programs-page .program-step-label {
+  color: #8b641e;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.admin-programs-page .program-step-question {
+  color: #171612;
+  font-size: 18px;
+  font-weight: 600;
+}
+.admin-programs-page .program-editor-fields {
+  gap: 18px;
+}
+.admin-programs-page .program-editor-fields > label,
+.admin-programs-page .program-editor-fields .program-date-fields > label {
+  color: #28251f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.admin-programs-page .program-editor-fields input:not([type="checkbox"]):not([type="radio"]),
+.admin-programs-page .program-editor-fields textarea,
+.admin-programs-page .age-group-dropdown {
+  min-height: 46px;
+  border: 1px solid #d5cbb7;
+  border-radius: 0;
+  background: #fffefa;
+  color: #171717;
+  font: 14px 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-programs-page .program-editor-fields input:not([type="checkbox"]):not([type="radio"]),
+.admin-programs-page .program-editor-fields textarea {
+  padding: 12px 14px;
+}
+.admin-programs-page .program-editor-fields :is(input,textarea,select):focus-visible,
+.admin-programs-page .age-group-dropdown:focus-visible,
+.admin-programs-page :is(button,a):focus-visible {
+  outline: 2px solid #b98724;
+  outline-offset: 3px;
+}
+.admin-programs-page .program-editor-fields small,
+.admin-programs-page .waiver-program-note,
+.admin-programs-page .session-price-preview {
+  color: #746f63;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.admin-programs-page .season-option {
+  border: 1px solid #d5cbb7;
+  border-radius: 0;
+  background: #fffefa;
+}
+.admin-programs-page .season-option:has(input:checked) {
+  border-color: #b98724;
+  background: #f4e8c9;
+}
+.admin-programs-page .closed-programs {
+  margin-top: 22px;
+  border-top: 1px solid #ded6c5;
+  padding-top: 16px;
+  color: #746f63;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .admin-programs-page .admin-main { padding: 42px 5% 56px; }
+  .admin-programs-page .existing-programs-heading { align-items: flex-start; flex-direction: column; }
+  .admin-programs-page .program-wizard-heading { align-items: flex-start; }
+}
