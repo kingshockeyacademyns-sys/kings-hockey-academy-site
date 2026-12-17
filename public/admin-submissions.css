@@ -195,3 +195,42 @@
   .submission-export-controls {align-items: stretch;flex-direction: column;}
   .submission-export-controls select,.submission-export-controls button {width:100%;min-width:0;}
 }
+
+
+/* Stage 3 admin audit: consistent display and reading typography. */
+.admin-submissions-page {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-submissions-page .admin-main :is(h1,h2,h3,h4,.eyebrow) {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-submissions-page .table-wrap td strong {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 16px;
+}
+.admin-submissions-page .table-wrap td,
+.admin-submissions-page .table-wrap td a,
+.admin-submissions-page .table-wrap td small {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-submissions-page .submission-season-heading,
+.admin-submissions-page .submission-group-heading {
+  border-bottom-color: #d9ad4b;
+}
+.admin-submissions-page .submission-export-tools,
+.admin-submissions-page .table-wrap {
+  border-radius: 0;
+}
+.admin-submissions-page .submission-export-controls button {
+  min-height: 46px;
+  padding: 11px 17px;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.admin-submissions-page :is(button,a,input,select,textarea):focus-visible {
+  outline: 2px solid #b98724;
+  outline-offset: 3px;
+}
