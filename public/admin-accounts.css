@@ -1,222 +1,161 @@
-/* Kings Hockey Academy — Family Accounts Admin (Group 4) */
-/* Page-specific visual layer only. Account functionality remains in admin-accounts.js. */
+/* GROUP 4 — Family Accounts Admin visual refinement.
+   Scoped to this page. No JavaScript, permissions, data, or account actions changed. */
 
-.admin-accounts-page {
-  --accounts-ink: #211d14;
-  --accounts-gold: #b98724;
-  --accounts-gold-light: #f4e8c9;
-  --accounts-cream: #f5f1e5;
-  --accounts-border: #ded7c7;
+.account-admin-main .account-stats strong {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 32px;
+  font-weight: 700;
 }
 
-.admin-accounts-page .account-admin-main {
-  max-width: 1240px;
-}
-
-.admin-accounts-page .account-admin-main > h1,
-.admin-accounts-page .account-admin-section-heading h2,
-.admin-accounts-page .account-admin-section-heading h3,
-.admin-accounts-page .account-stats strong,
-.admin-accounts-page .account-campaign-preview strong,
-.admin-accounts-page .account-selected-player strong {
+.account-admin-main .account-admin-section-heading h2,
+.account-admin-main .account-campaign-preview strong {
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-weight: 700;
-  letter-spacing: .015em;
 }
 
-.admin-accounts-page .account-admin-main > h1 {
-  line-height: .92;
-}
-
-.admin-accounts-page .account-admin-main > h1 em {
-  color: var(--accounts-gold);
-  font-style: normal;
-}
-
-.admin-accounts-page .eyebrow,
-.admin-accounts-page .account-stats span,
-.admin-accounts-page .account-campaign-preview > span {
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  letter-spacing: .16em;
-}
-
-.admin-accounts-page .account-admin-section {
-  border-color: var(--accounts-border);
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.admin-accounts-page .account-admin-section-heading h2 {
-  font-size: 29px;
-  line-height: 1;
-  color: var(--accounts-ink);
-}
-
-.admin-accounts-page .account-admin-section-heading h3 {
-  font-size: 23px;
-  line-height: 1;
-}
-
-.admin-accounts-page .account-admin-note,
-.admin-accounts-page .account-search label,
-.admin-accounts-page .account-player-search label,
-.admin-accounts-page .account-invite-form label,
-.admin-accounts-page .account-campaign-form > label,
-.admin-accounts-page .account-registration-form > label,
-.admin-accounts-page .team-access-form > label {
-  font-family: 'Inter', Arial, sans-serif;
-  line-height: 1.65;
-}
-
-.admin-accounts-page .account-stats article {
-  border-radius: 0;
-  border-color: var(--accounts-border);
-  background: #fffefa;
-}
-
-.admin-accounts-page .account-stats strong {
-  font-size: 31px;
-  line-height: 1;
-}
-
-.admin-accounts-page .account-subnav a {
-  border-radius: 0;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 12px;
-  letter-spacing: .09em;
-}
-
-.admin-accounts-page input:not([type="checkbox"]),
-.admin-accounts-page select,
-.admin-accounts-page textarea {
-  border-radius: 0;
-  border-color: #d8d1c2;
+.account-admin-main .account-admin-note,
+.account-admin-main .account-search,
+.account-admin-main .account-invite-form,
+.account-admin-main .account-campaign-form,
+.account-admin-main .account-table {
   font-family: 'Inter', Arial, sans-serif;
 }
 
-.admin-accounts-page input:focus,
-.admin-accounts-page select:focus,
-.admin-accounts-page textarea:focus {
-  outline: 2px solid rgba(185, 135, 36, .28);
-  outline-offset: 1px;
-  border-color: var(--accounts-gold);
+/* Keep Grant Admin, Disable and Delete controls on one line. */
+.account-admin-main .account-table {
+  min-width: 1120px;
 }
 
-.admin-accounts-page .account-table-wrap {
-  border-color: var(--accounts-border);
-  border-radius: 0;
+.account-admin-main .account-table th:last-child,
+.account-admin-main .account-table td:last-child {
+  min-width: 265px;
 }
 
-.admin-accounts-page .account-table th {
-  background: #eee9dc;
-  color: #514936;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .1em;
-}
-
-.admin-accounts-page .account-table td {
-  color: #39352d;
-  font-family: 'Inter', Arial, sans-serif;
-  font-size: 10px;
-}
-
-.admin-accounts-page .account-status {
-  background: #f4e8c9;
-  color: #76551a;
-  border: 1px solid #dfc88e;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 10px;
-  letter-spacing: .08em;
-}
-
-.admin-accounts-page .account-status.is-disabled {
-  background: #f7e9e5;
-  color: #8a3028;
-  border-color: #e7c7bf;
-}
-
-.admin-accounts-page .account-status.is-admin {
-  background: #eee9dd;
-  color: #514936;
-  border-color: #d9d0bd;
-}
-
-.admin-accounts-page .account-row-actions {
-  flex-wrap: wrap;
+.account-admin-main .account-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
   gap: 7px;
+  white-space: nowrap;
 }
 
-.admin-accounts-page .account-row-actions button {
-  padding: 7px 9px;
-  border: 1px solid #c9b987;
-  background: #f8f5ec;
-  color: #594a2d;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 11px;
+.account-admin-main .account-row-actions button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #b98724;
+  border-radius: 0;
+  background: #f3e6c3;
+  color: #211d14;
+  font: 700 8px/1.2 'Barlow Condensed', 'Arial Narrow', sans-serif;
   letter-spacing: .06em;
   text-decoration: none;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.admin-accounts-page .account-row-actions button:hover {
-  background: #211d14;
+.account-admin-main .account-row-actions button:hover {
   border-color: #211d14;
-  color: #fffefa;
+  background: #211d14;
+  color: #f7f1e3;
 }
 
-.admin-accounts-page .account-row-actions .account-delete-button {
-  border-color: #c99a91;
-  color: #8a3028;
-  background: #fffafa;
+.account-admin-main .account-row-actions .account-delete-button {
+  border-color: #9a493e;
+  background: #fffaf7;
+  color: #87382f;
 }
 
-.admin-accounts-page .account-row-actions .account-delete-button:hover {
-  border-color: #8a3028;
-  background: #8a3028;
+.account-admin-main .account-row-actions .account-delete-button:hover {
+  border-color: #87382f;
+  background: #87382f;
   color: #fff;
 }
 
-.admin-accounts-page .account-invite-form .button,
-.admin-accounts-page .account-campaign-form > .button,
-.admin-accounts-page .account-registration-form > .button,
-.admin-accounts-page .team-access-form > .button,
-.admin-accounts-page .account-admin-section .button {
-  border-radius: 0;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 12px;
-  letter-spacing: .08em;
+/* Status chips use the academy palette without hiding their meaning. */
+.account-admin-main .account-status {
+  border: 1px solid #c9b987;
+  background: #f4e8c9;
+  color: #76551a;
+  padding: 4px 7px;
+  font: 700 8px/1.2 'Inter', Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
-.admin-accounts-page .account-campaign-preview {
-  border-color: var(--accounts-border);
-  border-radius: 0;
+.account-admin-main .account-status.is-disabled {
+  border-color: #d5aaa2;
+  background: #fff1ed;
+  color: #87382f;
+}
+
+.account-admin-main .account-status.is-admin {
+  border-color: #d8d0bf;
   background: #f3f0e7;
+  color: #655b48;
 }
 
-.admin-accounts-page .account-campaign-preview strong {
-  font-size: 23px;
+/* Styled dropdowns for the Email Families controls. */
+.account-admin-main .account-campaign-form select,
+.account-admin-main .account-registration-form select,
+.account-admin-main .team-access-form select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 7px;
+  padding: 10px 36px 10px 12px;
+  border: 1px solid #d8d0bf;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #fffefa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23765a22' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  color: #211d14;
+  font: 12px/1.4 'Inter', Arial, sans-serif;
+}
+
+.account-admin-main .account-campaign-form select:focus,
+.account-admin-main .account-registration-form select:focus,
+.account-admin-main .team-access-form select:focus {
+  outline: 2px solid rgba(185, 135, 36, .25);
+  outline-offset: 1px;
+  border-color: #b98724;
+}
+
+.account-admin-main .account-campaign-form input,
+.account-admin-main .account-campaign-form textarea,
+.account-admin-main .account-invite-form input,
+.account-admin-main .account-search input {
+  border-radius: 0;
+  font-family: 'Inter', Arial, sans-serif;
+}
+
+.account-admin-main .account-campaign-preview {
+  border-left: 3px solid #d9ad4b;
+}
+
+.account-admin-main .account-campaign-preview strong {
+  font-size: 22px;
   line-height: 1.1;
 }
 
-.admin-accounts-page .account-audience-count {
-  border-left-color: var(--accounts-gold);
-  background: #f3f0e7;
-}
-
-.admin-accounts-page .account-selected-player {
-  border-radius: 0;
-}
-
 @media (max-width: 760px) {
-  .admin-accounts-page .account-table {
-    min-width: 900px;
-  }
-  .admin-accounts-page .account-admin-section {
-    padding: 16px;
-  }
-  .admin-accounts-page .account-stats {
+  .account-admin-main .account-stats {
     grid-template-columns: 1fr;
+  }
+
+  .account-admin-main .account-invite-form {
+    grid-template-columns: 1fr;
+  }
+
+  .account-admin-main .account-invite-form .button {
+    width: 100%;
+  }
+
+  .account-admin-main .account-row-actions {
+    flex-wrap: wrap;
   }
 }
