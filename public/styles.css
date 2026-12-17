@@ -522,43 +522,81 @@
   color: var(--black);
 }
 
-/* Style the signed-in navigation sign-out control like the site's gold buttons.
-   Exclude the Teams dropdown toggle so its arrow control remains unchanged. */
-.menu-bar .main-nav > button:not(.nav-dropdown-toggle) {
-  min-height: 38px;
+/* Keep the functional Sign out button visually consistent with main-nav links.
+   It sits inside .nav-account-controls, so target the rendered navigation class
+   rather than assuming the button is a direct child of .main-nav. */
+.menu-bar .main-nav .nav-account-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.menu-bar .main-nav .nav-signout {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 15px;
-  border: 1px solid var(--gold);
+  align-self: stretch;
+  min-height: 86px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 0;
-  background: var(--gold);
-  color: #120e05;
-  font: 700 9px/1 var(--sans);
-  letter-spacing: .1em;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background .2s ease, border-color .2s ease, transform .2s ease;
 }
 
-.menu-bar .main-nav > button:not(.nav-dropdown-toggle):hover {
-  border-color: var(--gold-light);
-  background: var(--gold-light);
-  color: #120e05;
-  transform: translateY(-1px);
+.menu-bar .main-nav .nav-signout::after {
+  content: "";
+  height: 2px;
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 100%;
+  background: var(--gold);
+  transition: right .2s ease;
 }
 
-.menu-bar .main-nav > button:not(.nav-dropdown-toggle):focus-visible {
+.menu-bar .main-nav .nav-signout:hover::after,
+.menu-bar .main-nav .nav-signout:focus-visible::after {
+  right: 0;
+}
+
+.menu-bar .main-nav .nav-signout:hover {
+  color: var(--cream);
+}
+
+.menu-bar .main-nav .nav-signout:focus-visible {
   outline: 2px solid var(--gold-light);
-  outline-offset: 3px;
+  outline-offset: 4px;
+}
+
+.menu-bar .main-nav .nav-signout[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 620px) {
-  .menu-bar .main-nav > button:not(.nav-dropdown-toggle) {
+  .menu-bar .main-nav .nav-account-controls {
     width: 100%;
-    min-height: 42px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .menu-bar .main-nav .nav-signout {
+    min-height: 46px;
     justify-content: flex-start;
-    padding: 0 12px;
-    margin: 6px 0;
+    border-bottom: 1px solid #28251e;
+  }
+
+  .menu-bar .main-nav .nav-signout::after {
+    display: none;
   }
 }
