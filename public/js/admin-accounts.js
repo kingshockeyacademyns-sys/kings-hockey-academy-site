@@ -35,7 +35,7 @@ document.querySelectorAll('[data-account-view-link]').forEach(link => {
   if (link.dataset.accountViewLink === accountView) link.setAttribute('aria-current', 'page');
   else link.removeAttribute('aria-current');
 });
-const activeAdminNav = 'accounts';
+const activeAdminNav = 'programs';
 document.querySelectorAll('[data-admin-nav]').forEach(link => {
   const isCurrent = link.dataset.adminNav === activeAdminNav;
   link.classList.toggle('is-current', isCurrent);
@@ -321,6 +321,7 @@ async function loadRegistrationOptions() {
 }
 
 function updateCampaignMode() {
+  if (!campaignType || !campaignProgramWrap || !campaignProgram) return;
   const announcement = campaignType?.value === 'announcement';
   campaignProgramWrap.hidden = announcement;
   campaignProgram.required = !announcement;
