@@ -236,3 +236,34 @@
   border-color: #211d14 !important;
   color: #f7f1e3 !important;
 }
+
+
+/* Group 4 final override: all program schedule states/actions use the academy palette.
+   These rules intentionally cover both open and closed program cards and every button state. */
+.admin-programs-page .admin-program-schedule-status {
+  background: #f4e8c9 !important;
+  color: #76551a !important;
+  border: 1px solid #d9bd7b !important;
+}
+.admin-programs-page .admin-program-schedule-status:not(.is-approved) {
+  background: #f8f5ec !important;
+  color: #6d6250 !important;
+  border: 1px solid #d8d0bf !important;
+}
+.admin-programs-page .admin-program-actions button.schedule-approval-button,
+.admin-programs-page .admin-program-actions button.schedule-approval-button.is-approved,
+.admin-programs-page .admin-program-actions button[class*="unpublish"],
+.admin-programs-page .admin-program-actions .unpublish-button {
+  background: #f4e8c9 !important;
+  border: 1px solid #d9bd7b !important;
+  color: #76551a !important;
+  box-shadow: none !important;
+}
+.admin-programs-page .admin-program-actions button.schedule-approval-button:hover,
+.admin-programs-page .admin-program-actions button.schedule-approval-button.is-approved:hover,
+.admin-programs-page .admin-program-actions button[class*="unpublish"]:hover,
+.admin-programs-page .admin-program-actions .unpublish-button:hover {
+  background: #211d14 !important;
+  border-color: #211d14 !important;
+  color: #f7f1e3 !important;
+}
