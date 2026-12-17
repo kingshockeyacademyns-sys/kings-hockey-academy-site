@@ -1,161 +1,131 @@
-/* GROUP 4 — Family Accounts Admin visual refinement.
-   Scoped to this page. No JavaScript, permissions, data, or account actions changed. */
+/* GROUP 4 — FAMILY ACCOUNTS ADMIN
+   Visual-only refinements. Account logic and data behaviour remain unchanged. */
 
-.account-admin-main .account-stats strong {
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: 32px;
-  font-weight: 700;
+/* Keep the admin navigation visible immediately below the sticky public menu. */
+.admin-accounts-page .admin-head {
+  position: sticky;
+  top: 50px;
+  z-index: 900;
+  min-height: 58px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: #080808;
+  box-shadow: 0 5px 14px rgba(0,0,0,.16);
 }
 
-.account-admin-main .account-admin-section-heading h2,
-.account-admin-main .account-campaign-preview strong {
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-weight: 700;
-}
-
-.account-admin-main .account-admin-note,
-.account-admin-main .account-search,
-.account-admin-main .account-invite-form,
-.account-admin-main .account-campaign-form,
-.account-admin-main .account-table {
-  font-family: 'Inter', Arial, sans-serif;
-}
-
-/* Keep Grant Admin, Disable and Delete controls on one line. */
-.account-admin-main .account-table {
-  min-width: 1120px;
-}
-
-.account-admin-main .account-table th:last-child,
-.account-admin-main .account-table td:last-child {
-  min-width: 265px;
-}
-
-.account-admin-main .account-row-actions {
-  display: flex;
+/* Match Sign Out to the academy's navigation language instead of browser defaults. */
+.admin-accounts-page .admin-logout {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.account-admin-main .account-row-actions button {
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: 8px 10px;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0 0 0 4px;
+  padding: 0 14px;
   border: 1px solid #b98724;
   border-radius: 0;
-  background: #f3e6c3;
-  color: #211d14;
-  font: 700 8px/1.2 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  letter-spacing: .06em;
-  text-decoration: none;
+  background: transparent;
+  color: #e7bd61;
+  font: 700 10px/1 var(--font-heading, 'Barlow Condensed', sans-serif);
+  letter-spacing: .1em;
   text-transform: uppercase;
-  white-space: nowrap;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.admin-accounts-page .admin-logout:hover,
+.admin-accounts-page .admin-logout:focus-visible {
+  border-color: #e7bd61;
+  background: #d9ad4b;
+  color: #080808;
+}
+.admin-accounts-page .admin-logout:focus-visible {
+  outline: 2px solid #e7bd61;
+  outline-offset: 3px;
 }
 
-.account-admin-main .account-row-actions button:hover {
+/* Fit the eight-column All Accounts directory into the available desktop width.
+   The columns wrap rather than forcing the action controls off-screen. */
+.admin-accounts-page .account-directory-wrap {
+  width: 100%;
+  overflow-x: hidden;
+}
+.admin-accounts-page .account-directory-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.admin-accounts-page .account-directory-table th,
+.admin-accounts-page .account-directory-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.admin-accounts-page .account-directory-table th:nth-child(1) { width: 17%; }
+.admin-accounts-page .account-directory-table th:nth-child(2) { width: 16%; }
+.admin-accounts-page .account-directory-table th:nth-child(3) { width: 8%; }
+.admin-accounts-page .account-directory-table th:nth-child(4) { width: 8%; }
+.admin-accounts-page .account-directory-table th:nth-child(5) { width: 11%; }
+.admin-accounts-page .account-directory-table th:nth-child(6) { width: 9%; }
+.admin-accounts-page .account-directory-table th:nth-child(7) { width: 9%; }
+.admin-accounts-page .account-directory-table th:nth-child(8) { width: 22%; }
+
+.admin-accounts-page .account-directory-table td:last-child {
+  min-width: 0;
+}
+.admin-accounts-page .account-directory-table .account-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.admin-accounts-page .account-directory-table .account-row-actions button {
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 1px solid #b98724;
+  background: #f3e6c3;
+  color: #211d14;
+  font: 700 8px/1.2 var(--font-heading, 'Barlow Condensed', sans-serif);
+  letter-spacing: .04em;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+.admin-accounts-page .account-directory-table .account-row-actions button:hover {
   border-color: #211d14;
   background: #211d14;
   color: #f7f1e3;
 }
-
-.account-admin-main .account-row-actions .account-delete-button {
+.admin-accounts-page .account-directory-table .account-row-actions .account-delete-button {
   border-color: #9a493e;
   background: #fffaf7;
   color: #87382f;
 }
-
-.account-admin-main .account-row-actions .account-delete-button:hover {
+.admin-accounts-page .account-directory-table .account-row-actions .account-delete-button:hover {
   border-color: #87382f;
   background: #87382f;
   color: #fff;
 }
 
-/* Status chips use the academy palette without hiding their meaning. */
-.account-admin-main .account-status {
-  border: 1px solid #c9b987;
-  background: #f4e8c9;
-  color: #76551a;
-  padding: 4px 7px;
-  font: 700 8px/1.2 'Inter', Arial, sans-serif;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-.account-admin-main .account-status.is-disabled {
-  border-color: #d5aaa2;
-  background: #fff1ed;
-  color: #87382f;
-}
-
-.account-admin-main .account-status.is-admin {
-  border-color: #d8d0bf;
-  background: #f3f0e7;
-  color: #655b48;
-}
-
-/* Styled dropdowns for the Email Families controls. */
-.account-admin-main .account-campaign-form select,
-.account-admin-main .account-registration-form select,
-.account-admin-main .team-access-form select {
-  display: block;
-  width: 100%;
-  min-height: 42px;
-  margin-top: 7px;
-  padding: 10px 36px 10px 12px;
-  border: 1px solid #d8d0bf;
-  border-radius: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background-color: #fffefa;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23765a22' stroke-width='1.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 13px center;
-  color: #211d14;
-  font: 12px/1.4 'Inter', Arial, sans-serif;
-}
-
-.account-admin-main .account-campaign-form select:focus,
-.account-admin-main .account-registration-form select:focus,
-.account-admin-main .team-access-form select:focus {
-  outline: 2px solid rgba(185, 135, 36, .25);
-  outline-offset: 1px;
-  border-color: #b98724;
-}
-
-.account-admin-main .account-campaign-form input,
-.account-admin-main .account-campaign-form textarea,
-.account-admin-main .account-invite-form input,
-.account-admin-main .account-search input {
-  border-radius: 0;
-  font-family: 'Inter', Arial, sans-serif;
-}
-
-.account-admin-main .account-campaign-preview {
-  border-left: 3px solid #d9ad4b;
-}
-
-.account-admin-main .account-campaign-preview strong {
-  font-size: 22px;
-  line-height: 1.1;
-}
-
-@media (max-width: 760px) {
-  .account-admin-main .account-stats {
-    grid-template-columns: 1fr;
+/* Keep the account directory usable on narrower screens without clipping actions. */
+@media (max-width: 900px) {
+  .admin-accounts-page .account-directory-wrap {
+    overflow-x: auto;
   }
-
-  .account-admin-main .account-invite-form {
-    grid-template-columns: 1fr;
+  .admin-accounts-page .account-directory-table {
+    min-width: 760px;
   }
-
-  .account-admin-main .account-invite-form .button {
-    width: 100%;
+  .admin-accounts-page .admin-head {
+    top: 50px;
   }
-
-  .account-admin-main .account-row-actions {
-    flex-wrap: wrap;
+}
+@media (max-width: 620px) {
+  .admin-accounts-page .admin-head {
+    top: 50px;
+    padding: 8px 6%;
+  }
+  .admin-accounts-page .admin-top-actions {
+    gap: 8px 14px;
+  }
+  .admin-accounts-page .admin-logout {
+    margin-left: auto;
   }
 }
