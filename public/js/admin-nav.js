@@ -50,7 +50,7 @@
     const menu = root.querySelector('.admin-team-submenu');
     if (!menu) return;
     menu.classList.add('admin-team-tree');
-    menu.innerHTML = link('All Teams', 'admin-teams.html', 'admin-tree-all') + teams.map(([slug, name]) =>
+    menu.innerHTML = teams.map(([slug, name]) =>
       `<details class="admin-team-branch"><summary>${name}</summary><div class="admin-team-branch-content">` +
       link('Team Overview', `admin-team.html?team=${slug}`, 'admin-tree-team-link') +
       link('Tryout Registrations', `admin-tryouts.html?team=${slug}`, 'admin-tree-tryouts-link') +
