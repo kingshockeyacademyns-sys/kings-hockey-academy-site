@@ -11,7 +11,6 @@
     const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-waivers.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
-      ['Program Dashboard', 'admin-program-dashboard.html', 'admin-program-dashboard.html'],
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
       ['Submissions', 'admin-submissions.html', 'admin-submissions.html'],
       ['Waivers', 'admin-waivers.html', 'admin-waivers.html'],
