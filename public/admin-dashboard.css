@@ -90,3 +90,48 @@
 .admin-overview-page .admin-recent-date {
   font-family: 'Inter', Arial, Helvetica, sans-serif;
 }
+
+
+/* Stage 3 admin audit: final typography and component consistency. */
+.admin-overview-page {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-overview-page .admin-overview-stat > strong {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.admin-overview-page .admin-overview-action strong,
+.admin-overview-page .admin-recent-player,
+.admin-overview-page .admin-overview-section-heading h2 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-overview-page .admin-overview-action small,
+.admin-overview-page .admin-overview-intro,
+.admin-overview-page .admin-overview-welcome,
+.admin-overview-page .admin-recent-program,
+.admin-overview-page .admin-recent-date {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-overview-page .admin-overview-stat,
+.admin-overview-page .admin-overview-action,
+.admin-overview-page .admin-recent-list {
+  border-radius: 0;
+}
+.admin-overview-page .admin-overview-stat {
+  min-height: 138px;
+}
+.admin-overview-page .admin-overview-stat > span {
+  font-size: 10px;
+  letter-spacing: .1em;
+}
+.admin-overview-page .admin-overview-stat > a,
+.admin-overview-page .admin-overview-text-link {
+  font-size: 10px;
+}
+.admin-overview-page .admin-recent-row {
+  min-height: 72px;
+}
+.admin-overview-page :is(a,button):focus-visible {
+  outline: 2px solid #b98724;
+  outline-offset: 3px;
+}
