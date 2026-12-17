@@ -69,7 +69,6 @@ function renderAccounts() {
   const visible = accounts.filter(account => account.email.toLowerCase().includes(term));
   const eligible = accounts.filter(account => account.news_opt_in && account.email_confirmed && !account.disabled && !account.is_admin);
   document.querySelector('[data-account-total]').textContent = `${visible.length} of ${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
-  document.querySelector('[data-email-audience]').textContent = String(eligible.length);
   const statCards = document.querySelectorAll('[data-account-stats] article strong');
   if (statCards.length === 3) {
     statCards[0].textContent = String(accounts.length);
