@@ -682,7 +682,9 @@
    ========================================================= */
 button.admin-logout,
 button[data-account-signout],
-button[data-parent-signout] {
+button[data-parent-signout],
+button.nav-signout,
+button[data-nav-signout] {
   min-height: 0;
   display: inline-flex;
   align-items: center;
@@ -705,8 +707,10 @@ button[data-parent-signout] {
 }
 
 .menu-bar .main-nav button[data-account-signout],
-.menu-bar .main-nav button[data-parent-signout] {
-  height: 86px;
+.menu-bar .main-nav button[data-parent-signout],
+.menu-bar .main-nav button.nav-signout,
+.menu-bar .main-nav button[data-nav-signout] {
+  height: 50px;
   position: relative;
   color: #d9d4c7;
   font: 400 11px/1 var(--sans);
@@ -714,11 +718,13 @@ button[data-parent-signout] {
 }
 
 .menu-bar .main-nav button[data-account-signout]:after,
-.menu-bar .main-nav button[data-parent-signout]:after {
+.menu-bar .main-nav button[data-parent-signout]:after,
+.menu-bar .main-nav button.nav-signout:after,
+.menu-bar .main-nav button[data-nav-signout]:after {
   content: "";
   height: 2px;
   position: absolute;
-  bottom: 20px;
+  bottom: 5px;
   left: 0;
   right: 100%;
   background: var(--gold);
@@ -726,7 +732,9 @@ button[data-parent-signout] {
 }
 
 .menu-bar .main-nav button[data-account-signout]:hover:after,
-.menu-bar .main-nav button[data-parent-signout]:hover:after {
+.menu-bar .main-nav button[data-parent-signout]:hover:after,
+.menu-bar .main-nav button.nav-signout:hover:after,
+.menu-bar .main-nav button[data-nav-signout]:hover:after {
   right: 0;
 }
 
@@ -753,14 +761,30 @@ button[data-parent-signout] {
 
 button.admin-logout:hover,
 button[data-account-signout]:hover,
-button[data-parent-signout]:hover {
+button[data-parent-signout]:hover,
+button.nav-signout:hover,
+button[data-nav-signout]:hover {
   background: transparent;
   color: var(--gold-light, #e7bd61);
 }
 
 button.admin-logout:focus-visible,
 button[data-account-signout]:focus-visible,
-button[data-parent-signout]:focus-visible {
+button[data-parent-signout]:focus-visible,
+button.nav-signout:focus-visible,
+button[data-nav-signout]:focus-visible {
   outline: 2px solid var(--gold, #b98724);
   outline-offset: 4px;
+}
+
+@media(max-width:620px) {
+  .menu-bar .main-nav button.nav-signout,
+  .menu-bar .main-nav button[data-nav-signout] {
+    height: 42px;
+    font-size: 9px;
+  }
+  .menu-bar .main-nav button.nav-signout:after,
+  .menu-bar .main-nav button[data-nav-signout]:after {
+    bottom: 1px;
+  }
 }
