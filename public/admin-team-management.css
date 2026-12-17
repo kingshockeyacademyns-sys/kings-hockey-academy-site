@@ -1,0 +1,463 @@
+/* Shared page styling for All Teams, Team Overview, and Age Group Management.
+   Colors and fonts come from the global theme settings in styles.css. */
+
+/* All Teams overview */
+.admin-page[data-admin-teams] .admin-teams-intro {
+  max-width: 760px;
+  margin: 18px 0 30px;
+  color: var(--color-text-muted-light);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.admin-page[data-admin-teams] .admin-team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 30px 0 60px;
+}
+
+.admin-page[data-admin-teams] .admin-team-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid rgba(217, 173, 75, .28);
+  background: var(--color-card-dark);
+  color: var(--cream);
+  text-decoration: none;
+  transition: border-color .18s, transform .18s;
+}
+
+.admin-page[data-admin-teams] .admin-team-card:hover,
+.admin-page[data-admin-teams] .admin-team-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.admin-page[data-admin-teams] .admin-team-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.admin-page[data-admin-teams] .admin-team-art {
+  display: grid;
+  height: 280px;
+  place-items: center;
+  overflow: hidden;
+  padding: 22px;
+  background: var(--color-logo-panel);
+}
+
+.admin-page[data-admin-teams] .admin-team-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.admin-page[data-admin-teams] .admin-team-copy {
+  padding: 22px 24px 24px;
+}
+
+.admin-page[data-admin-teams] .admin-team-label {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-admin-teams] .admin-team-copy h2 {
+  margin: 0 0 15px;
+  font: 700 clamp(22px, 3vw, 30px)/1.05 var(--serif);
+}
+
+.admin-page[data-admin-teams] .admin-team-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-admin-teams] .admin-team-action span {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* Individual Team Overview */
+.admin-page[data-admin-team-page] .team-page-top {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 26px 0 20px;
+}
+
+.admin-page[data-admin-team-page] .team-page-logo {
+  display: grid;
+  width: 150px;
+  height: 150px;
+  flex: 0 0 150px;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid rgba(217, 173, 75, .3);
+  background: var(--color-logo-panel);
+}
+
+.admin-page[data-admin-team-page] .team-page-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.admin-page[data-admin-team-page] .team-page-name {
+  margin: 0;
+  color: var(--cream);
+  font: 700 clamp(28px, 4vw, 48px)/1.05 var(--serif);
+}
+
+.admin-page[data-admin-team-page] .team-page-description {
+  max-width: 720px;
+  margin: 12px 0 28px;
+  color: var(--color-text-muted-light);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.admin-page[data-admin-team-page] .team-age-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 28px 0 60px;
+}
+
+.admin-page[data-admin-team-page] .team-age-card {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+  border: 1px solid rgba(217, 173, 75, .28);
+  background: var(--color-card-dark);
+  color: var(--cream);
+  text-decoration: none;
+  transition: border-color .18s, transform .18s;
+}
+
+.admin-page[data-admin-team-page] .team-age-card:hover,
+.admin-page[data-admin-team-page] .team-age-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.admin-page[data-admin-team-page] .team-age-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.admin-page[data-admin-team-page] .team-age-label {
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-admin-team-page] .team-age-card strong {
+  font: 700 clamp(32px, 4vw, 48px)/1 var(--serif);
+}
+
+.admin-page[data-admin-team-page] .team-age-action {
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-section {
+  margin: 0 0 54px;
+  padding: 26px;
+  border: 1px solid #d8c9a9;
+  background: #f5f0e4;
+  color: #171512;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-heading h2 {
+  margin: 8px 0;
+  font: 700 clamp(24px, 3vw, 34px)/1.05 var(--serif);
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-heading h2 em {
+  color: #c49a39;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-card {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid #d8c9a9;
+  background: #fff;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-card h3 {
+  margin: 0 0 8px;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-card h4 {
+  margin: 18px 0 10px;
+  font-size: 12px;
+  letter-spacing: .1em;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-admin-card p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-status {
+  color: #7c5a12;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-submission {
+  padding: 12px 0;
+  border-top: 1px solid #e6dfd2;
+  font-size: 12px;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-submission summary {
+  cursor: pointer;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-submission-details {
+  padding: 8px 0 0;
+}
+
+.admin-page[data-admin-team-page] .team-tryout-submission pre {
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: #f7f4ed;
+  font: 12px/1.5 monospace;
+  white-space: pre-wrap;
+}
+
+.admin-page[data-admin-team-page] .team-page-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-admin-team-page] .team-page-breadcrumb a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.admin-page[data-admin-team-page] .team-page-breadcrumb span {
+  color: var(--color-text-muted-light);
+}
+
+/* Age Group Management */
+.admin-page[data-team-age-group-page] .age-hub-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-breadcrumb a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-breadcrumb span {
+  color: var(--color-text-muted-light);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-top {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 26px 0 18px;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-logo {
+  display: grid;
+  width: 118px;
+  height: 118px;
+  flex: 0 0 118px;
+  place-items: center;
+  padding: 10px;
+  border: 1px solid rgba(217, 173, 75, .3);
+  background: var(--color-logo-panel);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-title {
+  margin: 0;
+  color: var(--cream);
+  font: 700 clamp(30px, 4vw, 48px)/1.05 var(--serif);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-description {
+  max-width: 720px;
+  margin: 12px 0 28px;
+  color: var(--color-text-muted-light);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 28px 0 60px;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-card {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 26px;
+  border: 1px solid rgba(217, 173, 75, .28);
+  background: var(--color-card-dark);
+  color: var(--cream);
+  text-decoration: none;
+  transition: border-color .18s, transform .18s;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-card:hover,
+.admin-page[data-team-age-group-page] .age-hub-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.admin-page[data-team-age-group-page] .age-hub-card .eyebrow {
+  margin: 0;
+  color: var(--gold);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-card h2 {
+  margin: 16px 0;
+  font: 700 clamp(25px, 3vw, 38px)/1.1 var(--serif);
+}
+
+.admin-page[data-team-age-group-page] .age-hub-action {
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+/* Responsive layouts */
+@media(max-width: 760px) {
+  .admin-page[data-admin-team-page] .team-age-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-page[data-admin-team-page] .team-page-logo {
+    width: 110px;
+    height: 110px;
+    flex-basis: 110px;
+  }
+}
+
+@media(max-width: 650px) {
+  .admin-page[data-admin-teams] .admin-team-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-page[data-admin-teams] .admin-team-art {
+    height: 245px;
+  }
+
+  .admin-page[data-admin-teams] .admin-team-copy {
+    padding: 20px;
+  }
+}
+
+@media(max-width: 560px) {
+  .admin-page[data-team-age-group-page] .age-hub-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-page[data-team-age-group-page] .age-hub-top {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .admin-page[data-team-age-group-page] .age-hub-logo {
+    width: 86px;
+    height: 86px;
+    flex-basis: 86px;
+  }
+
+  .admin-page[data-team-age-group-page] .age-hub-card {
+    min-height: 175px;
+    padding: 20px;
+  }
+}
+
+@media(max-width: 480px) {
+  .admin-page[data-admin-team-page] .team-page-top {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .admin-page[data-admin-team-page] .team-page-logo {
+    width: 86px;
+    height: 86px;
+    flex-basis: 86px;
+  }
+
+  .admin-page[data-admin-team-page] .team-age-grid {
+    gap: 10px;
+  }
+
+  .admin-page[data-admin-team-page] .team-age-card {
+    min-height: 160px;
+    padding: 18px;
+  }
+}
