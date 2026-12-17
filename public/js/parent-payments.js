@@ -17,7 +17,17 @@ function show(text, kind = 'error') {
 
 async function invoke(body) {
   const { data, error } = await client.functions.invoke('manage-registration-payments', { body });
-  if (error || data?.error) throw new Error(data?.error || error?.message || 'The payment action failed.');
+  if (error || data?.error) {
+    let detail = data?.error;
+    if (!detail && error?.context) {
+      try {
+        const response = typeof error.context.clone === 'function' ? error.context.clone() : error.context;
+        const payload = typeof response.json === 'function' ? await response.json() : null;
+        detail = payload?.error || payload?.message;
+      } catch { /* Fall back to the Edge Function client's message. */ }
+    }
+    throw new Error(detail || error?.message || 'The payment action failed.');
+  }
   return data;
 }
 
