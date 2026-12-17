@@ -816,3 +816,10 @@ button[data-nav-signout]:focus-visible {
     bottom: 1px;
   }
 }
+
+
+/* Keep the shared sign-out control hidden whenever its account is logged out. */
+button.nav-signout[hidden],
+button[data-nav-signout][hidden] {
+  display: none !important;
+}
