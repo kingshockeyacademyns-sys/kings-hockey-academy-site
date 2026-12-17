@@ -1,0 +1,197 @@
+/* Registration Submissions — visual alignment with the Kings Hockey Academy design system. */
+.admin-submissions-page {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-submissions-page :is(p,li,label,input,select,textarea,button,a,small,strong,span,td,th) {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+}
+.admin-submissions-page :is(h1,h2,h3,h4,.eyebrow,.admin-head .brand,.admin-top-link,.admin-logout,.button,.submission-export-tools>label) {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.admin-submissions-page .admin-main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 58px 7% 70px;
+}
+.admin-submissions-page .admin-main h1 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: clamp(52px, 6.5vw, 76px);
+  font-weight: 700;
+  line-height: .9;
+  letter-spacing: .005em;
+  margin: 17px 0 24px;
+}
+.admin-submissions-page .admin-main > .eyebrow {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  letter-spacing: .16em;
+}
+.admin-submissions-page .admin-main > p {
+  color: #746f63;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.submission-export-tools {
+  max-width: 780px;
+  margin: 26px 0 22px;
+  padding: 18px 20px;
+  border: 1px solid #e2dccd;
+  background: #fbf8f0;
+}
+.submission-export-tools>label {
+  display: block;
+  margin-bottom: 10px;
+  color: #27231c;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.submission-export-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.submission-export-controls select {
+  min-width: 260px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #d5cbb7;
+  border-radius: 0;
+  background: #fffefa;
+  color: #171717;
+  font: 14px 'Inter', Arial, sans-serif;
+}
+.submission-export-controls button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.submission-export-tools>p {
+  margin: 10px 0 0;
+  color: #746f63;
+  font-size: 11px;
+}
+.admin-submissions-page .submission-filter-note {
+  padding: 12px 14px;
+  background: #f3f0e7;
+  border-left: 3px solid var(--gold);
+}
+.admin-submissions-page .submission-season-heading h2,
+.admin-submissions-page .submission-group-heading h3 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.admin-submissions-page .submission-season-heading h2 {font-size: 30px;}
+.admin-submissions-page .submission-group-heading h3 {font-size: 23px;}
+.admin-submissions-page .submission-season-heading span,
+.admin-submissions-page .submission-group-heading>span {
+  font-family: 'Inter', Arial, sans-serif;
+  color: #746f63;
+  font-size: 10px;
+}
+.admin-submissions-page .table-wrap {
+  overflow-x: auto;
+  margin-top: 32px;
+  background: #fffefa;
+  border: 1px solid #e2dccd;
+}
+.admin-submissions-page .table-wrap table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 11px;
+}
+.admin-submissions-page .table-wrap th,
+.admin-submissions-page .table-wrap td {
+  padding: 14px 13px;
+  border-bottom: 1px solid #ece8df;
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.55;
+}
+.admin-submissions-page .table-wrap th {
+  background: #f3f0e7;
+  color: #28251f;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.admin-submissions-page .table-wrap td {
+  color: #38352e;
+  overflow-wrap: anywhere;
+}
+.admin-submissions-page .table-wrap td strong {
+  color: #171612;
+  font-weight: 700;
+}
+.admin-submissions-page .table-wrap td a {
+  color: #8b641e;
+  text-decoration: none;
+}
+.admin-submissions-page .table-wrap td a:hover {text-decoration: underline;}
+.admin-submissions-page .admin-registration-session-list {
+  display: block;
+  margin-top: 4px;
+  color: #746f63;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.admin-submissions-page .account-action-button,
+.admin-submissions-page .admin-delete-button {
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 0;
+  background: #f4e8c9;
+  color: #211a0c;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.admin-submissions-page .account-action-button:hover {
+  background: var(--gold);
+}
+.admin-submissions-page .admin-delete-button {
+  min-width: 68px;
+  border-color: #9a5148;
+  background: transparent;
+  color: #87382f;
+}
+.admin-submissions-page .admin-delete-button:hover {
+  background: #f7e8e2;
+}
+.admin-submissions-page .account-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  margin: 0 0 5px;
+  padding: 3px 7px;
+  background: #edf1e8;
+  color: #344a32;
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .07em;
+}
+.admin-submissions-page .account-status.is-disabled {
+  background: #f7e8e2;
+  color: #87382f;
+}
+.admin-submissions-page :is(button,a,input,select,textarea):focus-visible {
+  outline: 2px solid #b98724;
+  outline-offset: 3px;
+}
+@media(max-width:760px) {
+  .admin-submissions-page .admin-main {padding: 42px 5% 56px;}
+  .submission-export-controls {align-items: stretch;flex-direction: column;}
+  .submission-export-controls select,.submission-export-controls button {width:100%;min-width:0;}
+}
