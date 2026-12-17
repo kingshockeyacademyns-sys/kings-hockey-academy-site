@@ -8,13 +8,14 @@
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
     const page = location.pathname.split('/').pop();
-    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-waivers.html', 'admin-announcements.html', 'admin-accounts.html'];
+    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-waivers.html', 'admin-announcements.html', 'admin-payments.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
       ['Submissions', 'admin-submissions.html', 'admin-submissions.html'],
       ['Waivers', 'admin-waivers.html', 'admin-waivers.html'],
       ['Program Announcements', 'admin-announcements.html', 'admin-announcements.html'],
+      ['Payments', 'admin-payments.html', 'admin-payments.html'],
       ['Parent Accounts', 'admin-accounts.html?view=all', 'admin-accounts.html']
     ];
     actions.innerHTML = `
