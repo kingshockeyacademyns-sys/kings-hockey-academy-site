@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Program Dashboard | Kings Hockey Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=account-nav-1">
+  <link rel="stylesheet" href="admin-nav.css?v=3">
+  <link rel="stylesheet" href="admin-dashboard.css?v=admin-dashboard-overview-1">
+</head>
+<body class="admin-page admin-overview-page" data-admin-page="dashboard">
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><div class="nav-dropdown"><a href="teams.html">Teams</a><button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button><div class="nav-submenu"><a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a><a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a><a href="teams/quebec-predators.html">Quebec Predators</a><a href="teams/montreal-sentinels.html">Montreal Sentinels</a></div></div><a class="nav-register" href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <div class="alert error admin-message" data-admin-message hidden role="status"></div>
+  <header class="admin-head">
+    <a class="brand" href="admin-dashboard.html"><span class="crest">K</span><span>KINGS <small>ADMINISTRATION</small></span></a>
+    <div class="admin-top-actions">
+      <a class="admin-top-link" data-admin-nav="dashboard" href="admin-dashboard.html">DASHBOARD</a>
+      <div class="admin-program-dropdown" data-admin-program-dropdown>
+        <a class="admin-top-link admin-program-link" data-admin-nav="programs" href="admin-program-dashboard.html">PROGRAMS</a>
+        <button class="admin-program-toggle" type="button" aria-label="Show Programs subpages" aria-expanded="false">⌄</button>
+        <div class="admin-program-submenu"></div>
+      </div>
+      <div class="admin-team-dropdown" data-admin-team-dropdown><a class="admin-top-link" data-admin-nav="teams" href="admin-teams.html">TEAMS</a><button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button><div class="admin-team-submenu"></div></div>
+      <a class="admin-top-link" data-admin-nav="schedules" href="admin-team-schedule.html">TEAM SCHEDULES</a>
+      <button class="admin-logout" data-admin-logout type="button">Sign out</button>
+    </div>
+  </header>
+  <main class="admin-main admin-overview-main">
+    <section class="admin-overview-hero"><div><p class="eyebrow red">KINGS HOCKEY ACADEMY · ADMINISTRATION</p><h1>PROGRAM<br><em>DASHBOARD.</em></h1><p class="admin-overview-welcome">Welcome back, <strong data-admin-email>administrator</strong>.</p><p class="admin-overview-intro">Manage registrations, submissions, waivers and family accounts from one place.</p></div><div class="admin-overview-hero-mark" aria-hidden="true"><span>K</span><small>EST. KHA</small></div></section>
+    <div class="alert error admin-message" data-admin-overview-error hidden role="status"></div>
+    <section class="admin-overview-stats" aria-label="Program overview">
+      <article class="admin-overview-stat"><span>REGISTRATION SUBMISSIONS</span><strong data-overview-registrations>—</strong><a href="admin-submissions.html">View submissions ↗</a></article>
+      <article class="admin-overview-stat"><span>OPEN PROGRAMS</span><strong data-overview-open-programs>—</strong><a href="admin-programs.html">Manage open programs ↗</a></article>
+      <article class="admin-overview-stat"><span>ALL PROGRAMS</span><strong data-overview-all-programs>—</strong><a href="admin-programs.html">Manage programs ↗</a></article>
+      <article class="admin-overview-stat"><span>ACTIVE WAIVERS</span><strong data-overview-waivers>—</strong><a href="admin-waivers.html">Manage waivers ↗</a></article>
+    </section>
+    <section class="admin-overview-section" aria-labelledby="program-actions-title"><div class="admin-overview-section-heading"><div><p class="eyebrow red">PROGRAM WORKSPACE</p><h2 id="program-actions-title">MANAGE PROGRAMS</h2></div><span>Choose an area to manage</span></div>
+      <div class="admin-overview-actions">
+        <a class="admin-overview-action" href="admin-programs.html"><span class="admin-action-number">01</span><span><strong>Programs</strong><small>Create registration forms, update program details and manage open or closed registrations.</small></span><b aria-hidden="true">↗</b></a>
+        <a class="admin-overview-action" href="admin-submissions.html"><span class="admin-action-number">02</span><span><strong>Submissions</strong><small>Review incoming registrations and export submissions for a program.</small></span><b aria-hidden="true">↗</b></a>
+        <a class="admin-overview-action" href="admin-waivers.html"><span class="admin-action-number">03</span><span><strong>Waivers</strong><small>Maintain waiver wording and registration requirements.</small></span><b aria-hidden="true">↗</b></a>
+        <a class="admin-overview-action" href="admin-accounts.html?view=all"><span class="admin-action-number">04</span><span><strong>Parent Accounts</strong><small>Manage family accounts, access, roles and registration requests.</small></span><b aria-hidden="true">↗</b></a>
+      </div>
+    </section>
+    <section class="admin-overview-section admin-recent-section" aria-labelledby="admin-recent-title"><div class="admin-overview-section-heading"><div><p class="eyebrow red">LATEST ACTIVITY</p><h2 id="admin-recent-title">RECENT REGISTRATIONS</h2></div><a class="admin-overview-text-link" href="admin-submissions.html">ALL SUBMISSIONS ↗</a></div><div class="admin-recent-list" data-overview-recent><p class="admin-overview-loading">Loading recent registrations…</p></div></section>
+    <p class="admin-privacy">Administrator access is restricted. Registration information may include personal details about minors.</p>
+  </main>
+  <script src="supabase-config.js"></script>
+  <script type="module" src="js/admin.js?v=admin-dashboard-overview-1"></script>
+  <script src="js/navigation.js?v=central-nav-1"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+  <script src="js/admin-nav.js?v=program-dashboard-nav-1"></script>
+</body>
+</html>
