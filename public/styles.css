@@ -677,24 +677,30 @@
 }
 
 /* =========================================================
-   SIGN-OUT CONTROL FIX — shared admin and parent account UI
-   Targets only sign-out controls; leaves all other buttons untouched.
+   SIGN-OUT NAVIGATION — restore the original text-link appearance.
+   This targets sign-out controls only; all other buttons are untouched.
    ========================================================= */
 .menu-bar .main-nav button[data-account-signout],
 .menu-bar .main-nav button[data-parent-signout],
+.menu-bar .main-nav button[data-admin-logout],
 .admin-head button.admin-logout,
 .parent-profile-heading button.admin-logout {
-  min-height: 36px;
+  min-height: 0;
+  height: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 14px;
-  border: 1px solid #b98724;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 0;
-  background: #d9ad4b;
-  color: #171512;
-  font: 700 9px/1.2 var(--sans);
-  letter-spacing: .09em;
+  background: transparent;
+  color: #d9d4c7;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .11em;
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
@@ -703,25 +709,51 @@
   -webkit-appearance: none;
 }
 
+.menu-bar .main-nav button[data-account-signout]::after,
+.menu-bar .main-nav button[data-parent-signout]::after,
+.menu-bar .main-nav button[data-admin-logout]::after,
+.admin-head button.admin-logout::after {
+  content: "";
+  height: 2px;
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 100%;
+  background: var(--gold);
+  transition: .2s;
+}
+
+.menu-bar .main-nav button[data-account-signout],
+.menu-bar .main-nav button[data-parent-signout],
+.menu-bar .main-nav button[data-admin-logout],
+.admin-head button.admin-logout {
+  position: relative;
+}
+
 .menu-bar .main-nav button[data-account-signout]:hover,
 .menu-bar .main-nav button[data-parent-signout]:hover,
+.menu-bar .main-nav button[data-admin-logout]:hover,
 .admin-head button.admin-logout:hover,
 .parent-profile-heading button.admin-logout:hover {
-  border-color: #e7bd61;
-  background: #211d14;
-  color: #f7f1e3;
+  border: 0;
+  background: transparent;
+  color: var(--gold-light);
+}
+
+.menu-bar .main-nav button[data-account-signout]:hover::after,
+.menu-bar .main-nav button[data-parent-signout]:hover::after,
+.menu-bar .main-nav button[data-admin-logout]:hover::after,
+.admin-head button.admin-logout:hover::after {
+  right: 0;
 }
 
 .menu-bar .main-nav button[data-account-signout]:focus-visible,
 .menu-bar .main-nav button[data-parent-signout]:focus-visible,
+.menu-bar .main-nav button[data-admin-logout]:focus-visible,
 .admin-head button.admin-logout:focus-visible,
 .parent-profile-heading button.admin-logout:focus-visible {
-  outline: 2px solid #e7bd61;
-  outline-offset: 3px;
-}
-
-.admin-head button.admin-logout {
-  margin-left: 18px;
+  outline: 2px solid var(--gold-light);
+  outline-offset: 4px;
 }
 
 .parent-profile-heading button.admin-logout {
