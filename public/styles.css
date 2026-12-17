@@ -675,3 +675,56 @@
     transition: none;
   }
 }
+
+/* =========================================================
+   SIGN-OUT CONTROL FIX — shared admin and parent account UI
+   Targets only sign-out controls; leaves all other buttons untouched.
+   ========================================================= */
+.menu-bar .main-nav button[data-account-signout],
+.menu-bar .main-nav button[data-parent-signout],
+.admin-head button.admin-logout,
+.parent-profile-heading button.admin-logout {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid #b98724;
+  border-radius: 0;
+  background: #d9ad4b;
+  color: #171512;
+  font: 700 9px/1.2 var(--sans);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.menu-bar .main-nav button[data-account-signout]:hover,
+.menu-bar .main-nav button[data-parent-signout]:hover,
+.admin-head button.admin-logout:hover,
+.parent-profile-heading button.admin-logout:hover {
+  border-color: #e7bd61;
+  background: #211d14;
+  color: #f7f1e3;
+}
+
+.menu-bar .main-nav button[data-account-signout]:focus-visible,
+.menu-bar .main-nav button[data-parent-signout]:focus-visible,
+.admin-head button.admin-logout:focus-visible,
+.parent-profile-heading button.admin-logout:focus-visible {
+  outline: 2px solid #e7bd61;
+  outline-offset: 3px;
+}
+
+.admin-head button.admin-logout {
+  margin-left: 18px;
+}
+
+.parent-profile-heading button.admin-logout {
+  margin-left: 16px;
+  flex: 0 0 auto;
+}
