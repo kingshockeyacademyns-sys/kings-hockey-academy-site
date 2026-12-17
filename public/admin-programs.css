@@ -152,7 +152,10 @@
   .admin-programs-page .program-wizard-heading { align-items: flex-start; }
 }
 
-/* Group 4 correction: the published-state action is an unpublish control, not a green approval indicator. */
+
+/* Group 4 refinement: all general-schedule approval actions use the academy gold system.
+   This applies to both open and closed program cards. */
+body.admin-programs-page .admin-program-actions > button.schedule-approval-button,
 body.admin-programs-page .admin-program-actions > button.schedule-approval-button.is-approved {
   background: #f4e8c9 !important;
   border: 1px solid #d9bd7b !important;
@@ -164,8 +167,74 @@ body.admin-programs-page .admin-program-actions > button.schedule-approval-butto
   text-transform: uppercase;
 }
 
+body.admin-programs-page .admin-program-actions > button.schedule-approval-button:hover,
 body.admin-programs-page .admin-program-actions > button.schedule-approval-button.is-approved:hover {
   background: #211d14 !important;
   border-color: #b98724 !important;
   color: #f7f1e3 !important;
+}
+
+/* Make the longer Step 2 form easier to scan without changing its fields or behaviour. */
+body.admin-programs-page .program-editor-fields {
+  row-gap: 20px;
+  column-gap: 18px;
+}
+
+body.admin-programs-page .program-editor-fields > label,
+body.admin-programs-page .program-editor-fields .program-date-fields > label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+body.admin-programs-page .program-editor-fields > .program-optional-field {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #ded6c5;
+  background: #fffefa;
+  line-height: 1.45;
+}
+
+body.admin-programs-page .program-editor-fields > .program-optional-field input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #b98724;
+}
+
+body.admin-programs-page .program-editor-fields > .session-price-preview {
+  margin: -8px 0 0;
+  padding: 12px 14px;
+  border-left: 3px solid #d9ad4b;
+  background: #f4f0e5;
+}
+
+body.admin-programs-page .program-editor-fields > .waiver-program-note {
+  margin: 0;
+  padding: 14px 16px;
+  border-left: 3px solid #d9ad4b;
+  background: #f4f0e5;
+}
+
+body.admin-programs-page .program-editor-fields > label.program-editor-wide:has(textarea[name="questions"]) {
+  padding-top: 8px;
+  border-top: 1px solid #ded6c5;
+}
+
+body.admin-programs-page .program-editor-fields textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  body.admin-programs-page .program-editor-fields {
+    row-gap: 16px;
+  }
+  body.admin-programs-page .program-editor-fields > .program-optional-field {
+    align-items: flex-start;
+  }
 }
