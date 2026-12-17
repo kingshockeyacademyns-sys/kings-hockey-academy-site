@@ -267,3 +267,15 @@
   border-color: #211d14 !important;
   color: #f7f1e3 !important;
 }
+
+/* Programs & Forms: use the academy palette for status notifications too. */
+.admin-programs-page .admin-notice,
+.admin-programs-page .admin-message,
+.admin-programs-page .alert.success,
+.admin-programs-page .success {
+  background: #f4e8c9 !important;
+  color: #594a2d !important;
+  border: 1px solid #d9bd7b !important;
+  border-left: 4px solid #b98724 !important;
+  padding: 12px 15px;
+}
