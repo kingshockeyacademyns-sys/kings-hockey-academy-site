@@ -648,12 +648,31 @@ function isProgramOpen(program) {
   return Boolean(program.is_open) && (!program.registration_closes_on || program.registration_closes_on >= localDateString());
 }
 
+let programMessageTimerId = null;
+
 function setProgramMessage(text, kind = 'success') {
   const box = document.querySelector('[data-program-message]');
   if (!box) return;
+
+  if (programMessageTimerId) {
+    window.clearTimeout(programMessageTimerId);
+    programMessageTimerId = null;
+  }
+
   box.textContent = text;
   box.className = `alert ${text ? kind : ''}`;
   box.hidden = !text;
+
+  // Keep successful confirmations visible briefly, then dismiss them.
+  // Errors remain visible until the user takes another action.
+  if (text && kind === 'success') {
+    programMessageTimerId = window.setTimeout(() => {
+      box.hidden = true;
+      box.textContent = '';
+      box.className = 'alert';
+      programMessageTimerId = null;
+    }, 4000);
+  }
 }
 
 async function loadAdminOverview() {
