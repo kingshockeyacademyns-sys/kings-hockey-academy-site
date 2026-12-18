@@ -1,0 +1,12 @@
+.tryout-admin [hidden], .tryout-admin-form [hidden] { display: none !important; }
+.tryout-step-panel { min-width: 0; }
+.tryout-step-panel h3 { margin: 0 0 16px; }
+.tryout-step-panel fieldset { border: 1px solid #c9bea9; padding: 16px; margin: 12px 0; }
+.tryout-step-panel fieldset legend { font-weight: 700; padding: 0 6px; }
+.tryout-step-panel .tryout-actions { margin-top: 12px; }
+.tryout-admin-card .tryout-actions button,
+.tryout-admin-card [data-add-session],
+.tryout-submission button { cursor: pointer; padding: 10px 14px; border: 1px solid #9d782f; background: #fffaf0; color: #211b12; }
+.tryout-admin-card button:disabled { opacity: .5; cursor: default; }
+.tryout-public-card ol { padding-left: 24px; }
+.tryout-public-card li, .team-tryout-card li { margin-bottom: 6px; }

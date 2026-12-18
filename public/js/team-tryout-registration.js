@@ -76,22 +76,40 @@ async function init() {
       : { email: session.user.email || '' };
   }
 
-  render(opportunity, waivers, savedChildren, savedParent, Boolean(session));
+  const { data: sessions, error: scheduleError } = await client.from('tryout_sessions')
+    .select('session_number,session_title,session_date,start_time,end_time,location,notes')
+    .eq('tryout_id', opportunity.id).eq('is_cancelled', false).order('session_number');
+  if (scheduleError) {
+    show('The tryout schedule could not be loaded. Please try again later.');
+    return;
+  }
+  render(opportunity, waivers, savedChildren, savedParent, Boolean(session), sessions || []);
 }
 
-function render(opportunity, waivers, savedChildren = [], savedParent = null, signedIn = false) {
+function render(opportunity, waivers, savedChildren = [], savedParent = null, signedIn = false, sessions = []) {
   const ageGroups = Array.isArray(opportunity.age_groups) ? opportunity.age_groups : [];
   const questions = Array.isArray(opportunity.questions) ? opportunity.questions : [];
+  const fee = Number(opportunity.fee_cents || 0);
+  const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(fee / 100);
+  const schedule = sessions.length
+    ? '<ol>' + sessions.map(s => '<li><strong>' + esc(s.session_title) + '</strong> · ' +
+      esc(s.session_date) + ' · ' + esc(String(s.start_time).slice(0,5)) + '–' +
+      esc(String(s.end_time).slice(0,5)) + ' · ' + esc(s.location) +
+      (s.notes ? '<br>' + esc(s.notes) : '') + '</li>').join('') + '</ol>'
+    : '<p>' + esc(opportunity.dates) + ' · ' + esc(opportunity.location) + '</p>';
+  const requestId = crypto.randomUUID();
 
   root.innerHTML = `
     <div class="tryout-public-card">
       <p class="eyebrow dark">${esc(opportunity.team_name)} · ${esc(ageGroups.join(', '))}</p>
       <h2>${esc(opportunity.title)}</h2>
       <p>${esc(opportunity.description)}</p>
-      <p><strong>Dates:</strong> ${esc(opportunity.dates)}<br>
-      <strong>Location:</strong> ${esc(opportunity.location)}<br>
-      <strong>Eligible age groups:</strong> ${esc(ageGroups.join(', '))}</p>
-      <p>Complete the form below to register your player for consideration. This is a tryout registration, not a camp registration. There are no camp deposits or payment requirements on this form.</p>
+      <h3>Tryout schedule</h3>${schedule}
+      <p><strong>Eligible age groups:</strong> ${esc(ageGroups.join(', '))}</p>
+      <p><strong>Programme fee:</strong> ${fee ? esc(money) + ' CAD for the complete tryout' : 'Free'}</p>
+      ${fee && opportunity.payment_due_at ? '<p><strong>Payment due:</strong> ' + esc(new Date(opportunity.payment_due_at).toLocaleString()) + '</p>' : ''}
+      ${fee && opportunity.payment_terms ? '<p><strong>Payment instructions:</strong> ' + esc(opportunity.payment_terms) + '</p>' : ''}
+      <p>Complete the form to register your player for consideration. Registration covers all sessions and does not guarantee team placement. Payment can be reported separately after signing in.</p>
       <div class="alert" data-message role="alert" hidden></div>
 
       <form data-form novalidate>
@@ -161,7 +179,7 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
             </div>`).join('') : '<p class="tryout-no-waivers">There are no additional waivers assigned to this tryout.</p>'}
           <h3>REGISTRATION CONFIRMATION</h3>
           <label class="consent"><input type="checkbox" name="consent" value="1" required><span>I confirm that I am the parent/guardian or adult participant, that the information provided is accurate, and that Kings Hockey Academy may use these details to manage this tryout registration and contact me about tryout arrangements. *</span></label>
-          <small>Your information is sent securely to Kings Hockey Academy. This form does not require camp payment or a deposit.</small>
+          <small>Your information is sent securely to Kings Hockey Academy. ${fee ? 'Payment is handled separately.' : 'There is no fee for this tryout.'}</small>
         </section>
 
         <section class="tryout-step" data-step="3" aria-label="Final review" hidden>
@@ -285,8 +303,8 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
     form.querySelector('[data-review-opportunity]').innerHTML =
       row('Team', opportunity.team_name) +
       row('Tryout', opportunity.title) +
-      row('Dates', opportunity.dates) +
-      row('Location', opportunity.location) +
+      row('Schedule', sessions.length ? sessions.map(s => [s.session_title,s.session_date,s.start_time,s.end_time,s.location].join(' · ')).join('; ') : opportunity.dates + ' · ' + opportunity.location) +
+      row('Programme fee', fee ? money : 'Free') +
       row('Age groups', ageGroups.join(', '));
 
     form.querySelector('[data-review-player]').innerHTML =
@@ -408,6 +426,7 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
     });
 
     const row = {
+      submission_request_id: requestId,
       tryout_id: opportunity.id,
       team_slug: opportunity.team_slug,
       player_first: formData.get('player_first').trim(),
@@ -440,7 +459,7 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
     submitButton.textContent = 'SENDING…';
 
     const { error } = await client.from('tryout_submissions').insert(row);
-    if (error) {
+    if (error && !(error.code === '23505' && String(error.message).includes('tryout_submissions_submission_request_id_key'))) {
       submitButton.disabled = false;
       submitButton.textContent = 'SUBMIT TRYOUT REGISTRATION ↗';
       showMessage('We could not submit your registration. Please check your details and try again.');

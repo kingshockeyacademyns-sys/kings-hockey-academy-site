@@ -1,21 +1,184 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
-const $ = s => document.querySelector(s), esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const teams={'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
-const params = new URLSearchParams(location.search);
-const scopedTeam = params.get('team');
-const validTeam = Object.prototype.hasOwnProperty.call(teams, scopedTeam);
 
-const message=t=>{const el=$('[data-message]');el.textContent=t;el.hidden=false;};
-async function start(){if(!client){message('Supabase is not configured.');return;}const {data:{session}}=await client.auth.getSession();if(!session){location.replace('parent-account.html');return;}const {data:admin,error}=await client.rpc('kha_has_admin_permission',{p_permission:'tryouts.manage'});if(error||admin!==true){location.replace('parent-account.html');return;}await loadWaiverOptions();const form=$('[data-tryout-form]');if(validTeam){form.elements.team_slug.value=scopedTeam;form.elements.team_slug.disabled=true;const hidden=document.createElement('input');hidden.type='hidden';hidden.name='team_slug';hidden.value=scopedTeam;form.appendChild(hidden);const title=$('[data-tryout-page-title]');if(title)title.innerHTML=`${esc(teams[scopedTeam]).toUpperCase()}<br><em>TRYOUT REGISTRATIONS.</em>`;}await load();form.addEventListener('submit',save);$('[data-reset]').addEventListener('click',reset);$('[data-signout]').addEventListener('click',async()=>{await client.auth.signOut();location.replace('parent-account.html');});}
-let availableWaivers=[];
-async function loadWaiverOptions(){const root=$('[data-waiver-options]');const {data,error}=await client.from('waivers').select('id,title').eq('is_active',true).order('created_at',{ascending:true});if(error){root.textContent=`Could not load active waivers: ${error.message}`;message('The waiver list could not be loaded. Tryouts can still be reviewed, but do not save until the waiver list loads.');return;}availableWaivers=data||[];if(!availableWaivers.length){root.innerHTML='<span class="tryout-muted">There are no active waivers. Manage waivers in Admin → Waivers.</span>';return;}root.innerHTML=availableWaivers.map(w=>`<label><input type="checkbox" name="waiver_ids" value="${esc(w.id)}"> ${esc(w.title)}</label>`).join('');}
-function reset(){const f=$('[data-tryout-form]');f.reset();f.elements.id.value='';if(validTeam)f.elements.team_slug.value=scopedTeam;$('[data-form-heading]').textContent='CREATE A TRYOUT REGISTRATION';}
-async function save(e){e.preventDefault();const f=e.currentTarget,fd=new FormData(f),slug=validTeam?scopedTeam:fd.get('team_slug'),ages=fd.getAll('age_groups'),questions=String(fd.get('questions')||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!ages.length){message('Choose at least one age group.');return;}if(questions.length>12){message('Use no more than 12 additional questions.');return;}const waiverIds=fd.getAll('waiver_ids');if(availableWaivers.length===0&&$('[data-waiver-options]').textContent.includes('Could not load')){message('The active waiver list did not load. Refresh the page and try again.');return;}const row={team_slug:slug,team_name:teams[slug],title:String(fd.get('title')).trim(),description:String(fd.get('description')||'').trim(),dates:String(fd.get('dates')).trim(),location:String(fd.get('location')).trim(),age_groups:ages,questions,waiver_ids:waiverIds};const id=fd.get('id');const {error}=id?await client.from('tryout_opportunities').update(row).eq('id',id):await client.from('tryout_opportunities').insert(row);if(error){message(`Could not save tryout registration: ${error.message}`);return;}message('Tryout registration saved as private. Publish it when you are ready for families to see it.');reset();await load();}
-async function load(){const {data,error}=await client.from('tryout_opportunities').select('*').order('created_at',{ascending:false});if(error){$('[data-tryout-list]').textContent=`Could not load tryouts: ${error.message}`;return;}const visibleData=validTeam?(data||[]).filter(t=>t.team_slug===scopedTeam):(data||[]);if(!visibleData.length){$('[data-tryout-list]').innerHTML='<p class="tryout-muted">No tryout registrations have been created yet.</p>';return;}$('[data-tryout-list]').innerHTML=visibleData.map(t=>`<article class="tryout-item"><div><h3>${esc(t.title)}</h3><p>${esc(t.team_name)} · ${esc((t.age_groups||[]).join(', '))}</p><p>${esc(t.dates)} · ${esc(t.location)}</p><p>Status: ${t.is_published?(t.is_open?'PUBLISHED · OPEN':'PUBLISHED · CLOSED'):'PRIVATE · NOT PUBLISHED'}</p></div><div class="tryout-actions"><button data-edit="${t.id}">EDIT</button><button data-publish="${t.id}" data-value="${!t.is_published}">${t.is_published?'UNPUBLISH':'PUBLISH'}</button><button data-open="${t.id}" data-value="${!t.is_open}">${t.is_open?'CLOSE':'REOPEN'}</button><button data-view="${t.id}">SUBMISSIONS</button><button data-delete="${t.id}">DELETE</button></div></article>`).join('');
-$('[data-tryout-list]').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const t=visibleData.find(x=>x.id===b.dataset.edit),f=$('[data-tryout-form]');f.elements.id.value=t.id;for(const k of ['team_slug','title','description','dates','location'])f.elements[k].value=t[k]||'';f.querySelectorAll('[name="age_groups"]').forEach(c=>c.checked=(t.age_groups||[]).includes(c.value));f.elements.questions.value=(t.questions||[]).join('\n');f.querySelectorAll('[name="waiver_ids"]').forEach(c=>c.checked=(t.waiver_ids||[]).includes(c.value));$('[data-form-heading]').textContent='EDIT TRYOUT REGISTRATION';f.scrollIntoView({behavior:'smooth'});});
-$('[data-tryout-list]').querySelectorAll('[data-publish],[data-open]').forEach(b=>b.onclick=async()=>{const col=b.hasAttribute('data-publish')?'is_published':'is_open',val=b.dataset.value==='true';const {error}=await client.from('tryout_opportunities').update({[col]:val}).eq('id',b.dataset[col==='is_published'?'publish':'open']);if(error)message(error.message);else{message(val?'Tryout registration updated.':'Tryout registration updated.');await load();}});
-$('[data-tryout-list]').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showSubmissions(b.dataset.view,visibleData.find(x=>x.id===b.dataset.view)));
-$('[data-tryout-list]').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this tryout and all its submissions? This cannot be undone.'))return;const {error}=await client.from('tryout_opportunities').delete().eq('id',b.dataset.delete);if(error)message(error.message);else{message('Tryout registration deleted.');$('[data-submissions-panel]').hidden=true;await load();}});}
-async function showSubmissions(id,t){const panel=$('[data-submissions-panel]');panel.hidden=false;panel.scrollIntoView({behavior:'smooth'});$('[data-submissions-title]').textContent=`${t.title} · SUBMISSIONS`;const root=$('[data-submissions-list]');root.textContent='Loading submissions…';const {data,error}=await client.from('tryout_submissions').select('*').eq('tryout_id',id).order('created_at',{ascending:false});if(error){root.textContent=`Could not load submissions: ${error.message}`;return;}if(!data.length){root.innerHTML='<p class="tryout-muted">No submissions received yet.</p>';return;}root.innerHTML=data.map(s=>`<article class="tryout-submission"><p><strong>${esc(s.player_first)} ${esc(s.player_last)}</strong> · ${esc(s.age_group)} · DOB ${esc(s.date_of_birth)}</p><p>Parent/guardian: ${esc(s.guardian_name)} · <a href="mailto:${esc(s.email)}">${esc(s.email)}</a> · ${esc(s.phone)}</p><p>Received: ${esc(new Date(s.created_at).toLocaleString())}</p><details><summary>Full application details</summary><pre>${esc(JSON.stringify({emergency_contact:s.emergency_contact,player_details:s.player_details,additional_answers:s.custom_answers,waiver_acceptances:s.waiver_acceptances},null,2))}</pre></details><button class="admin-delete-button" data-delete-submission="${s.id}">DELETE SUBMISSION</button></article>`).join('');root.querySelectorAll('[data-delete-submission]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this tryout submission?'))return;const {error}=await client.from('tryout_submissions').delete().eq('id',b.dataset.deleteSubmission);if(error)message(error.message);else showSubmissions(id,t);});}
+const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
+  ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const teams = {'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
+const scoped = new URLSearchParams(location.search).get('team');
+const teamScope = Object.hasOwn(teams, scoped) ? scoped : null;
+const money = cents => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(cents || 0)/100);
+const form = $('[data-tryout-form]');
+let step = 0, records = [], waivers = [], editing = null, sessions = [], waiverError = false;
+const notice = text => { const box=$('[data-message]'); box.textContent=text; box.hidden=!text; };
+const blankSession = () => ({session_title:'',session_date:'',start_time:'',end_time:'',location:'',notes:''});
+const field = (label,name,type='text',extra='') => '<label>'+label+'<input name="'+name+'" type="'+type+'" '+extra+'></label>';
+
+function buildForm() {
+  form.innerHTML = '<div class="wide" data-step-progress></div>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="0"><h3>Tryout details</h3>'+
+    '<div class="tryout-admin-form"><label>Team<select name="team_slug" required><option value="">Choose team</option>'+
+    Object.entries(teams).map(([slug,name])=>'<option value="'+slug+'">'+name+'</option>').join('')+'</select></label>'+
+    field('Title','title','text','required maxlength="140"')+
+    '<label class="wide">Description<textarea name="description" maxlength="2000" rows="3"></textarea></label>'+
+    '<div class="wide"><strong>Age groups</strong><div class="tryout-checks">'+['U9','U11','U13','U15'].map(age=>'<label><input type="checkbox" name="age_groups" value="'+age+'"> '+age+'</label>').join('')+'</div></div></div></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="1" hidden><h3>Schedule</h3><p>Families register for the full programme.</p><div data-session-list></div><button type="button" data-add-session>Add session</button>'+
+    '<label data-amendment hidden>Reason for schedule amendment<textarea name="amendment" maxlength="1000" rows="3"></textarea><small>Existing registration snapshots stay unchanged. Notify affected families of schedule changes.</small></label></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="2" hidden><h3>Fee and payment</h3><p>One fee covers the complete tryout programme.</p>'+
+    '<div class="tryout-admin-form">'+field('Total fee (CAD, 0 for free)','fee','number','min="0" max="100000" step="0.01" required value="0"')+
+    field('Payment due (local time, optional)','payment_due_at','datetime-local')+
+    '<label class="wide">Payment instructions<textarea name="payment_terms" maxlength="2000" rows="3"></textarea></label></div></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="3" hidden><h3>Registration form</h3><strong>Active waivers</strong><div class="tryout-checks" data-waiver-options></div>'+
+    '<label>Additional questions, one per line<textarea name="questions" maxlength="6000" rows="5"></textarea></label></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="4" hidden><h3>Review and publish</h3><div data-preview></div><label><input type="checkbox" name="publish"> Publish when saved</label></section>'+
+    '<div class="wide tryout-actions"><button type="button" data-wizard-back>Back</button><button type="button" data-wizard-next>Continue</button><button class="button button-gold" type="submit" data-wizard-save hidden>Save tryout</button><button type="button" data-reset>Reset</button></div>';
+  if (teamScope) { form.elements.team_slug.value=teamScope; form.elements.team_slug.disabled=true; }
+  form.querySelector('[data-add-session]').onclick=()=>{readSessions(); sessions.push(blankSession()); drawSessions();};
+  form.querySelector('[data-wizard-back]').onclick=()=>{if(step>0){readSessions(); step--; drawStep();}};
+  form.querySelector('[data-wizard-next]').onclick=()=>{if(validateStep()){readSessions(); step++; drawStep();}};
+  form.querySelector('[data-reset]').onclick=reset;
+  form.addEventListener('submit',save);
+  drawWaivers();
+}
+function readSessions() {
+  sessions=[...form.querySelectorAll('[data-session]')].map(node=>Object.fromEntries(
+    [...node.querySelectorAll('[data-session-field]')].map(input=>[input.dataset.sessionField,input.value.trim()])));
+}
+function drawSessions() {
+  const box=form.querySelector('[data-session-list]');
+  box.innerHTML=sessions.map((s,i)=>'<fieldset data-session><legend>Session '+(i+1)+'</legend><div class="tryout-admin-form">'+
+    [['Session label','session_title','text'],['Date','session_date','date'],['Start','start_time','time'],['End','end_time','time'],['Location','location','text'],['Notes (optional)','notes','text']].map(([label,key,type])=>
+      '<label>'+label+'<input data-session-field="'+key+'" type="'+type+'" value="'+esc(s[key])+'" '+(['session_date','start_time','end_time','location'].includes(key)?'required':'')+' maxlength="'+(key==='location'?180:160)+'"></label>').join('')+
+    '</div><div class="tryout-actions"><button type="button" data-move="-1" '+(i===0?'disabled':'')+'>Move up</button><button type="button" data-move="1" '+(i===sessions.length-1?'disabled':'')+'>Move down</button><button type="button" data-remove>Remove</button></div></fieldset>').join('');
+  [...box.querySelectorAll('[data-session]')].forEach((node,i)=>{
+    node.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{readSessions();const j=i+Number(b.dataset.move);[sessions[i],sessions[j]]=[sessions[j],sessions[i]];drawSessions();});
+    node.querySelector('[data-remove]').onclick=()=>{readSessions();sessions.splice(i,1);drawSessions();};
+  });
+}
+function drawWaivers(selected=[]) {
+  form.querySelector('[data-waiver-options]').innerHTML=waiverError?'Waivers could not be loaded. Refresh before saving.':
+    waivers.length?waivers.map(w=>'<label><input type="checkbox" name="waiver_ids" value="'+esc(w.id)+'" '+(selected.includes(w.id)?'checked':'')+'> '+esc(w.title)+'</label>').join(''):'No active waivers.';
+}
+function drawStep() {
+  form.querySelectorAll('[data-wizard-step]').forEach(n=>n.hidden=Number(n.dataset.wizardStep)!==step);
+  form.querySelector('[data-step-progress]').textContent='Step '+(step+1)+' of 5 · '+['Details','Schedule','Fee and payment','Registration form','Review'][step];
+  form.querySelector('[data-wizard-back]').hidden=step===0;
+  form.querySelector('[data-wizard-next]').hidden=step===4;
+  form.querySelector('[data-wizard-save]').hidden=step!==4;
+  if(step===4) {
+    const d=details();
+    form.querySelector('[data-preview]').innerHTML='<h4>'+esc(d.title)+'</h4><p>'+esc(teams[d.team_slug])+' · '+esc(d.age_groups.join(', '))+'</p><p>'+esc(d.description)+'</p><ul>'+
+      sessions.map(s=>'<li>'+esc([s.session_title,s.session_date,s.start_time,s.end_time,s.location].filter(Boolean).join(' · '))+'</li>').join('')+
+      '</ul><p>Programme fee: '+money(d.fee_cents)+'</p><p>Due: '+esc(d.payment_due_at||'Not specified')+'</p><p>'+esc(d.payment_terms||'')+'</p><p>Questions: '+esc(d.questions.join(' · '))+'</p><p>Waivers: '+esc(waivers.filter(w=>d.waiver_ids.includes(w.id)).map(w=>w.title).join(', ')||'None')+'</p>';
+  }
+}
+function validateStep() {
+  const panel=form.querySelector('[data-wizard-step="'+step+'"]');
+  for(const input of panel.querySelectorAll('input,select,textarea')) if(!input.reportValidity()) return false;
+  if(step===0&&!form.querySelector('[name="age_groups"]:checked')) {notice('Choose at least one age group.');return false;}
+  if(step===1) {
+    if(!form.querySelector('[data-session]')) {notice('Add at least one session.');return false;}
+    for(const node of form.querySelectorAll('[data-session]')) {
+      const start=node.querySelector('[data-session-field="start_time"]').value,end=node.querySelector('[data-session-field="end_time"]').value;
+      if(end<=start){notice('Each session must end after it starts.');return false;}
+    }
+  }
+  if(step===3&&details().questions.length>12){notice('Use no more than 12 questions.');return false;}
+  if(waiverError){notice('Reload the waiver list before saving.');return false;}
+  notice(''); return true;
+}
+function details() {
+  const fd=new FormData(form),slug=teamScope||fd.get('team_slug');
+  const due=fd.get('payment_due_at');
+  return {team_slug:slug,team_name:teams[slug],title:String(fd.get('title')||'').trim(),
+    description:String(fd.get('description')||'').trim(),age_groups:fd.getAll('age_groups'),
+    questions:String(fd.get('questions')||'').split('\n').map(s=>s.trim()).filter(Boolean),
+    waiver_ids:fd.getAll('waiver_ids'),fee_cents:Math.round(Number(fd.get('fee'))*100),
+    payment_due_at:due?new Date(due).toISOString():null,payment_terms:String(fd.get('payment_terms')||'').trim()};
+}
+function reset() {
+  editing=null;step=0; sessions=[blankSession()];form.reset();
+  if(teamScope) form.elements.team_slug.value=teamScope;
+  form.querySelector('[data-amendment]').hidden=true;
+  drawSessions();drawWaivers();drawStep();$('[data-form-heading]').textContent='CREATE A TRYOUT';notice('');
+}
+function localDate(value) {
+  if(!value)return '';
+  const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+async function edit(t) {
+  reset();editing=t.id;step=0;
+  for(const key of ['team_slug','title','description','payment_terms']) form.elements[key].value=t[key]||'';
+  form.elements.fee.value=Number(t.fee_cents||0)/100;
+  form.elements.payment_due_at.value=localDate(t.payment_due_at);
+  form.elements.questions.value=(t.questions||[]).join('\n');
+  form.querySelectorAll('[name="age_groups"]').forEach(c=>c.checked=(t.age_groups||[]).includes(c.value));
+  drawWaivers(t.waiver_ids||[]);
+  const {data,error}=await client.from('tryout_sessions').select('*').eq('tryout_id',t.id).order('session_number');
+  if(error){notice(error.message);return;}
+  sessions=(data||[]).filter(s=>!s.is_cancelled).map(s=>({...s,start_time:s.start_time?.slice(0,5),end_time:s.end_time?.slice(0,5)}));
+  if(!sessions.length)sessions=[{...blankSession(),location:t.location||''}];
+  const {count,error:countError}=await client.from('tryout_submissions').select('id',{count:'exact',head:true}).eq('tryout_id',t.id);
+  if(countError){notice(countError.message);return;}
+  form.querySelector('[data-amendment]').hidden=!count;
+  form.elements.publish.checked=!!t.is_published;
+  drawSessions();drawStep();$('[data-form-heading]').textContent='EDIT TRYOUT';form.scrollIntoView({behavior:'smooth'});
+}
+async function save(event) {
+  event.preventDefault();if(step!==4)return;
+  readSessions();
+  const button=form.querySelector('[data-wizard-save]');button.disabled=true;
+  try {
+    const {data:id,error}=await client.rpc('kha_save_tryout',{p_id:editing,p_details:details(),p_sessions:sessions,p_amendment_reason:form.elements.amendment.value.trim()||null});
+    if(error)throw error;
+    const {error:stateError}=await client.rpc('kha_set_tryout_state',{p_id:id,p_published:form.elements.publish.checked,p_open:records.find(t=>t.id===id)?.is_open??true});
+    if(stateError)throw new Error('Tryout saved, but its publication state could not be changed: '+stateError.message);
+    reset();await load();notice('Tryout saved.');
+  } catch(error){notice(error.message);} finally{button.disabled=false;}
+}
+async function load() {
+  let query=client.from('tryout_opportunities').select('*').order('created_at',{ascending:false});
+  if(teamScope)query=query.eq('team_slug',teamScope);
+  const {data,error}=await query;if(error){notice(error.message);return;}
+  records=data||[];
+  const root=$('[data-tryout-list]');
+  root.innerHTML=records.length?records.map(t=>'<article class="tryout-item"><div><h3>'+esc(t.title)+'</h3><p>'+esc(t.team_name)+' · '+esc((t.age_groups||[]).join(', '))+' · '+money(t.fee_cents)+'</p><p>'+(!t.is_published?'Private':t.is_open?'Published · Open':'Published · Closed')+'</p></div><div class="tryout-actions">'+
+    ['edit','publish','open','view','delete'].map(action=>'<button data-action="'+action+'" data-id="'+esc(t.id)+'">'+({edit:'Edit',publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close':'Reopen',view:'Submissions',delete:'Delete draft'}[action])+'</button>').join('')+'</div></article>').join(''):'<p>No tryouts yet.</p>';
+  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
+    const t=records.find(r=>r.id===b.dataset.id);if(!t)return;
+    const action=b.dataset.action;
+    if(action==='edit')return edit(t);
+    if(action==='view')return showSubmissions(t);
+    if(action==='delete'&&!confirm('Delete this private draft? Drafts with submissions cannot be deleted.'))return;
+    const result=action==='delete'?await client.rpc('kha_delete_empty_tryout',{p_id:t.id}):
+      await client.rpc('kha_set_tryout_state',{p_id:t.id,p_published:action==='publish'?!t.is_published:t.is_published,p_open:action==='open'?!t.is_open:t.is_open});
+    if(result.error)notice(result.error.message);else{await load();notice('Tryout updated.');}
+  });
+}
+async function showSubmissions(t) {
+  const panel=$('[data-submissions-panel]'),root=$('[data-submissions-list]');panel.hidden=false;
+  $('[data-submissions-title]').textContent=t.title+' · Submissions';root.textContent='Loading…';panel.scrollIntoView({behavior:'smooth'});
+  const {data,error}=await client.from('tryout_submissions').select('*').eq('tryout_id',t.id).order('created_at',{ascending:false});
+  if(error){root.textContent=error.message;return;}
+  root.innerHTML=data?.length?data.map(s=>'<article class="tryout-submission"><strong>'+esc(s.player_first+' '+s.player_last)+'</strong><p>'+esc(s.age_group)+' · '+esc(s.guardian_name)+' · '+esc(s.email)+'</p><p>Fee at registration: '+money(s.fee_snapshot_cents)+' · '+esc(s.registration_status)+'</p><details><summary>Registration details</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details>'+
+    (s.registration_status==='active'?'<button type="button" data-cancel-registration="'+esc(s.id)+'">Cancel registration</button>':'')+'</article>').join(''):'No submissions yet.';
+  root.querySelectorAll('[data-cancel-registration]').forEach(b=>b.onclick=async()=>{
+    const reason=prompt('Enter the reason for cancelling this registration.');if(!reason?.trim())return;
+    const reference=prompt('If a full refund has already been returned, enter its reference. Leave blank if no payment was received.');
+    if(reference===null||!confirm('Cancel this registration and retain its financial history?'))return;
+    const {error}=await client.rpc('kha_cancel_tryout_registration',{p_id:b.dataset.cancelRegistration,p_reason:reason.trim(),p_refund_reference:reference.trim()||null});
+    if(error)notice(error.message);else{notice('Registration cancelled.');await showSubmissions(t);}
+  });
+}
+async function start() {
+  if(!client){notice('Supabase is not configured.');return;}
+  const {data:{session}}=await client.auth.getSession();
+  if(!session){location.replace('parent-account.html');return;}
+  const {data:allowed,error}=await client.rpc('kha_has_admin_permission',{p_permission:'tryouts.manage'});
+  if(error||!allowed){location.replace('parent-account.html');return;}
+  const result=await client.from('waivers').select('id,title').eq('is_active',true).order('created_at');
+  waivers=result.data||[];waiverError=!!result.error;
+  buildForm();reset();await load();
+  $('[data-signout]').onclick=async()=>{await client.auth.signOut();location.replace('parent-account.html');};
+}
 start();
