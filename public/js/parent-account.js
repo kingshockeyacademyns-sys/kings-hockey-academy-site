@@ -1,4 +1,4 @@
-import { mountPayments } from './financial-payments.js?v=compact-payments-1';
+import { mountPayments } from './financial-payments.js?v=family-dashboard-1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
 

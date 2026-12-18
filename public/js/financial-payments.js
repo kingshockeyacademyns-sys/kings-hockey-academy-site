@@ -46,10 +46,82 @@ function familyCard(r,index) {
   const balance=r.balance_cents===null?'—':money(r.balance_cents);
   return '<details class="family-payment-item" data-payment-key="'+esc(r.source_type+'-'+r.source_id)+'" name="family-payment">'+
     '<summary><span class="family-payment-name"><span class="family-payment-type">'+(r.source_type==='tryout'?'Tryout':'Program')+'</span>'+
-    '<strong>'+esc(title(r))+'</strong><small>'+esc([r.player_first,r.player_last].filter(Boolean).join(' '))+'</small></span>'+
+    '<strong>'+esc(title(r))+'</strong></span>'+
     '<span class="family-payment-balance"><strong>'+balance+'</strong><span>Outstanding</span></span>'+
     '<span class="family-payment-status '+statusClass+'">'+status+'</span><span class="family-payment-chevron" aria-hidden="true"></span></summary>'+
     card(r,index,false,true)+'</details>';
+}
+// Hockey seasons begin at the academy's July 31 cutoff.
+function seasonForDate(value) {
+  const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value||''));
+  if(!match)return null;
+  const year=Number(match[1]), month=Number(match[2]), day=Number(match[3]);
+  if(month<1||month>12||day<1||day>31)return null;
+  return month>7||(month===7&&day>=31)?year:year-1;
+}
+function currentSeason() {
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+  return seasonForDate(parts.year+'-'+parts.month+'-'+parts.day);
+}
+const seasonLabel=year=>year===null?'Season not set':year+'–'+(year+1);
+function paymentSeason(row,metadata) {
+  if(row.source_type==='tryout') {
+    const dates=(Array.isArray(row.sessions_snapshot)?row.sessions_snapshot:[]).map(s=>s.session_date).filter(Boolean).sort();
+    return seasonForDate(dates[0]);
+  }
+  const info=metadata.get(String(row.source_id));
+  const session=seasonForDate(info?.session_date);
+  if(session!==null)return session;
+  const start=seasonForDate(info?.program?.program_start_date);
+  if(start!==null)return start;
+  const match=String(row.program?.season||'').match(/\b(20\d{2})\s*[-–/]\s*(20\d{2}|\d{2})\b/);
+  return match?Number(match[1]):null;
+}
+function playerKey(row,metadata) {
+  const dob=row.date_of_birth||metadata.get(String(row.source_id))?.date_of_birth;
+  const name=[row.player_first,row.player_last].map(v=>String(v||'').trim().toLowerCase()).join('|');
+  return dob?name+'|'+dob:row.source_type+'-'+row.source_id;
+}
+function familyDashboard(rows,metadata,selection,openPlayers=new Set(),openPayment=null) {
+  const current=currentSeason();
+  const entries=rows.map((row,index)=>({row,index,season:paymentSeason(row,metadata),player:playerKey(row,metadata)}));
+  const years=[...new Set(entries.map(e=>e.season).filter(y=>y!==null).concat(current))].sort((a,b)=>b-a);
+  const unknown=entries.some(e=>e.season===null);
+  const active=rows.filter(r=>r.payment_status!=='cancelled');
+  const outstanding=active.reduce((sum,r)=>sum+Number(r.balance_cents||0),0);
+  const pending=active.reduce((sum,r)=>sum+Number(r.reported_cents||0),0);
+  const paid=active.flatMap(r=>r.payments||[]).filter(p=>p.status==='confirmed'&&(selection==='all'||(selection!=='unknown'&&seasonForDate(p.payment_date)===Number(selection))))
+    .reduce((sum,p)=>sum+Number(p.amount_cents||0),0);
+  const visible=entries.filter(e=>selection==='all'||(selection==='unknown'?e.season===null:e.season===Number(selection)));
+  const players=new Map();
+  visible.forEach(entry=>{
+    if(!players.has(entry.player))players.set(entry.player,[]);
+    players.get(entry.player).push(entry);
+  });
+  const selectedPaid=selection==='all'?'Paid all years':selection==='unknown'?'Paid season not set':'Paid in '+seasonLabel(Number(selection));
+  const options=years.map(y=>'<option value="'+y+'"'+(String(y)===selection?' selected':'')+'>'+seasonLabel(y)+(y===current?' · Current':'')+'</option>').join('')+
+    (unknown?'<option value="unknown"'+(selection==='unknown'?' selected':'')+'>Season not set</option>':'')+
+    '<option value="all"'+(selection==='all'?' selected':'')+'>All seasons</option>';
+  const groups=[...players].sort((a,b)=>String(a[1][0].row.player_last||'').localeCompare(String(b[1][0].row.player_last||''))||String(a[1][0].row.player_first||'').localeCompare(String(b[1][0].row.player_first||''))).map(([key,items])=>{
+    const name=[items[0].row.player_first,items[0].row.player_last].filter(Boolean).join(' ')||'Player';
+    const balance=items.filter(e=>e.row.payment_status!=='cancelled').reduce((sum,e)=>sum+Number(e.row.balance_cents||0),0);
+    const seasons=new Map();
+    items.forEach(e=>{if(!seasons.has(e.season))seasons.set(e.season,[]);seasons.get(e.season).push(e);});
+    const content=[...seasons].sort((a,b)=>(b[0]??-1)-(a[0]??-1)).map(([year,list])=>
+      '<section class="family-payment-season"><h3>'+seasonLabel(year)+'</h3>'+list.map(e=>familyCard(e.row,e.index)).join('')+'</section>').join('');
+    const target=items.some(e=>e.row.source_type+'-'+e.row.source_id===openPayment);
+    return '<details class="family-payment-player" data-player-key="'+esc(key)+'"'+(openPlayers.has(key)||target?' open':'')+'>'+
+      '<summary><span><strong>'+esc(name)+'</strong><small>'+items.length+' registration'+(items.length===1?'':'s')+'</small></span>'+
+      '<span class="family-player-balance">'+money(balance)+'<small>Outstanding</small></span><span class="family-payment-chevron" aria-hidden="true"></span></summary>'+
+      '<div class="family-payment-player-content">'+content+'</div></details>';
+  }).join('');
+  return '<div class="family-payment-overview"><div><strong>'+money(outstanding)+'</strong><span>Outstanding · all seasons</span></div>'+
+    '<div><strong>'+money(pending)+'</strong><span>Awaiting verification</span></div>'+
+    '<div><strong>'+money(paid)+'</strong><span>'+esc(selectedPaid)+'</span></div></div>'+
+    '<label class="family-payment-filter">Season<select data-payment-season>'+options+'</select></label>'+
+    '<p class="family-payment-note">Outstanding balances include reported payments until the academy confirms them.'+
+    (unknown&&selection!=='unknown'&&selection!=='all'?' Some registrations have no season set. Choose All seasons to see them.':'')+'</p>'+
+    (groups||'<p class="family-payment-empty">No registrations found for this season. Select another season to view older records.</p>');
 }
 async function printInvoice(client,id,message) {
   const win=window.open('','_blank');
@@ -72,21 +144,69 @@ async function printInvoice(client,id,message) {
 }
 export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   if(!root||!box)return async()=>{};
-  let rows=[];
+  let rows=[],metadata=new Map(),selection=null;
+  const openPlayers=new Set();
+  let openPayment=null;
+  function rememberFamilyState(){
+    if(admin)return;
+    root.querySelectorAll('.family-payment-player').forEach(item=>{
+      if(item.open)openPlayers.add(item.dataset.playerKey);else openPlayers.delete(item.dataset.playerKey);
+    });
+    openPayment=root.querySelector('.family-payment-item[open]')?.dataset.paymentKey||null;
+  }
+  function renderFamily(){
+    root.innerHTML=rows.length?familyDashboard(rows,metadata,selection,openPlayers,openPayment):'<p>No linked payments are available yet.</p>';
+    if(openPayment)root.querySelectorAll('.family-payment-item').forEach(item=>{if(item.dataset.paymentKey===openPayment)item.open=true;});
+  }
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
   async function load(){
-    const openKey=root.querySelector('.family-payment-item[open]')?.dataset.paymentKey||
-      (!admin?new URLSearchParams(window.location.search).get('payment'):null);
+    rememberFamilyState();
     root.textContent='Loading payments…';
     try{
       rows=((await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[])
         .filter(r=>r.source_type!=='tryout'||Number(r.amount_due_cents)>0);
-      root.innerHTML=rows.length?rows.map((r,i)=>admin?card(r,i,true):familyCard(r,i)).join(''):'<p>No linked payments are available yet.</p>';
-      if(openKey) root.querySelectorAll('.family-payment-item').forEach(item=>{if(item.dataset.paymentKey===openKey)item.open=true;});
+      if(admin)root.innerHTML=rows.length?rows.map((r,i)=>card(r,i,true)).join(''):'<p>No linked payments are available yet.</p>';
+      else {
+        metadata=new Map();
+        const programs=rows.filter(r=>r.source_type==='program');
+        if(programs.length){
+          const {data}=await client.from('registrations').select('id,date_of_birth,program:programs(program_start_date)').in('id',programs.map(r=>r.source_id));
+          (data||[]).forEach(r=>metadata.set(String(r.id),r));
+          const programIds=[...new Set(programs.filter(r=>!metadata.get(String(r.source_id))?.program?.program_start_date).map(r=>r.program_id).filter(Boolean))];
+          if(programIds.length){
+            const {data:sessions}=await client.from('program_sessions').select('id,program_id,session_date').in('program_id',programIds).order('session_date');
+            (sessions||[]).forEach(s=>{
+              programs.filter(r=>String(r.program_id)===String(s.program_id)).forEach(r=>{
+                const info=metadata.get(String(r.source_id));
+                if(!info||info.session_date)return;
+                if(Array.isArray(r.selected_session_ids)&&r.selected_session_ids.length&&!r.selected_session_ids.some(id=>String(id)===String(s.id)))return;
+                info.session_date=s.session_date;
+              });
+            });
+          }
+        }
+        if(selection===null){
+          openPayment=new URLSearchParams(window.location.search).get('payment');
+          const target=rows.find(r=>r.source_type+'-'+r.source_id===openPayment);
+          const current=String(currentSeason());
+          const hasCurrent=rows.some(r=>paymentSeason(r,metadata)===Number(current));
+          selection=target?(paymentSeason(target,metadata)===null?'unknown':String(paymentSeason(target,metadata))):hasCurrent?current:'all';
+          if(!target)openPayment=null;
+        }
+        renderFamily();
+      }
       onLoad(rows);
       message('');
     }catch(error){root.textContent='Payments could not be loaded.';message(error.message);}
   }
+  root.addEventListener('change',event=>{
+    if(admin||!event.target.matches('[data-payment-season]'))return;
+    rememberFamilyState();
+    selection=event.target.value;
+    openPayment=null;
+    renderFamily();
+    root.querySelector('[data-payment-season]')?.focus();
+  });
   root.addEventListener('submit',async event=>{
     const form=event.target.closest('[data-payment-form]');if(!form)return;
     event.preventDefault();const row=rows[Number(form.dataset.paymentForm)];
