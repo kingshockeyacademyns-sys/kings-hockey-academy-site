@@ -137,6 +137,10 @@ function parentProfileValues(form) {
   return Object.fromEntries(parentProfileFields.map(field => [`profile_${field}`, String(values.get(`profile_${field}`) || '').trim()]));
 }
 
+function profileInitials(first, last) {
+  return [first, last].map(value => Array.from(String(value || '').trim())[0] || '').join('').toUpperCase() || 'K';
+}
+
 async function loadParentProfile() {
   const { data: sessionData } = await client.auth.getSession();
   const userId = sessionData.session?.user?.id;
@@ -155,7 +159,21 @@ async function loadParentProfile() {
     return;
   }
   const line = (label, value) => value ? `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>` : '';
-  parentProfileSummary.innerHTML = `<div class="family-profile-summary-heading"><h2>${escapeHtml(data.first_name)} ${escapeHtml(data.last_name)}</h2><button class="button button-light" data-parent-profile-edit type="button">EDIT ACCOUNT DETAILS</button></div><dl class="family-profile-details">${line('PHONE', data.phone)}${line('STREET & NUMBER', data.street_number)}${line('POST CODE', data.postal_code)}${line('PROVINCE', data.province)}${line('SECOND PARENT / GUARDIAN', [data.second_guardian_first, data.second_guardian_last].filter(Boolean).join(' '))}${line('SECOND PARENT EMAIL', data.second_guardian_email)}${line('SECOND PARENT PHONE', data.second_guardian_phone)}${line('SECOND PARENT ADDRESS', [data.second_guardian_street_number, data.second_guardian_postal_code, data.second_guardian_province].filter(Boolean).join(', '))}${line('EMERGENCY CONTACT', data.emergency_name)}${line('RELATIONSHIP', data.emergency_relationship)}${line('EMERGENCY PHONE', data.emergency_phone)}</dl>`;
+  const email = document.querySelector('[data-parent-email]')?.textContent || '';
+  const second = [data.second_guardian_first, data.second_guardian_last].filter(Boolean).join(' ');
+  parentProfileSummary.innerHTML = `
+    <div class="family-identity-card">
+      <span class="family-identity-initials" aria-hidden="true">${escapeHtml(profileInitials(data.first_name, data.last_name))}</span>
+      <div class="family-identity-name"><p>PRIMARY GUARDIAN</p><h3>${escapeHtml(data.first_name)} ${escapeHtml(data.last_name)}</h3><span>${escapeHtml(email)}</span></div>
+      <button class="family-identity-edit" data-parent-profile-edit type="button">EDIT PROFILE</button>
+    </div>
+    <details class="family-contact-details"><summary>Contact &amp; emergency details <span class="family-payment-chevron" aria-hidden="true"></span></summary>
+      <div class="family-contact-sections">
+        <section><h4>Contact information</h4><dl class="family-profile-details">${line('PHONE', data.phone)}${line('STREET & NUMBER', data.street_number)}${line('POST CODE', data.postal_code)}${line('PROVINCE', data.province)}</dl></section>
+        ${second ? `<section><h4>Second guardian</h4><dl class="family-profile-details">${line('NAME', second)}${line('EMAIL', data.second_guardian_email)}${line('PHONE', data.second_guardian_phone)}${line('ADDRESS', [data.second_guardian_street_number, data.second_guardian_postal_code, data.second_guardian_province].filter(Boolean).join(', '))}</dl></section>` : ''}
+        <section><h4>Emergency contact</h4><dl class="family-profile-details">${line('NAME', data.emergency_name)}${line('RELATIONSHIP', data.emergency_relationship)}${line('PHONE', data.emergency_phone)}</dl></section>
+      </div>
+    </details>`;
 }
 
 async function saveParentProfile(event) {
@@ -193,7 +211,9 @@ function renderChildProfiles(children) {
   }
   childrenList.innerHTML = children.map(child => `
     <article class="parent-child-card">
-      <div class="parent-player-heading"><div><p class="eyebrow dark">SAVED PLAYER</p><h2>${escapeHtml(child.first_name)} ${escapeHtml(child.last_name)}</h2><p class="parent-age-group-label">AGE GROUP <strong>${escapeHtml(ageGroupForBirthDate(child.date_of_birth) || 'Not available')}</strong></p></div><div class="parent-player-actions"><button class="parent-text-button" data-child-details-toggle type="button" aria-expanded="false">VIEW DETAILS</button><button class="parent-text-button" data-child-edit-toggle type="button">EDIT</button><button class="parent-delete-button" type="button" data-child-delete="${escapeHtml(child.id)}">Delete</button></div></div>
+      <div class="family-player-identity"><span class="family-player-initials" aria-hidden="true">${escapeHtml(profileInitials(child.first_name, child.last_name))}</span>
+        <div><h2>${escapeHtml(child.first_name)} ${escapeHtml(child.last_name)}</h2><p class="family-player-age">Age group <strong>${escapeHtml(ageGroupForBirthDate(child.date_of_birth) || 'Not available')}</strong></p></div></div>
+      <div class="parent-player-actions"><button class="parent-text-button" data-child-details-toggle type="button" aria-expanded="false">VIEW DETAILS</button><button class="parent-text-button" data-child-edit-toggle type="button">EDIT</button><button class="parent-delete-button" type="button" data-child-delete="${escapeHtml(child.id)}">Delete</button></div>
       <dl class="parent-player-details" data-child-details hidden><div><dt>DATE OF BIRTH</dt><dd>${escapeHtml(child.date_of_birth)}</dd></div><div><dt>AGE GROUP</dt><dd>${escapeHtml(ageGroupForBirthDate(child.date_of_birth) || 'Not available')}</dd></div><div><dt>STREET & NUMBER</dt><dd>${escapeHtml(child.street_number)}</dd></div><div><dt>POST CODE</dt><dd>${escapeHtml(child.postal_code)}</dd></div><div><dt>PROVINCE</dt><dd>${escapeHtml(child.province)}</dd></div><div class="parent-player-medical"><dt>MEDICAL INFORMATION / ALLERGIES</dt><dd>${escapeHtml(child.medical_information || 'None provided')}</dd></div></dl>
       <form class="parent-account-form" data-child-edit="${escapeHtml(child.id)}" hidden>
         <div class="form-row"><label>First name <b>*</b><input name="first_name" maxlength="80" value="${escapeHtml(child.first_name)}" required></label><label>Last name <b>*</b><input name="last_name" maxlength="80" value="${escapeHtml(child.last_name)}" required></label></div>

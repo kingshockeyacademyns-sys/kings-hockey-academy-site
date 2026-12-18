@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Account Dashboard | Kings Hockey Academy</title>
-  <link rel="stylesheet" href="styles.css?v=family-registrations-1">
+  <link rel="stylesheet" href="styles.css?v=family-account-refresh-1">
 </head>
 <body class="parent-account-page" data-parent-account-page>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
@@ -93,8 +93,8 @@
               <a class="parent-my-team-card" data-dashboard-master hidden href="master-admin.html"><h2>Administrator access</h2><p>Invite administrators and assign or remove their permissions.</p></a>
             </div>
           </section>
-          <section data-family-view="account">
-            <fieldset class="parent-email-preferences"><legend>NEWS &amp; NEW PROGRAM ANNOUNCEMENTS</legend><label><input type="checkbox" data-email-updates><span>Send me academy news and announcements about new programs.</span></label><small>Optional. You can unsubscribe from these messages at any time. Important changes to programs you’re registered in will still be sent.</small></fieldset>
+          <section data-family-view="account" class="family-account-hub">
+            <div class="family-hub-heading"><p class="eyebrow dark">YOUR HOUSEHOLD</p><h2>Family account</h2><p>Manage your contact details, saved players and preferences.</p></div>
             <div class="family-profile-summary" data-parent-profile-summary><p>Loading parent details…</p></div>
             <form class="registration-form parent-account-form parent-contact-profile-form" data-parent-profile hidden>
               <div class="form-title"><span>PARENT / GUARDIAN DETAILS</span><span>USED ON REGISTRATIONS</span></div>
@@ -108,10 +108,10 @@
               <div class="parent-child-actions"><button class="button button-gold" type="submit">SAVE PARENT DETAILS <b>↗</b></button><button class="parent-cancel-button" data-parent-profile-cancel type="button">CANCEL</button></div>
             </form>
             <div class="account-registration-subsection parent-saved-players">
-            <div class="form-title"><span>YOUR PLAYERS</span><span data-child-count>0 SAVED</span></div>
-            <p class="registration-step-intro">Your saved players can be selected on future registration forms. Their age groups are calculated from date of birth and update each July 31.</p>
+            <div class="family-hub-section-heading"><div><p class="eyebrow dark">PLAYER PROFILES</p><h2>Your players</h2><span data-child-count>0 SAVED</span></div>
+              <button class="button button-gold family-add-player" data-child-create-toggle type="button">ADD A PLAYER <b>＋</b></button></div>
+            <p class="family-hub-help">Saved players are ready for future registrations. Age groups update each July 31.</p>
             <div class="parent-children-list" data-parent-children><p>Loading profiles…</p></div>
-            <button class="button button-gold family-add-player" data-child-create-toggle type="button">ADD A PLAYER <b>＋</b></button>
             <form class="registration-form parent-account-form child-profile-form" data-child-create hidden>
               <div class="form-title"><span>ADD A PLAYER</span><span>* REQUIRED</span></div>
               <div class="form-row"><label>First name <b>*</b><input name="first_name" maxlength="80" autocomplete="given-name" required></label><label>Last name <b>*</b><input name="last_name" maxlength="80" autocomplete="family-name" required></label></div>
@@ -122,6 +122,7 @@
               <div class="parent-child-actions"><button class="button button-gold" type="submit">SAVE PLAYER <b>↗</b></button><button class="parent-cancel-button" data-child-create-cancel type="button">CANCEL</button></div>
             </form>
             </div>
+            <fieldset class="parent-email-preferences"><legend>EMAIL PREFERENCES</legend><label><input type="checkbox" data-email-updates><span>Academy news and new program announcements</span></label><small>Optional. You can unsubscribe at any time. Important updates about your registrations will still be sent.</small></fieldset>
           </section>
           <section data-family-view="registrations" hidden>
             <div class="form-title"><span>PLAYER REGISTRATIONS</span><span>PROGRAM HISTORY</span></div>
@@ -150,7 +151,7 @@
   </main>
   <footer class="site-footer"><div class="wrap footer-main"><div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div><div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div><div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a><a class="footer-question" href="contact.html">ASK A GENERAL QUESTION ↗</a></div></div></footer>
   <script>document.getElementById('year').textContent=new Date().getFullYear()</script>
-  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=family-registrations-1"></script>
+  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=family-account-refresh-1"></script>
 <script src="js/navigation.js?v=central-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 </body>
