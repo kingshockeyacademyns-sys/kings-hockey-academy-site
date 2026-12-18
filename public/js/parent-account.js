@@ -268,7 +268,7 @@ function renderRegistrations(registrations, userId, tryouts = []) {
         <ul><li><div><strong>${escapeHtml(t.tryout?.title || 'Tryout')}</strong><span class="parent-registration-state">${status}</span></div>
         <small>Tryout · ${escapeHtml(t.tryout?.team_name || '')}</small>
         ${dates ? `<small>${escapeHtml(dates)}</small>` : ''}
-        ${Number(t.amount_due_cents) > 0 ? '<div class="parent-player-actions"><a href="?view=payments">VIEW PAYMENT DETAILS</a></div>' : ''}
+        ${Number(t.amount_due_cents) > 0 ? '<div class="parent-player-actions"><a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a></div>' : ''}
         </li></ul></section>`;
     }).join(''));
   }
