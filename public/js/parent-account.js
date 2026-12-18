@@ -681,7 +681,26 @@ async function loadEmailPreferences() {
   emailUpdates.disabled = false;
 }
 
-async function syncSession(session) {
+let sessionSyncUserId = undefined;
+let sessionSyncTask = null;
+let sessionSyncComplete = false;
+
+function syncSession(session) {
+  const userId = session?.user?.id || null;
+  if (sessionSyncUserId === userId && (sessionSyncTask || sessionSyncComplete)) return sessionSyncTask || Promise.resolve();
+  sessionSyncUserId = userId;
+  sessionSyncComplete = false;
+  const task = syncSessionState(session).finally(() => {
+    if (sessionSyncTask === task) {
+      sessionSyncTask = null;
+      sessionSyncComplete = true;
+    }
+  });
+  sessionSyncTask = task;
+  return task;
+}
+
+async function syncSessionState(session) {
   authArea.hidden = Boolean(session) || guestInviteNoticeActive;
   accountArea.hidden = !session;
   if (!session) {
@@ -704,32 +723,18 @@ async function syncSession(session) {
   accountContent.hidden = passwordSetupRequired;
   if (passwordSetupRequired) return;
 
-  
-const { data: access, error: accessError } = await client.rpc('kha_my_access');
-const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
-const isFamily = verifiedAccess.has_family_access === true;
-const isMasterAdmin = verifiedAccess.is_master_admin === true;
+  const { data: access, error: accessError } = await client.rpc('kha_my_access');
+  if (sessionSyncUserId !== session.user.id) return;
+  const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
+  const isFamily = verifiedAccess.has_family_access === true;
+  const isMasterAdmin = verifiedAccess.is_master_admin === true;
 
-// Link only guest registrations whose contact email matches this verified family account.
-// The database function independently verifies the email and only claims unlinked rows.
-if (isFamily) {
-  const { data: linkedCount, error: claimError } = await client.rpc('claim_my_unlinked_registrations');
-  if (claimError) {
-    console.error('Could not link guest registrations to the family account:', claimError);
-  } else if (Number(linkedCount) > 0) {
-    showMessage(`${linkedCount} registration${Number(linkedCount) === 1 ? ' has' : 's have'} been linked to your family account. Pending registrations will appear in My Programs after academy approval.`, 'success');
+  if (!accessError && isMasterAdmin) {
+    window.location.replace('admin-dashboard.html');
+    return;
   }
-}
 
-// Master Admin accounts go directly to the administrator dashboard.
-// Only redirect after Supabase has successfully verified Master Admin access.
-if (!accessError && isMasterAdmin) {
-  window.location.replace('admin-dashboard.html');
-  return;
-}
-
-const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
-
+  const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions) ? verifiedAccess.admin_permissions : []);
   document.querySelectorAll('[data-family-nav]').forEach(link => { link.hidden = !isFamily; });
   document.querySelector('[data-dashboard-family]').hidden = !isFamily;
   document.querySelector('[data-dashboard-registrations]').hidden = !isFamily;
@@ -738,6 +743,14 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
   document.querySelectorAll('[data-dashboard-permission]').forEach(link => {
     link.hidden = !isMasterAdmin && !adminPermissions.has(link.dataset.dashboardPermission);
   });
+
+  // A family account can open My Programs without waiting for separate team
+  // assignment checks. Those checks only control the private team-area cards.
+  const dashboardTeams = document.querySelector('[data-dashboard-teams]');
+  if (teamViewLink) teamViewLink.hidden = !isFamily;
+  if (dashboardTeams) dashboardTeams.hidden = !isFamily;
+  if (myTeamsSection) myTeamsSection.hidden = true;
+
   const roleLabels = [];
   if (isFamily) roleLabels.push('Family account');
   if (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length) roleLabels.push('Team staff');
@@ -745,35 +758,67 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
   else if (verifiedAccess.is_admin === true) roleLabels.push('Academy administrator');
   document.querySelector('[data-dashboard-role]').textContent = roleLabels.join(' · ') || 'YOUR ACCOUNT';
   document.querySelector('[data-dashboard-summary]').textContent = accessError
-    ? 'Your account is signed in, but its current access could not be loaded. Refresh this page to try again.'
+    ? 'Your account access could not be checked. Refresh this page to try again.'
     : 'Choose one of the sections below to open the family, team, or academy tools available to your account.';
 
-  // Check actual staff and family team assignments for every signed-in account.
-  // Team access is checked before showing My Programs. Family accounts can also
-  // open it to see approved program registrations.
-  const hasTeamAccess = await loadMyTeams(session.user.id);
-  if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
-  if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
-  document.querySelector('[data-dashboard-teams]').hidden = !(isFamily || hasTeamAccess);
-
-  if (requestedFamilyView === 'teams') {
-    if (isFamily || hasTeamAccess) {
-      setFamilyView('teams');
-    } else {
-      setFamilyView('dashboard');
-      window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
-    }
-  } else if (['account', 'players', 'registrations', 'payments'].includes(requestedFamilyView) && !isFamily) {
+  if (['account', 'players', 'registrations', 'payments'].includes(requestedFamilyView) && !isFamily) {
+    setFamilyView('dashboard');
+    window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
+  } else if (requestedFamilyView === 'teams' && !isFamily) {
     setFamilyView('dashboard');
     window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
   } else {
     setFamilyView(requestedFamilyView);
   }
 
+  // Claim matching guest registrations in the background so the dashboard
+  // and selected tab do not wait for this optional account-linking step.
+  if (isFamily) {
+    void client.rpc('claim_my_unlinked_registrations').then(({ data: linkedCount, error: claimError }) => {
+      if (claimError) {
+        console.error('Could not link guest registrations to the family account:', claimError);
+        return;
+      }
+      if (Number(linkedCount) > 0) {
+        showMessage(`${linkedCount} registration${Number(linkedCount) === 1 ? ' has' : 's have'} been linked to this family account.`, 'success');
+        if (familyView === 'registrations') void loadRegistrations(session.user.id);
+        if (familyView === 'payments') void loadFamilyPayments();
+      }
+    }).catch(error => console.error('Could not link guest registrations to the family account:', error));
+  }
+
+  // Team assignment checks run beside the selected page's data load.
+  const teamTask = loadMyTeams(session.user.id).then(hasTeamAccess => {
+    if (sessionSyncUserId !== session.user.id) return;
+    if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
+    if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
+    if (dashboardTeams) dashboardTeams.hidden = !(isFamily || hasTeamAccess);
+    if (requestedFamilyView === 'teams' && !isFamily) {
+      if (hasTeamAccess) {
+        setFamilyView('teams');
+        window.history.replaceState({}, '', 'parent-account.html?view=teams');
+        void loadApprovedPrograms(session.user.id);
+      } else {
+        setFamilyView('dashboard');
+        window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
+      }
+    }
+  }).catch(error => {
+    if (sessionSyncUserId !== session.user.id) return;
+    console.error('Team access could not be loaded:', error);
+    if (myTeamsSection) myTeamsSection.hidden = true;
+    if (!isFamily) {
+      if (teamViewLink) teamViewLink.hidden = true;
+      if (dashboardTeams) dashboardTeams.hidden = true;
+    }
+  });
+
   if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile(), loadChildren()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
   if (familyView === 'payments') await loadFamilyPayments();
   if (familyView === 'teams') await loadApprovedPrograms(session.user.id);
+  // Preserve access checks for assigned staff while keeping family navigation responsive.
+  if (!isFamily && requestedFamilyView === 'teams') await teamTask;
 }
 
 async function saveChildProfile(event) {
