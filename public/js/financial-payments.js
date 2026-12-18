@@ -22,20 +22,34 @@ function paymentForm(index,admin) {
     (admin?'<label>Admin note<textarea name="note" maxlength="1000"></textarea></label>':'')+
     '<button class="button button-gold" type="submit">'+(admin?'Record confirmed payment':'Report payment')+'</button></form>';
 }
-function card(r,index,admin) {
-  const history=r.payments.length?'<div class="account-table-wrap"><table class="account-table"><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>'+
+function card(r,index,admin,compact=false) {
+  const history=compact&&r.payments.length?'<ul class="family-payment-history">'+r.payments.map(p=>
+    '<li><div><strong>'+money(p.amount_cents)+'</strong><span>'+esc(p.status==='reported'?'Awaiting verification':p.status)+'</span></div>'+
+    '<small>'+esc(p.payment_date)+' · '+esc(method(p.method))+(p.reference?' · '+esc(p.reference):'')+'</small></li>').join('')+'</ul>':
+    r.payments.length?'<div class="account-table-wrap"><table class="account-table"><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>'+
     r.payments.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(method(p.method))+'</td><td>'+money(p.amount_cents)+'</td><td>'+esc(p.status==='reported'?'Awaiting verification':p.status)+'</td><td>'+esc(p.reference||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No payments recorded.</p>';
   const reviews=admin?r.payments.filter(p=>p.status==='reported').map(p=>'<div class="account-campaign-preview"><strong>'+money(p.amount_cents)+' · '+esc(method(p.method))+'</strong><p>Reported '+esc(p.payment_date)+'</p><label>Review note<textarea maxlength="1000" data-note="'+esc(p.id)+'"></textarea></label>'+
     '<button class="button button-gold" data-review="confirm" data-index="'+index+'" data-payment="'+esc(p.id)+'">Confirm</button> <button class="button button-light" data-review="reject" data-index="'+index+'" data-payment="'+esc(p.id)+'">Reject</button></div>').join(''):'';
   const invoice=r.invoice?'<button class="button button-light" data-invoice="'+esc(r.invoice.id)+'">Print invoice</button>':
     admin&&r.source_type==='program'&&r.amount_due_cents>0?'<button class="button button-light" data-issue="'+index+'">Issue invoice</button>':'';
-  return '<section class="account-admin-section"><p class="eyebrow red">'+esc(r.source_type==='tryout'?'TRYOUT':'PROGRAM')+'</p><h2>'+esc(title(r))+'</h2>'+
-    '<p>Player: '+esc(r.player_first+' '+r.player_last)+(admin?' · '+esc(r.guardian_name||r.email):'')+'</p>'+
+  return (compact?'<section class="family-payment-content">':'<section class="account-admin-section"><p class="eyebrow red">'+esc(r.source_type==='tryout'?'TRYOUT':'PROGRAM')+'</p><h2>'+esc(title(r))+'</h2>'+
+    '<p>Player: '+esc(r.player_first+' '+r.player_last)+(admin?' · '+esc(r.guardian_name||r.email):'')+'</p>')+
     (r.payment_status==='cancelled'?'<p>Registration cancelled.</p>':'')+
     (r.refund?'<p>Full refund recorded: '+money(r.refund.amount_cents)+' · '+esc(r.refund.reference)+'</p>':'')+
     '<div class="account-stats">'+[['Amount due',r.amount_due_cents],['Confirmed',r.confirmed_cents],['Outstanding',r.balance_cents],['Awaiting verification',r.reported_cents]].map(([label,value])=>'<article><strong>'+money(value)+'</strong><span>'+label+'</span></article>').join('')+'</div>'+
     (r.invoice?'<p>Invoice '+esc(r.invoice.invoice_number)+'</p>':'')+invoice+
     '<h3>Payment history</h3>'+history+reviews+(r.available_to_report_cents>0?paymentForm(index,admin):'')+'</section>';
+}
+function familyCard(r,index) {
+  const status=({paid:'Paid',partial:'Part paid',unpaid:'Outstanding',amount_to_confirm:'Amount to confirm',cancelled:'Cancelled'})[r.payment_status]||'Payment details';
+  const statusClass=r.payment_status==='paid'?'paid':r.payment_status==='cancelled'?'cancelled':'open';
+  const balance=r.balance_cents===null?'—':money(r.balance_cents);
+  return '<details class="family-payment-item" data-payment-key="'+esc(r.source_type+'-'+r.source_id)+'" name="family-payment">'+
+    '<summary><span class="family-payment-name"><span class="family-payment-type">'+(r.source_type==='tryout'?'Tryout':'Program')+'</span>'+
+    '<strong>'+esc(title(r))+'</strong><small>'+esc([r.player_first,r.player_last].filter(Boolean).join(' '))+'</small></span>'+
+    '<span class="family-payment-balance"><strong>'+balance+'</strong><span>Outstanding</span></span>'+
+    '<span class="family-payment-status '+statusClass+'">'+status+'</span><span class="family-payment-chevron" aria-hidden="true"></span></summary>'+
+    card(r,index,false,true)+'</details>';
 }
 async function printInvoice(client,id,message) {
   const win=window.open('','_blank');
@@ -61,11 +75,14 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   let rows=[];
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
   async function load(){
+    const openKey=root.querySelector('.family-payment-item[open]')?.dataset.paymentKey||
+      (!admin?new URLSearchParams(window.location.search).get('payment'):null);
     root.textContent='Loading payments…';
     try{
       rows=((await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[])
         .filter(r=>r.source_type!=='tryout'||Number(r.amount_due_cents)>0);
-      root.innerHTML=rows.length?rows.map((r,i)=>card(r,i,admin)).join(''):'<p>No linked payments are available yet.</p>';
+      root.innerHTML=rows.length?rows.map((r,i)=>admin?card(r,i,true):familyCard(r,i)).join(''):'<p>No linked payments are available yet.</p>';
+      if(openKey) root.querySelectorAll('.family-payment-item').forEach(item=>{if(item.dataset.paymentKey===openKey)item.open=true;});
       onLoad(rows);
       message('');
     }catch(error){root.textContent='Payments could not be loaded.';message(error.message);}

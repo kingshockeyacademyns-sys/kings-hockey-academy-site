@@ -823,3 +823,42 @@ button.nav-signout[hidden],
 button[data-nav-signout][hidden] {
   display: none !important;
 }
+
+/* Family payment summaries and details */
+.family-payment-item{border:1px solid #ded7c7;background:#fffefa;margin:0 0 10px}
+.family-payment-item>summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto 12px;align-items:center;gap:12px;padding:16px 18px;cursor:pointer;list-style:none}
+.family-payment-item>summary::-webkit-details-marker{display:none}
+.family-payment-item>summary:hover{background:#f6f2e8}
+.family-payment-item>summary:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
+.family-payment-name,.family-payment-balance{display:grid;gap:4px;min-width:0}
+.family-payment-type,.family-payment-balance>span{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#746f63}
+.family-payment-name>strong{font:700 19px/1.15 var(--serif);color:#211d14;overflow-wrap:anywhere}
+.family-payment-name>small{font-size:11px;color:#625b4e}
+.family-payment-balance>strong{font:700 17px/1.1 var(--serif);color:#211d14}
+.family-payment-status{padding:5px 8px;font-size:9px;font-weight:700;background:#f3e7c8;color:#76541b;white-space:nowrap}
+.family-payment-status.paid{background:#e4eee2;color:#315d35}
+.family-payment-status.cancelled{background:#eee9dd;color:#625b4e}
+.family-payment-chevron{width:8px;height:8px;border-right:2px solid #8d6722;border-bottom:2px solid #8d6722;transform:rotate(45deg);margin-top:-4px}
+.family-payment-item[open] .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.family-payment-content{padding:18px;border-top:1px solid #e2dccd;background:#f8f6ef}
+.family-payment-content .account-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.family-payment-content .account-stats article{padding:10px 12px;gap:4px}
+.family-payment-content .account-stats strong{font-size:19px}
+.family-payment-content p,.family-payment-content h3{margin:12px 0 8px}
+.family-payment-content h3{font:700 16px var(--serif)}
+.family-payment-history{list-style:none;margin:0;padding:0;border-top:1px solid #e2dccd}
+.family-payment-history li{padding:9px 0;border-bottom:1px solid #e2dccd}
+.family-payment-history li>div{display:flex;justify-content:space-between;gap:10px;font-size:11px}
+.family-payment-history li span{text-transform:capitalize;color:#625b4e}
+.family-payment-history small{display:block;margin-top:3px;color:#746f63;font-size:10px;overflow-wrap:anywhere}
+.family-payment-content .account-campaign-form{margin-top:16px}
+.family-payment-content .account-campaign-form .form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.family-payment-content .account-campaign-form select{display:block;width:100%;margin-top:7px;border:1px solid #ddd7c9;background:#fff;padding:11px 12px;font:12px/1.5 var(--sans);color:var(--black)}
+@media(max-width:620px){
+  .family-payment-item>summary{grid-template-columns:minmax(0,1fr) auto 12px;gap:8px;padding:12px}
+  .family-payment-name{grid-row:span 2}
+  .family-payment-status{grid-column:2;grid-row:2;justify-self:start}
+  .family-payment-chevron{grid-column:3;grid-row:1 / span 2}
+  .family-payment-content{padding:12px}
+  .family-payment-content .account-campaign-form .form-row{grid-template-columns:1fr}
+}

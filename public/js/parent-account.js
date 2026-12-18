@@ -1,4 +1,4 @@
-import { mountPayments } from './financial-payments.js?v=tryout-age-2';
+import { mountPayments } from './financial-payments.js?v=compact-payments-1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
 
@@ -255,7 +255,7 @@ function renderRegistrations(registrations, userId, tryouts = [], paymentRecords
     const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
     const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
     const hasPaymentDetails = paymentRecords.some(row => row.source_type === 'program' && String(row.source_id) === String(registration.id));
-    const paymentLink = hasPaymentDetails ? '<a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a>' : '';
+    const paymentLink = hasPaymentDetails ? `<a class="parent-cancel-button" href="?view=payments&amp;payment=program-${encodeURIComponent(registration.id)}">VIEW PAYMENT DETAILS</a>` : '';
     return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${paymentLink}${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
@@ -271,7 +271,7 @@ function renderRegistrations(registrations, userId, tryouts = [], paymentRecords
         <small>Tryout · ${escapeHtml(t.tryout?.team_name || '')}</small>
         ${dates ? `<small>${escapeHtml(dates)}</small>` : ''}
         <div class="parent-player-actions">
-          ${Number(t.amount_due_cents) > 0 ? '<a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a>' : ''}
+          ${Number(t.amount_due_cents) > 0 ? `<a class="parent-cancel-button" href="?view=payments&amp;payment=tryout-${encodeURIComponent(t.id)}">VIEW PAYMENT DETAILS</a>` : ''}
           ${t.registration_status === 'active' ? `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-tryout-delete="${escapeHtml(t.id)}">DELETE REGISTRATION</button>` : ''}
         </div>
         </li></ul></section>`;
