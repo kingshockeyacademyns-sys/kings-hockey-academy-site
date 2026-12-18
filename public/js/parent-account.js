@@ -1,4 +1,4 @@
-import { mountPayments } from './financial-payments.js?v=family-dashboard-1';
+import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=family-registrations-1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
 
@@ -229,54 +229,103 @@ function renderChildProfiles(children) {
   childrenList.querySelectorAll('[data-child-edit-cancel]').forEach(button => button.addEventListener('click', () => { button.closest('[data-child-edit]').hidden = true; }));
 }
 
-function renderRegistrations(registrations, userId, tryouts = [], paymentRecords = []) {
+let registrationSeasonSelection = null;
+
+function registrationSeason(row, type, sessionDates) {
+  if (type === 'tryout') {
+    const dates = (Array.isArray(row.sessions_snapshot) ? row.sessions_snapshot : []).map(s => s.session_date).filter(Boolean).sort();
+    return seasonForDate(dates[0]);
+  }
+  const program = Array.isArray(row.program) ? row.program[0] : row.program;
+  const session = seasonForDate(sessionDates.get(String(row.id)));
+  if (session !== null) return session;
+  const start = seasonForDate(program?.program_start_date);
+  if (start !== null) return start;
+  const match = String(program?.season || '').match(/\b(20\d{2})\s*[-–/]\s*(20\d{2}|\d{2})\b/);
+  return match ? Number(match[1]) : null;
+}
+
+function registrationEntry(row, type) {
+  const program = Array.isArray(row.program) ? row.program[0] : row.program;
+  let title, status, facts, actions;
+  if (type === 'program') {
+    title = program?.title || row.program_type || 'Program';
+    status = row.admin_approved ? 'Approved' : 'Pending admin approval';
+    const selected = Array.isArray(row.selected_session_ids) ? row.selected_session_ids : null;
+    const start = program?.program_start_date ? 'Starts ' + new Date(program.program_start_date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+    const count = selected ? selected.length + ' selected session' + (selected.length === 1 ? '' : 's') : program?.session_count ? program.session_count + ' sessions' : '';
+    const fee = Number(String(program?.fee ?? '').replace(/,/g, ''));
+    const sessionPrice = Number(program?.session_count) > 0 && Number.isFinite(fee) && program?.fee
+      ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(fee / Number(program.session_count)) : '';
+    const availability = program?.single_session_available && !selected
+      ? 'Single sessions available' + (sessionPrice ? ' · ' + sessionPrice + ' per session' : ' · Contact the academy for the per-session price') : '';
+    facts = [program?.season, program?.dates, start, program?.session_schedule, count, availability, program?.location, program?.age_groups, program?.fee].filter(Boolean);
+    actions = (paymentRecordsForRegistration.has(String(row.id)) ? '<a class="parent-cancel-button" href="?view=payments&amp;payment=program-' + encodeURIComponent(row.id) + '">VIEW PAYMENT DETAILS</a>' : '') +
+      '<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="' + escapeHtml(row.id) + '">DELETE REGISTRATION</button>';
+  } else {
+    title = row.tryout?.title || 'Tryout';
+    status = row.registration_status === 'cancelled' ? 'Cancelled' : 'Registered';
+    const schedule = Array.isArray(row.sessions_snapshot) ? row.sessions_snapshot : [];
+    facts = [row.tryout?.team_name, ...schedule.map(s => [s.session_title, s.session_date, s.location].filter(Boolean).join(' · '))].filter(Boolean);
+    actions = (Number(row.amount_due_cents) > 0 ? '<a class="parent-cancel-button" href="?view=payments&amp;payment=tryout-' + encodeURIComponent(row.id) + '">VIEW PAYMENT DETAILS</a>' : '') +
+      (row.registration_status === 'active' ? '<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-tryout-delete="' + escapeHtml(row.id) + '">DELETE REGISTRATION</button>' : '');
+  }
+  return '<details class="family-registration-item"><summary><span class="family-payment-name"><span class="family-payment-type">' +
+    (type === 'program' ? 'Program' : 'Tryout') + '</span><strong>' + escapeHtml(title) + '</strong></span>' +
+    '<span class="parent-registration-state">' + escapeHtml(status) + '</span><span class="family-payment-chevron" aria-hidden="true"></span></summary>' +
+    '<div class="family-registration-detail">' + (facts.length ? facts.map(f => '<p>' + escapeHtml(f) + '</p>').join('') : '') +
+    '<div class="parent-player-actions">' + actions + '</div></div></details>';
+}
+
+let paymentRecordsForRegistration = new Set();
+
+function renderRegistrations(registrations, userId, tryouts = [], paymentRecords = [], sessionDates = new Map()) {
   if (!registrations.length && !tryouts.length) {
     registrationsList.innerHTML = '<p class="parent-empty-state">No registrations are linked to your family account yet. Sign in before submitting a registration to see it here.</p>';
     return;
   }
+  paymentRecordsForRegistration = new Set(paymentRecords.filter(r => r.source_type === 'program').map(r => String(r.source_id)));
+  const entries = [...registrations.map(row => ({ row, type: 'program' })), ...tryouts.map(row => ({ row, type: 'tryout' }))]
+    .map(entry => ({ ...entry, season: registrationSeason(entry.row, entry.type, sessionDates) }));
+  const current = currentSeason();
+  const years = [...new Set(entries.map(e => e.season).filter(y => y !== null).concat(current))].sort((a, b) => b - a);
+  const unknown = entries.some(e => e.season === null);
+  if (registrationSeasonSelection === null) registrationSeasonSelection = entries.some(e => e.season === current) ? String(current) : 'all';
+  const openPlayers = new Set([...registrationsList.querySelectorAll('.family-registration-group[open]')].map(el => el.dataset.playerKey));
+  const options = years.map(y => '<option value="' + y + '"' + (String(y) === registrationSeasonSelection ? ' selected' : '') + '>' + seasonLabel(y) + (y === current ? ' · Current' : '') + '</option>').join('') +
+    (unknown ? '<option value="unknown"' + (registrationSeasonSelection === 'unknown' ? ' selected' : '') + '>Season not set</option>' : '') +
+    '<option value="all"' + (registrationSeasonSelection === 'all' ? ' selected' : '') + '>All seasons</option>';
+  const visible = entries.filter(e => registrationSeasonSelection === 'all' || (registrationSeasonSelection === 'unknown' ? e.season === null : e.season === Number(registrationSeasonSelection)));
   const players = new Map();
-  registrations.forEach(registration => {
-    const key = `${registration.player_first.toLowerCase()}|${registration.player_last.toLowerCase()}|${registration.date_of_birth || ''}`;
-    if (!players.has(key)) players.set(key, { first: registration.player_first, last: registration.player_last, registrations: [] });
-    players.get(key).registrations.push(registration);
+  visible.forEach(entry => {
+    const row = entry.row;
+    const name = [row.player_first, row.player_last].map(v => String(v || '').trim().toLowerCase()).join('|');
+    const key = row.date_of_birth ? name + '|' + row.date_of_birth : entry.type + '-' + row.id;
+    if (!players.has(key)) players.set(key, []);
+    players.get(key).push(entry);
   });
-  registrationsList.innerHTML = [...players.values()].map(player => `<section class="parent-registration-player"><h2>${escapeHtml(player.first)} ${escapeHtml(player.last)}</h2><p class="parent-age-group-label">AGE GROUP <strong>${escapeHtml(ageGroupForBirthDate(player.registrations[0]?.date_of_birth) || 'Not available')}</strong></p><ul>${player.registrations.map(registration => {
-    const program = Array.isArray(registration.program) ? registration.program[0] : registration.program;
-    const title = program?.title || registration.program_type;
-    const selectedSessionIds = Array.isArray(registration.selected_session_ids) ? registration.selected_session_ids : null;
-    const sessionPrice = program?.single_session_available && Number(program?.session_count) > 0 && Number.isFinite(Number(String(program?.fee ?? '').replace(/,/g, '')))
-      ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Math.round((Number(String(program.fee).replace(/,/g, '')) / Number(program.session_count) + Number.EPSILON) * 100) / 100)
-      : null;
-    const startDate = program?.program_start_date ? `Starts ${new Date(`${program.program_start_date}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : '';
-    const sessionCountFact = selectedSessionIds
-      ? `${selectedSessionIds.length} selected session${selectedSessionIds.length === 1 ? '' : 's'}`
-      : (program?.session_count ? `${program.session_count} sessions` : '');
-    const facts = [program?.season, program?.dates, startDate, program?.session_schedule, sessionCountFact, program?.single_session_available && !selectedSessionIds ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
-    const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
-    const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
-    const hasPaymentDetails = paymentRecords.some(row => row.source_type === 'program' && String(row.source_id) === String(registration.id));
-    const paymentLink = hasPaymentDetails ? `<a class="parent-cancel-button" href="?view=payments&amp;payment=program-${encodeURIComponent(registration.id)}">VIEW PAYMENT DETAILS</a>` : '';
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${paymentLink}${deleteButton}</div></li>`;
-  }).join('')}</ul></section>`).join('');
+  const groups = [...players].sort((a, b) => String(a[1][0].row.player_last || '').localeCompare(String(b[1][0].row.player_last || '')) ||
+    String(a[1][0].row.player_first || '').localeCompare(String(b[1][0].row.player_first || ''))).map(([key, items]) => {
+    const player = items[0].row;
+    const seasons = new Map();
+    items.forEach(e => { if (!seasons.has(e.season)) seasons.set(e.season, []); seasons.get(e.season).push(e); });
+    const sections = [...seasons].sort((a, b) => (b[0] ?? -1) - (a[0] ?? -1)).map(([year, list]) =>
+      '<section class="family-registration-season"><h3>' + seasonLabel(year) + '</h3>' +
+      list.map(e => registrationEntry(e.row, e.type)).join('') + '</section>').join('');
+    return '<details class="family-registration-group" data-player-key="' + escapeHtml(key) + '"' + (openPlayers.has(key) ? ' open' : '') + '>' +
+      '<summary><span><strong>' + escapeHtml([player.player_first, player.player_last].filter(Boolean).join(' ')) + '</strong><small>' +
+      escapeHtml(ageGroupForBirthDate(player.date_of_birth) || 'Age group unavailable') + ' · ' + items.length + ' registration' + (items.length === 1 ? '' : 's') +
+      '</small></span><span class="family-payment-chevron" aria-hidden="true"></span></summary><div class="family-registration-content">' + sections + '</div></details>';
+  }).join('');
+  registrationsList.innerHTML = '<label class="family-payment-filter">Season<select data-registration-season>' + options + '</select></label>' +
+    (unknown && registrationSeasonSelection !== 'all' && registrationSeasonSelection !== 'unknown' ? '<p class="family-payment-note">Some registrations have no season set. Choose All seasons to see them.</p>' : '') +
+    (groups || '<p class="parent-empty-state">No registrations for this season. Select another season to view older records.</p>');
+  registrationsList.querySelector('[data-registration-season]').addEventListener('change', event => {
+    registrationSeasonSelection = event.target.value;
+    renderRegistrations(registrations, userId, tryouts, paymentRecords, sessionDates);
+    registrationsList.querySelector('[data-registration-season]')?.focus();
+  });
 
-  if (tryouts.length) {
-    registrationsList.insertAdjacentHTML('beforeend', tryouts.map(t => {
-      const schedule = Array.isArray(t.sessions_snapshot) ? t.sessions_snapshot : [];
-      const dates = schedule.map(s => [s.session_title, s.session_date, s.location].filter(Boolean).join(' · ')).join(' | ');
-      const status = t.registration_status === 'cancelled' ? 'Cancelled' : 'Registered';
-      return `<section class="parent-registration-player">
-        <h2>${escapeHtml(t.player_first)} ${escapeHtml(t.player_last)}</h2>
-        <p class="parent-age-group-label">AGE GROUP <strong>${escapeHtml(t.age_group)}</strong></p>
-        <ul><li><div><strong>${escapeHtml(t.tryout?.title || 'Tryout')}</strong><span class="parent-registration-state">${status}</span></div>
-        <small>Tryout · ${escapeHtml(t.tryout?.team_name || '')}</small>
-        ${dates ? `<small>${escapeHtml(dates)}</small>` : ''}
-        <div class="parent-player-actions">
-          ${Number(t.amount_due_cents) > 0 ? `<a class="parent-cancel-button" href="?view=payments&amp;payment=tryout-${encodeURIComponent(t.id)}">VIEW PAYMENT DETAILS</a>` : ''}
-          ${t.registration_status === 'active' ? `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-tryout-delete="${escapeHtml(t.id)}">DELETE REGISTRATION</button>` : ''}
-        </div>
-        </li></ul></section>`;
-    }).join(''));
-  }
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
   const tryoutsById = new Map(tryouts.map(tryout => [String(tryout.id), tryout]));
   registrationsList.querySelectorAll('[data-tryout-delete]').forEach(button => {
@@ -626,7 +675,21 @@ async function loadRegistrations(userId) {
   });
   const paymentRecords = paymentData?.registrations || [];
   const tryouts = paymentRecords.filter(r => r.source_type === 'tryout' && r.registration_status === 'active');
-  renderRegistrations(data || [], userId, tryouts, paymentRecords);
+  const sessionDates = new Map();
+  const missingStart = (data || []).filter(r => {
+    const program = Array.isArray(r.program) ? r.program[0] : r.program;
+    return !program?.program_start_date && r.program_id;
+  });
+  if (missingStart.length) {
+    const { data: sessions } = await client.from('program_sessions').select('id,program_id,session_date')
+      .in('program_id', [...new Set(missingStart.map(r => r.program_id))]).order('session_date');
+    (sessions || []).forEach(session => missingStart.forEach(registration => {
+      if (String(registration.program_id) !== String(session.program_id) || sessionDates.has(String(registration.id))) return;
+      if (registration.selected_session_ids?.length && !registration.selected_session_ids.some(id => String(id) === String(session.id))) return;
+      sessionDates.set(String(registration.id), session.session_date);
+    }));
+  }
+  renderRegistrations(data || [], userId, tryouts, paymentRecords, sessionDates);
   if (tryoutError || paymentData?.error) {
     registrationsList.insertAdjacentHTML('beforeend', '<p class="parent-empty-state">Tryout registrations could not be loaded. Please refresh to try again.</p>');
   }
@@ -1135,8 +1198,3 @@ if (authQueryParams.get('password-reset') === 'success') {
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
 }
 prepareGuestRegistrationAccount();
-
-
-
-
-

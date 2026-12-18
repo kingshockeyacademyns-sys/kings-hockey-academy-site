@@ -52,18 +52,18 @@ function familyCard(r,index) {
     card(r,index,false,true)+'</details>';
 }
 // Hockey seasons begin at the academy's July 31 cutoff.
-function seasonForDate(value) {
+export function seasonForDate(value) {
   const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value||''));
   if(!match)return null;
   const year=Number(match[1]), month=Number(match[2]), day=Number(match[3]);
   if(month<1||month>12||day<1||day>31)return null;
   return month>7||(month===7&&day>=31)?year:year-1;
 }
-function currentSeason() {
+export function currentSeason() {
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
   return seasonForDate(parts.year+'-'+parts.month+'-'+parts.day);
 }
-const seasonLabel=year=>year===null?'Season not set':year+'–'+(year+1);
+export const seasonLabel=year=>year===null?'Season not set':year+'–'+(year+1);
 function paymentSeason(row,metadata) {
   if(row.source_type==='tryout') {
     const dates=(Array.isArray(row.sessions_snapshot)?row.sessions_snapshot:[]).map(s=>s.session_date).filter(Boolean).sort();

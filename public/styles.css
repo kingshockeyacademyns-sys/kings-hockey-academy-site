@@ -895,3 +895,27 @@ button[data-nav-signout][hidden] {
   .family-payment-player-content{padding:0 8px 8px}
   .family-payment-season .family-payment-item>summary{padding:9px}
 }
+
+/* Family registration groups */
+.family-registration-group{border:1px solid #ded7c7;background:#fffefa;margin:0 0 10px}
+.family-registration-group>summary,.family-registration-item>summary{display:grid;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.family-registration-group>summary{grid-template-columns:minmax(0,1fr) 12px;padding:16px 18px}
+.family-registration-group>summary::-webkit-details-marker,.family-registration-item>summary::-webkit-details-marker{display:none}
+.family-registration-group>summary:hover,.family-registration-item>summary:hover{background:#f6f2e8}
+.family-registration-group>summary:focus-visible,.family-registration-item>summary:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
+.family-registration-group>summary>span:first-child{display:grid;gap:4px;min-width:0}
+.family-registration-group>summary strong{font:700 20px/1.15 var(--serif);color:#211d14;overflow-wrap:anywhere}
+.family-registration-group>summary small{font-size:10px;color:#746f63}
+.family-registration-group[open]>summary .family-payment-chevron,.family-registration-item[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.family-registration-content{padding:0 14px 12px;border-top:1px solid #e2dccd;background:#f8f6ef}
+.family-registration-season>h3{margin:14px 0 9px;color:#80601f;font:700 10px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.family-registration-item{border:1px solid #ded7c7;background:#fffefa;margin:0 0 8px}
+.family-registration-item>summary{grid-template-columns:minmax(0,1fr) auto 12px;padding:11px 12px}
+.family-registration-item .family-payment-name>strong{font-size:16px}
+.family-registration-detail{border-top:1px solid #e2dccd;padding:10px 12px}
+.family-registration-detail p{margin:3px 0;color:#625b4e;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:620px){
+  .family-registration-group>summary{padding:12px}
+  .family-registration-content{padding:0 8px 8px}
+  .family-registration-item>summary{gap:7px;padding:9px}
+}
