@@ -29,7 +29,7 @@ const programList = document.querySelector('[data-parent-programs]');
 const passwordSetup = document.querySelector('[data-parent-set-password]');
 const rolePasswordSetup = document.querySelector('[data-role-set-password]');
 const accountContent = document.querySelector('[data-parent-account-content]');
-const allowedViews = new Set(['dashboard', 'account', 'players', 'registrations', 'teams']);
+const allowedViews = new Set(['dashboard', 'account', 'players', 'registrations', 'payments', 'teams']);
 const activeView = new URLSearchParams(window.location.search).get('view');
 let requestedFamilyView = allowedViews.has(activeView) ? activeView : 'dashboard';
 // Keep old bookmarks working after Players is combined into Family Account.
@@ -97,6 +97,82 @@ function showMessage(text, kind = 'error') {
   messageBox.className = `alert ${kind}`;
   messageBox.hidden = !text;
 }
+
+const paymentList = document.querySelector('[data-parent-payment-list]');
+const paymentMessage = document.querySelector('[data-parent-payment-message]');
+const paymentMoney = cents => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(cents || 0) / 100);
+const paymentMethodLabel = method => ({ etransfer: 'E-transfer', cash: 'Cash', cheque: 'Cheque' }[method] || method);
+const paymentEscape = value => escapeHtml(value);
+
+function showPaymentMessage(text, kind = 'error') {
+  if (!paymentMessage) return;
+  paymentMessage.textContent = text;
+  paymentMessage.className = `alert ${kind}`;
+  paymentMessage.hidden = !text;
+}
+
+async function invokePayment(body) {
+  const { data, error } = await client.functions.invoke('manage-registration-payments', { body });
+  if (error || data?.error) {
+    let detail = data?.error;
+    if (!detail && error?.context) {
+      try {
+        const response = typeof error.context.clone === 'function' ? error.context.clone() : error.context;
+        const payload = typeof response.json === 'function' ? await response.json() : null;
+        detail = payload?.error || payload?.message;
+      } catch { /* Fall back to the Edge Function client message. */ }
+    }
+    throw new Error(detail || error?.message || 'The payment action failed.');
+  }
+  return data;
+}
+
+async function loadFamilyPayments() {
+  if (!paymentList) return;
+  paymentList.innerHTML = '<p>Loading payment records…</p>';
+  try {
+    const data = await invokePayment({ action: 'parent_list' });
+    const registrations = data.registrations || [];
+    if (!registrations.length) {
+      paymentList.innerHTML = '<p class="parent-empty-state">No approved program registrations are linked to this family account yet.</p>';
+      showPaymentMessage('');
+      return;
+    }
+    paymentList.innerHTML = registrations.map(registration => {
+      const program = registration.program || {};
+      const status = registration.payment_status === 'paid' ? 'PAID' : registration.payment_status === 'partial' ? 'PARTIAL' : registration.payment_status === 'amount_to_confirm' ? 'AMOUNT BEING CONFIRMED' : 'UNPAID';
+      const due = registration.amount_due_cents === null ? 'Being confirmed' : paymentMoney(registration.amount_due_cents);
+      const balance = registration.balance_cents === null ? 'Being confirmed' : paymentMoney(registration.balance_cents);
+      const payments = registration.payments.length
+        ? `<div class="account-table-wrap"><table class="account-table"><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>${registration.payments.map(payment => `<tr><td>${paymentEscape(payment.payment_date)}</td><td>${paymentEscape(paymentMethodLabel(payment.method))}</td><td>${paymentMoney(payment.amount_cents)}</td><td>${paymentEscape(payment.status === 'reported' ? 'Awaiting verification' : payment.status)}</td><td>${paymentEscape(payment.reference || '—')}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="account-admin-note">No payments have been reported or recorded.</p>';
+      const pending = registration.reported_cents > 0 ? `<p class="account-audience-count"><strong>${paymentMoney(registration.reported_cents)}</strong> awaiting academy verification. This amount is not included in the confirmed total.</p>` : '';
+      const canReport = registration.amount_due_cents !== null && registration.balance_cents > registration.reported_cents;
+      const reportForm = canReport ? `<form class="account-campaign-form" data-report-payment="${paymentEscape(registration.id)}"><div class="form-row"><label>Amount paid (CAD)<input name="amount" type="number" min="0.01" max="100000" step="0.01" required></label><label>Payment method<select name="method" required><option value="etransfer">E-transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label><label>Date paid<input name="payment_date" type="date" value="${new Date().toISOString().slice(0, 10)}" required></label><label>Reference (optional)<input name="reference" maxlength="160" placeholder="Transfer note or cheque number"></label></div><button class="button button-gold" type="submit">REPORT PAYMENT <b>↗</b></button><small class="form-security">The academy will verify receipt before updating your confirmed balance.</small></form>` : '';
+      const rejected = registration.payments.filter(payment => payment.status === 'rejected' && payment.admin_note).map(payment => `<p class="account-admin-note">Payment report on ${paymentEscape(payment.payment_date)}: ${paymentEscape(payment.admin_note)}</p>`).join('');
+      return `<section class="account-admin-section"><div class="account-admin-section-heading"><div><p class="eyebrow red">${paymentEscape(program.season || 'PROGRAM REGISTRATION')}</p><h2>${paymentEscape(program.title || registration.program_type)}</h2><p class="account-admin-note">Player: ${paymentEscape(registration.player_first)} ${paymentEscape(registration.player_last)} · ${paymentEscape(status)}</p></div></div><div class="account-stats"><article><strong>${due}</strong><span>AMOUNT DUE</span></article><article><strong>${paymentMoney(registration.confirmed_cents)}</strong><span>CONFIRMED PAID</span></article><article><strong>${balance}</strong><span>REMAINING BALANCE</span></article></div>${pending}${rejected}<div class="pending-registration-heading"><h3>PAYMENT HISTORY</h3></div>${payments}${reportForm}</section>`;
+    }).join('');
+    showPaymentMessage('');
+  } catch (error) {
+    paymentList.innerHTML = '<p class="parent-empty-state">Your payment records could not be loaded.</p>';
+    showPaymentMessage(error.message);
+  }
+}
+
+paymentList?.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-report-payment]');
+  if (!form) return;
+  event.preventDefault();
+  const amount = Number(form.elements.amount.value);
+  if (!Number.isFinite(amount) || amount <= 0) { showPaymentMessage('Enter a payment amount greater than zero.'); return; }
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    await invokePayment({ action: 'report_payment', registration_id: Number(form.dataset.reportPayment), amount_cents: Math.round(amount * 100), method: form.elements.method.value, payment_date: form.elements.payment_date.value, reference: form.elements.reference.value.trim() });
+    await loadFamilyPayments();
+    showPaymentMessage('Payment report submitted. It will reduce your balance after the academy verifies receipt.', 'success');
+  } catch (error) { submit.disabled = false; showPaymentMessage(error.message); }
+});
 
 function showAuthMode(mode) {
   document.querySelector('[data-parent-signin]').hidden = mode !== 'signin';
@@ -680,7 +756,7 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
       setFamilyView('dashboard');
       window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
     }
-  } else if (['account', 'players', 'registrations'].includes(requestedFamilyView) && !isFamily) {
+  } else if (['account', 'players', 'registrations', 'payments'].includes(requestedFamilyView) && !isFamily) {
     setFamilyView('dashboard');
     window.history.replaceState({}, '', 'parent-account.html?view=dashboard');
   } else {
@@ -689,6 +765,7 @@ const adminPermissions = new Set(Array.isArray(verifiedAccess.admin_permissions)
 
   if (familyView === 'account') await Promise.all([loadEmailPreferences(), loadParentProfile(), loadChildren()]);
   if (familyView === 'registrations') await loadRegistrations(session.user.id);
+  if (familyView === 'payments') await loadFamilyPayments();
   if (familyView === 'teams') await loadApprovedPrograms(session.user.id);
 }
 
