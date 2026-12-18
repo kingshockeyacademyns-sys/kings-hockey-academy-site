@@ -13,7 +13,7 @@
     <section class="page-hero registration-hero no-hero-logo wrap"><p class="eyebrow"><span></span> KINGS HOCKEY ACADEMY · ACCOUNT</p><h1>YOUR<br><em>DASHBOARD.</em></h1><p class="lead">One account for family services, assigned team work, and academy administration.</p><span class="hero-vertical">ACCOUNT DASHBOARD</span></section>
     <section class="parent-account-main"><div class="wrap parent-account-layout">
       <aside class="registration-aside"><p class="eyebrow dark"><span></span> ONE ACADEMY ACCOUNT</p><h2>ONE PLACE.<br><em>YOUR ACCESS.</em></h2><p>Sign in to reach the family, team, and academy tools assigned to your account.</p><div class="reg-note"><strong>Your information stays private</strong><br>Family profiles and team information are protected by your account’s database permissions.</div></aside>
-      <div class="parent-account-panel">
+      <div class="parent-account-panel" style="min-width:0;max-width:100%;box-sizing:border-box">
         <div class="alert" data-parent-message hidden role="status"></div>
         <section data-parent-auth>
           <form class="registration-form parent-account-form" data-parent-signin>
@@ -81,6 +81,7 @@
               <a class="parent-my-team-card" data-dashboard-family hidden href="?view=account"><h2>Family account</h2><p>Manage family details, saved players and registrations.</p></a>
               <a class="parent-my-team-card" data-dashboard-teams hidden href="?view=teams"><h2>My Programs</h2><p>See your programs and the team areas assigned to your account.</p></a>
               <a class="parent-my-team-card" data-dashboard-registrations hidden href="?view=registrations"><h2>Registrations</h2><p>Review the programs your players are registered in.</p></a>
+              <a class="parent-my-team-card" data-dashboard-payments hidden href="?view=payments"><h2>Payments</h2><p>View registration balances, report payments, and download invoices.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="programs.manage" hidden href="admin-programs.html"><h2>Programs</h2><p>Open program tools allowed by your administrator permissions.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="registrations.view" hidden href="admin-dashboard.html"><h2>Registrations</h2><p>Review registration submissions and program history.</p></a>
               <a class="parent-my-team-card" data-dashboard-permission="rosters.view" hidden href="admin-teams.html"><h2>Teams and rosters</h2><p>Open roster tools for the academy.</p></a>
@@ -127,11 +128,11 @@
             <p class="registration-step-intro">See the programs each player is registered in, including programs that have finished. Programs removed by the academy are not shown here.</p>
             <div class="parent-registrations-list" data-parent-registrations><p>Loading registrations…</p></div>
           </section>
-          <section data-family-view="payments" hidden>
+          <section data-family-view="payments" style="min-width:0;max-width:100%;box-sizing:border-box" hidden>
             <div class="form-title"><span>FAMILY PAYMENTS</span><span>REGISTRATION BALANCES</span></div>
             <p class="registration-step-intro">View your payment history and report e-transfer, cash, or cheque payments. Reports stay pending until the academy confirms receipt. E-transfer: <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>.</p>
             <div class="alert" data-parent-payment-message hidden role="status"></div>
-            <div data-parent-payment-list><p>Loading payment records…</p></div>
+            <div data-parent-payment-list style="min-width:0;max-width:100%;box-sizing:border-box"><p>Loading payment records…</p></div>
           </section>
           <section data-family-view="teams" hidden>
             <div class="form-title"><span>MY PROGRAMS</span><span>PROGRAM SCHEDULE</span></div>
