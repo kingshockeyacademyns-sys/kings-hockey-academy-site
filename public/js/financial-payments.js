@@ -63,7 +63,8 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   async function load(){
     root.textContent='Loading payments…';
     try{
-      rows=(await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[];
+      rows=((await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[])
+        .filter(r=>r.source_type!=='tryout'||Number(r.amount_due_cents)>0);
       root.innerHTML=rows.length?rows.map((r,i)=>card(r,i,admin)).join(''):'<p>No linked payments are available yet.</p>';
       onLoad(rows);
       message('');

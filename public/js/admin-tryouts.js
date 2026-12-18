@@ -22,7 +22,7 @@ function buildForm() {
     Object.entries(teams).map(([slug,name])=>'<option value="'+slug+'">'+name+'</option>').join('')+'</select></label>'+
     field('Title','title','text','required maxlength="140"')+
     '<label class="wide">Description<textarea name="description" maxlength="2000" rows="3"></textarea></label>'+
-    '<div class="wide"><strong>Age groups</strong><div class="tryout-checks">'+['U9','U11','U13','U15'].map(age=>'<label><input type="checkbox" name="age_groups" value="'+age+'"> '+age+'</label>').join('')+'</div></div></div></section>'+
+    '<label>Age group<select name="age_group" required><option value="">Choose one age group</option>'+['U9','U11','U13','U15'].map(age=>'<option value="'+age+'">'+age+'</option>').join('')+'</select></label></div></section>'+
     '<section class="wide tryout-step-panel" data-wizard-step="1" hidden><h3>Schedule</h3><p>Families register for the full programme.</p><div data-session-list></div><button type="button" data-add-session>Add session</button>'+
     '<label data-amendment hidden>Reason for schedule amendment<textarea name="amendment" maxlength="1000" rows="3"></textarea><small>Existing registration snapshots stay unchanged. Notify affected families of schedule changes.</small></label></section>'+
     '<section class="wide tryout-step-panel" data-wizard-step="2" hidden><h3>Fee and payment</h3><p>One fee covers the complete tryout programme.</p>'+
@@ -76,7 +76,6 @@ function drawStep() {
 function validateStep() {
   const panel=form.querySelector('[data-wizard-step="'+step+'"]');
   for(const input of panel.querySelectorAll('input,select,textarea')) if(!input.reportValidity()) return false;
-  if(step===0&&!form.querySelector('[name="age_groups"]:checked')) {notice('Choose at least one age group.');return false;}
   if(step===1) {
     if(!form.querySelector('[data-session]')) {notice('Add at least one session.');return false;}
     for(const node of form.querySelectorAll('[data-session]')) {
@@ -92,7 +91,7 @@ function details() {
   const fd=new FormData(form),slug=teamScope||fd.get('team_slug');
   const due=fd.get('payment_due_at');
   return {team_slug:slug,team_name:teams[slug],title:String(fd.get('title')||'').trim(),
-    description:String(fd.get('description')||'').trim(),age_groups:fd.getAll('age_groups'),
+    description:String(fd.get('description')||'').trim(),age_groups:fd.get('age_group')?[fd.get('age_group')]:[],
     questions:String(fd.get('questions')||'').split('\n').map(s=>s.trim()).filter(Boolean),
     waiver_ids:fd.getAll('waiver_ids'),fee_cents:Math.round(Number(fd.get('fee'))*100),
     payment_due_at:due?new Date(due).toISOString():null,payment_terms:PAYMENT_TERMS};
@@ -113,7 +112,7 @@ async function edit(t) {
   form.elements.fee.value=Number(t.fee_cents||0)/100;
   form.elements.payment_due_at.value=localDate(t.payment_due_at);
   form.elements.questions.value=(t.questions||[]).join('\n');
-  form.querySelectorAll('[name="age_groups"]').forEach(c=>c.checked=(t.age_groups||[]).includes(c.value));
+  form.elements.age_group.value=(t.age_groups||[]).length===1?t.age_groups[0]:'';
   drawWaivers(t.waiver_ids||[]);
   const {data,error}=await client.from('tryout_sessions').select('*').eq('tryout_id',t.id).order('session_number');
   if(error){notice(error.message);return;}

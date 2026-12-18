@@ -43,8 +43,9 @@ Deno.serve(async request => {
         .select('id,program_id,program_type,player_first,player_last,email,guardian_first,guardian_last,guardian_name,family_user_id,admin_approved,selected_session_ids,amount_due_cents,created_at,program:programs(title,season,fee,session_count)')
         .eq('admin_approved',true).not('program_id','is',null).order('created_at',{ascending:false});
       let tryouts=service.from('tryout_submissions')
-        .select('id,tryout_id,player_first,player_last,guardian_name,email,family_user_id,fee_snapshot_cents,payment_due_at_snapshot,sessions_snapshot,registration_status,created_at,tryout:tryout_opportunities(title,team_name)')
-        .gt('fee_snapshot_cents',0).order('created_at',{ascending:false});
+        .select('id,tryout_id,player_first,player_last,date_of_birth,age_group,guardian_name,email,family_user_id,fee_snapshot_cents,payment_due_at_snapshot,sessions_snapshot,registration_status,created_at,tryout:tryout_opportunities(title,team_name)')
+        .order('created_at',{ascending:false});
+      if (isAdmin) tryouts=tryouts.gt('fee_snapshot_cents',0);
       if (!isAdmin) {programs=programs.eq('family_user_id',uid);tryouts=tryouts.eq('family_user_id',uid);}
       const [pr,tr]=await Promise.all([checked(programs),checked(tryouts)]);
       const [pp,tp,pi,ti,refunds]=await Promise.all([

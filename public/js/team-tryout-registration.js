@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { ageGroupForBirthDate } from './age-groups.js';
 
 const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
   ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY)
@@ -135,7 +136,7 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
           </div>
           <div class="row">
             <label>Date of birth *<input name="date_of_birth" type="date" required></label>
-            <label>Age group *<select name="age_group" required><option value="">Choose age group</option>${ageGroups.map(age => `<option value="${esc(age)}">${esc(age)}</option>`).join('')}</select></label>
+            <label>Age group (automatic)<input name="age_group" readonly aria-describedby="age-group-help"><small id="age-group-help">Enter the date of birth to calculate the age group.</small></label>
           </div>
           <div class="row">
             <label>Primary position<input name="position" maxlength="80" placeholder="Forward, Defence, Goalie"></label>
@@ -271,6 +272,16 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
   const submitButton = form.querySelector('[data-submit]');
   const message = form.querySelector('[data-message]');
   let currentStep = 0;
+  function updateAgeGroup() {
+    const group = ageGroupForBirthDate(form.elements.date_of_birth.value);
+    form.elements.age_group.value = group;
+    const help = form.querySelector('#age-group-help');
+    help.textContent = group && !ageGroups.includes(group)
+      ? 'This player is outside the age group for this tryout.'
+      : group ? 'Calculated from date of birth.' : 'Enter the date of birth to calculate the age group.';
+  }
+  form.elements.date_of_birth.addEventListener('input', updateAgeGroup);
+  form.elements.date_of_birth.addEventListener('change', updateAgeGroup);
 
   const stepNames = [
     'PLAYER DETAILS',
@@ -367,11 +378,16 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
       }
     }
     if (currentStep === 0) {
+      updateAgeGroup();
       const dob = form.elements.date_of_birth.value;
       if (dob && new Date(`${dob}T00:00:00`) > new Date()) {
         form.elements.date_of_birth.setCustomValidity('Enter a valid date of birth.');
         form.elements.date_of_birth.reportValidity();
         form.elements.date_of_birth.setCustomValidity('');
+        return false;
+      }
+      if (!form.elements.age_group.value || !ageGroups.includes(form.elements.age_group.value)) {
+        showMessage('The date of birth must match the age group for this tryout.');
         return false;
       }
     }

@@ -1,4 +1,4 @@
-import { mountPayments } from './financial-payments.js';
+import { mountPayments } from './financial-payments.js?v=tryout-age-2';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
 
@@ -229,8 +229,8 @@ function renderChildProfiles(children) {
   childrenList.querySelectorAll('[data-child-edit-cancel]').forEach(button => button.addEventListener('click', () => { button.closest('[data-child-edit]').hidden = true; }));
 }
 
-function renderRegistrations(registrations, userId) {
-  if (!registrations.length) {
+function renderRegistrations(registrations, userId, tryouts = []) {
+  if (!registrations.length && !tryouts.length) {
     registrationsList.innerHTML = '<p class="parent-empty-state">No registrations are linked to your family account yet. Sign in before submitting a registration to see it here.</p>';
     return;
   }
@@ -257,6 +257,21 @@ function renderRegistrations(registrations, userId) {
     return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
+  if (tryouts.length) {
+    registrationsList.insertAdjacentHTML('beforeend', tryouts.map(t => {
+      const schedule = Array.isArray(t.sessions_snapshot) ? t.sessions_snapshot : [];
+      const dates = schedule.map(s => [s.session_title, s.session_date, s.location].filter(Boolean).join(' · ')).join(' | ');
+      const status = t.registration_status === 'cancelled' ? 'Cancelled' : 'Registered';
+      return `<section class="parent-registration-player">
+        <h2>${escapeHtml(t.player_first)} ${escapeHtml(t.player_last)}</h2>
+        <p class="parent-age-group-label">AGE GROUP <strong>${escapeHtml(t.age_group)}</strong></p>
+        <ul><li><div><strong>${escapeHtml(t.tryout?.title || 'Tryout')}</strong><span class="parent-registration-state">${status}</span></div>
+        <small>Tryout · ${escapeHtml(t.tryout?.team_name || '')}</small>
+        ${dates ? `<small>${escapeHtml(dates)}</small>` : ''}
+        ${Number(t.amount_due_cents) > 0 ? '<div class="parent-player-actions"><a href="?view=payments">VIEW PAYMENT DETAILS</a></div>' : ''}
+        </li></ul></section>`;
+    }).join(''));
+  }
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
   registrationsList.querySelectorAll('[data-registration-delete]').forEach(button => {
     button.addEventListener('click', async () => {
@@ -574,7 +589,14 @@ async function loadRegistrations(userId) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';
     return;
   }
-  renderRegistrations(data || [], userId);
+  const { data: paymentData, error: tryoutError } = await client.functions.invoke('manage-registration-payments', {
+    body: { action: 'parent_list' }
+  });
+  const tryouts = (paymentData?.registrations || []).filter(r => r.source_type === 'tryout');
+  renderRegistrations(data || [], userId, tryouts);
+  if (tryoutError || paymentData?.error) {
+    registrationsList.insertAdjacentHTML('beforeend', '<p class="parent-empty-state">Tryout registrations could not be loaded. Please refresh to try again.</p>');
+  }
 }
 
 async function loadChildren() {
