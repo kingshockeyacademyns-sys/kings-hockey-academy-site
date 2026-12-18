@@ -100,6 +100,7 @@ function showMessage(text, kind = 'error') {
 
 const paymentList = document.querySelector('[data-parent-payment-list]');
 const paymentMessage = document.querySelector('[data-parent-payment-message]');
+let familyPaymentRegistrations = [];
 const paymentMoney = cents => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(cents || 0) / 100);
 const paymentMethodLabel = method => ({ etransfer: 'E-transfer', cash: 'Cash', cheque: 'Cheque' }[method] || method);
 const paymentEscape = value => escapeHtml(value);
@@ -133,6 +134,7 @@ async function loadFamilyPayments() {
   try {
     const data = await invokePayment({ action: 'parent_list' });
     const registrations = data.registrations || [];
+    familyPaymentRegistrations = registrations;
     if (!registrations.length) {
       paymentList.innerHTML = '<p class="parent-empty-state">No approved program registrations are linked to this family account yet.</p>';
       showPaymentMessage('');
@@ -150,7 +152,8 @@ async function loadFamilyPayments() {
       const canReport = registration.amount_due_cents !== null && registration.balance_cents > registration.reported_cents;
       const reportForm = canReport ? `<form class="account-campaign-form" data-report-payment="${paymentEscape(registration.id)}"><div class="form-row"><label>Amount paid (CAD)<input name="amount" type="number" min="0.01" max="100000" step="0.01" required></label><label>Payment method<select name="method" required><option value="etransfer">E-transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label><label>Date paid<input name="payment_date" type="date" value="${new Date().toISOString().slice(0, 10)}" required></label><label>Reference (optional)<input name="reference" maxlength="160" placeholder="Transfer note or cheque number"></label></div><button class="button button-gold" type="submit">REPORT PAYMENT <b>↗</b></button><small class="form-security">The academy will verify receipt before updating your confirmed balance.</small></form>` : '';
       const rejected = registration.payments.filter(payment => payment.status === 'rejected' && payment.admin_note).map(payment => `<p class="account-admin-note">Payment report on ${paymentEscape(payment.payment_date)}: ${paymentEscape(payment.admin_note)}</p>`).join('');
-      return `<section class="account-admin-section"><div class="account-admin-section-heading"><div><p class="eyebrow red">${paymentEscape(program.season || 'PROGRAM REGISTRATION')}</p><h2>${paymentEscape(program.title || registration.program_type)}</h2><p class="account-admin-note">Player: ${paymentEscape(registration.player_first)} ${paymentEscape(registration.player_last)} · ${paymentEscape(status)}</p></div></div><div class="account-stats"><article><strong>${due}</strong><span>AMOUNT DUE</span></article><article><strong>${paymentMoney(registration.confirmed_cents)}</strong><span>CONFIRMED PAID</span></article><article><strong>${balance}</strong><span>REMAINING BALANCE</span></article></div>${pending}${rejected}<div class="pending-registration-heading"><h3>PAYMENT HISTORY</h3></div>${payments}${reportForm}</section>`;
+      const invoiceButton = `<button class="button button-light parent-invoice-button" type="button" data-payment-invoice="${paymentEscape(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`;
+      return `<section class="account-admin-section"><div class="account-admin-section-heading"><div><p class="eyebrow red">${paymentEscape(program.season || 'PROGRAM REGISTRATION')}</p><h2>${paymentEscape(program.title || registration.program_type)}</h2><p class="account-admin-note">Player: ${paymentEscape(registration.player_first)} ${paymentEscape(registration.player_last)} · ${paymentEscape(status)}</p></div></div><div class="account-stats"><article><strong>${due}</strong><span>AMOUNT DUE</span></article><article><strong>${paymentMoney(registration.confirmed_cents)}</strong><span>CONFIRMED PAID</span></article><article><strong>${balance}</strong><span>REMAINING BALANCE</span></article></div>${pending}${rejected}<div class="pending-registration-heading"><h3>PAYMENT HISTORY</h3></div>${payments}<div class="parent-player-actions">${invoiceButton}</div>${reportForm}</section>`;
     }).join('');
     showPaymentMessage('');
   } catch (error) {
@@ -172,6 +175,13 @@ paymentList?.addEventListener('submit', async event => {
     await loadFamilyPayments();
     showPaymentMessage('Payment report submitted. It will reduce your balance after the academy verifies receipt.', 'success');
   } catch (error) { submit.disabled = false; showPaymentMessage(error.message); }
+});
+
+paymentList?.addEventListener('click', async event => {
+  const button = event.target.closest('[data-payment-invoice]');
+  if (!button) return;
+  const registration = familyPaymentRegistrations.find(row => String(row.id) === button.dataset.paymentInvoice);
+  if (registration) await openRegistrationInvoice(registration, button);
 });
 
 function showAuthMode(mode) {
@@ -325,20 +335,11 @@ function renderRegistrations(registrations, userId) {
       : (program?.session_count ? `${program.session_count} sessions` : '');
     const facts = [program?.season, program?.dates, startDate, program?.session_schedule, sessionCountFact, program?.single_session_available && !selectedSessionIds ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
     const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
-    const invoiceButton = registration.admin_approved
-      ? `<button class="button button-light parent-invoice-button" type="button" data-registration-invoice="${escapeHtml(registration.id)}">DOWNLOAD INVOICE <b>↗</b></button>`
-      : '';
     const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${invoiceButton}${deleteButton}</div></li>`;
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
-  registrationsList.querySelectorAll('[data-registration-invoice]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const registration = registrationsById.get(button.dataset.registrationInvoice);
-      if (registration) await openRegistrationInvoice(registration, button);
-    });
-  });
   registrationsList.querySelectorAll('[data-registration-delete]').forEach(button => {
     button.addEventListener('click', async () => {
       const registration = registrationsById.get(button.dataset.registrationDelete);
@@ -411,18 +412,25 @@ async function openRegistrationInvoice(registration, button) {
 
     const fee = invoiceAmount(program?.fee);
     const sessionCount = Number(program?.session_count);
-    const perSession = program?.single_session_available && fee !== null && Number.isInteger(sessionCount) && sessionCount > 0
-      ? Math.round((fee / sessionCount + Number.EPSILON) * 100) / 100
+    const legacyTotal = selectedIds
+      ? (fee === null || !Number.isInteger(sessionCount) || sessionCount < 1 ? null : Math.round((Math.round((fee / sessionCount + Number.EPSILON) * 100) * selectedIds.length)))
+      : fee === null ? null : Math.round(fee * 100);
+    const totalCents = registration.amount_due_cents === null || registration.amount_due_cents === undefined
+      ? legacyTotal
+      : Number(registration.amount_due_cents);
+    const confirmedCents = Number.isFinite(Number(registration.confirmed_cents))
+      ? Number(registration.confirmed_cents)
+      : (registration.payments || []).filter(payment => payment.status === 'confirmed').reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
+    const balanceCents = registration.balance_cents === null || registration.balance_cents === undefined
+      ? (totalCents === null ? null : Math.max(0, totalCents - confirmedCents))
+      : Number(registration.balance_cents);
+    const total = totalCents === null ? null : totalCents / 100;
+    const confirmedTotal = confirmedCents / 100;
+    const balance = balanceCents === null ? null : balanceCents / 100;
+    const perSession = selectedIds?.length && totalCents !== null
+      ? Math.round(totalCents / selectedIds.length) / 100
       : null;
-    const total = selectedIds
-      ? (perSession === null ? null : Math.round((perSession * selectedIds.length + Number.EPSILON) * 100) / 100)
-      : fee;
-    const minimumPayment = total === null
-      ? null
-      : program?.single_session_available
-        ? perSession
-        : Math.min(100, total);
-    const balance = total === null || minimumPayment === null ? null : Math.max(0, Math.round((total - minimumPayment + Number.EPSILON) * 100) / 100);
+    const paymentRows = Array.isArray(registration.payments) ? registration.payments : [];
     const lines = selectedIds
       ? selectedSessions.map(session => {
           const label = `${formatProgramSessionDate(session.session_date)}${session.start_time ? ` · ${session.start_time.slice(0, 5)}` : ''}${session.location ? ` · ${session.location}` : ''}`;
@@ -433,19 +441,17 @@ async function openRegistrationInvoice(registration, button) {
     const invoiceNumber = `KHA-${String(registration.id).padStart(6, '0')}`;
     const logoUrl = new URL('assets/kha-logo.png', window.location.href).href;
     const parentName = [registration.guardian_first, registration.guardian_last].filter(Boolean).join(' ') || registration.guardian_name || '';
-    const terms = selectedIds?.length === 1
-      ? 'The selected session fee is due in full to reserve this spot.'
-      : selectedIds?.length > 1
-        ? 'Any remaining balance may be paid by e-transfer or cash no later than the second selected session.'
-        : 'Any remaining balance may be paid by e-transfer or cash no later than the second program session.';
     const priceSummary = total === null
-      ? '<p>Contact the academy to confirm the total and payment terms.</p>'
-      : `<div class="summary-row"><span>Invoice total</span><strong>${escapeHtml(invoiceMoney(total))}</strong></div><div class="summary-row"><span>Minimum payment to reserve a spot</span><strong>${minimumPayment === null ? 'Contact academy' : escapeHtml(invoiceMoney(minimumPayment))}</strong></div><div class="summary-row"><span>Balance after minimum payment</span><strong>${balance === null ? 'Contact academy' : escapeHtml(invoiceMoney(balance))}</strong></div>`;
+      ? '<p>Contact the academy to confirm the registration amount.</p>'
+      : `<div class="summary-row"><span>Registration amount</span><strong>${escapeHtml(invoiceMoney(total))}</strong></div><div class="summary-row"><span>Confirmed payments</span><strong>${escapeHtml(invoiceMoney(confirmedTotal))}</strong></div><div class="summary-row balance-row"><span>Remaining balance</span><strong>${balance === null ? 'Contact academy' : escapeHtml(invoiceMoney(balance))}</strong></div>`;
+    const paymentHistory = paymentRows.length
+      ? `<h2 class="section-title">Payment history</h2><table class="items payment-items"><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>${paymentRows.map(payment => `<tr><td>${escapeHtml(payment.payment_date || '')}</td><td>${escapeHtml(paymentMethodLabel(payment.method))}</td><td>${escapeHtml(invoiceMoney(Number(payment.amount_cents || 0) / 100))}</td><td>${escapeHtml(payment.status === 'reported' ? 'Awaiting verification' : payment.status)}</td><td>${escapeHtml(payment.reference || '—')}</td></tr>`).join('')}</tbody></table>`
+      : '<h2 class="section-title">Payment history</h2><p>No payments have been reported for this registration.</p>';
 
     invoiceWindow.document.open();
     invoiceWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invoice ${escapeHtml(invoiceNumber)} | Kings Hockey Academy</title><style>
-      *{box-sizing:border-box}body{margin:0;background:#f6f1e5;color:#171717;font:14px Arial,Helvetica,sans-serif}.invoice{max-width:820px;margin:32px auto;padding:42px;background:#fffefa;border:1px solid #ddd5c5}.top{display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:3px solid #d9ad4b;padding-bottom:22px}.brand-lockup{display:flex;align-items:center;gap:15px}.academy-logo{width:118px;height:100px;object-fit:cover;object-position:center;flex:none}.brand{font:700 24px Georgia,serif}.brand span{display:block;margin-top:6px;color:#9b711f;font:700 10px Arial;letter-spacing:.18em}.meta{text-align:right;color:#5f594d;font-size:12px;line-height:1.8}.label{color:#8c6b28;font-size:10px;font-weight:bold;letter-spacing:.16em;text-transform:uppercase}.parties{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:28px 0}.parties p{margin:7px 0;line-height:1.6}.title{margin:28px 0 8px;font:700 30px Georgia,serif}.sub{margin:0 0 22px;color:#686255}.items{width:100%;border-collapse:collapse}.items th,.items td{padding:12px 9px;border-bottom:1px solid #e5dece;text-align:left;vertical-align:top}.items th{background:#f4f0e6;color:#635b4b;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.items th:not(:first-child),.items td:not(:first-child){text-align:right;white-space:nowrap}.summary{max-width:390px;margin:20px 0 0 auto}.summary-row{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #e5dece}.summary-row strong{white-space:nowrap}.payment{margin-top:24px;padding:18px;border-left:3px solid #d9ad4b;background:#f4f0e6;line-height:1.7}.payment strong{display:block;margin-bottom:6px}.notice{margin-top:20px;color:#716a5d;font-size:11px;line-height:1.6}.actions{display:flex;justify-content:center;margin:24px auto}.actions button{padding:13px 18px;border:0;background:#d9ad4b;color:#171717;font-weight:bold;letter-spacing:.08em;cursor:pointer}@media print{body{background:#fff}.invoice{margin:0 auto;padding:20px;border:0;max-width:none}.actions{display:none}@page{margin:14mm}}@media(max-width:620px){.invoice{margin:0;padding:22px}.top{flex-direction:column;align-items:flex-start}.meta{text-align:left}.academy-logo{width:96px;height:82px}.brand-lockup{gap:11px}.brand{font-size:21px}.parties{grid-template-columns:1fr}.items th,.items td{padding:8px 5px;font-size:11px}}
-      </style></head><body><main class="invoice"><header class="top"><div class="brand-lockup"><img class="academy-logo" src="${escapeHtml(logoUrl)}" alt="Kings Hockey Academy logo"><div class="brand">KINGS HOCKEY ACADEMY<span>PLAYER REGISTRATION INVOICE</span></div></div><div class="meta"><strong>${escapeHtml(invoiceNumber)}</strong><br>Issued ${escapeHtml(today)}<br>CAD</div></header><h1 class="title">Invoice</h1><p class="sub">Registration charges for ${escapeHtml(program?.title || registration.program_type || 'program')}</p><section class="parties"><div><span class="label">Billed to</span><p><strong>${escapeHtml(parentName || 'Parent / guardian')}</strong><br>${escapeHtml(registration.email || '')}<br>${escapeHtml(registration.phone || '')}</p></div><div><span class="label">Player</span><p><strong>${escapeHtml(`${registration.player_first || ''} ${registration.player_last || ''}`.trim())}</strong><br>${program?.season ? `${escapeHtml(program.season)}<br>` : ''}${escapeHtml(program?.location || '')}</p></div></section><table class="items"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${lines}</tbody></table><section class="summary">${priceSummary}</section><section class="payment"><strong>Payment information</strong>Send the minimum payment by e-transfer to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${escapeHtml(terms)}</section><p class="notice">This invoice shows registration charges only. View the Payments page in your family account for confirmed payments and your current balance. For a PDF copy, choose <strong>Save as PDF</strong> in the print dialog.</p><div class="actions"><button type="button" onclick="window.print()">DOWNLOAD / PRINT INVOICE</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
+      *{box-sizing:border-box}body{margin:0;background:#f6f1e5;color:#171717;font:14px Arial,Helvetica,sans-serif}.invoice{max-width:820px;margin:32px auto;padding:42px;background:#fffefa;border:1px solid #ddd5c5}.top{display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:3px solid #d9ad4b;padding-bottom:22px}.brand-lockup{display:flex;align-items:center;gap:15px}.academy-logo{width:118px;height:100px;object-fit:cover;object-position:center;flex:none}.brand{font:700 24px Georgia,serif}.brand span{display:block;margin-top:6px;color:#9b711f;font:700 10px Arial;letter-spacing:.18em}.meta{text-align:right;color:#5f594d;font-size:12px;line-height:1.8}.label{color:#8c6b28;font-size:10px;font-weight:bold;letter-spacing:.16em;text-transform:uppercase}.parties{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:28px 0}.parties p{margin:7px 0;line-height:1.6}.title{margin:28px 0 8px;font:700 30px Georgia,serif}.section-title{margin:28px 0 10px;font:700 20px Georgia,serif}.sub{margin:0 0 22px;color:#686255}.items{width:100%;border-collapse:collapse}.items th,.items td{padding:12px 9px;border-bottom:1px solid #e5dece;text-align:left;vertical-align:top}.items th{background:#f4f0e6;color:#635b4b;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.items th:not(:first-child),.items td:not(:first-child){text-align:right;white-space:nowrap}.summary{max-width:390px;margin:20px 0 0 auto}.summary-row{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #e5dece}.summary-row strong{white-space:nowrap}.balance-row{font-size:16px}.payment{margin-top:24px;padding:18px;border-left:3px solid #d9ad4b;background:#f4f0e6;line-height:1.7}.payment strong{display:block;margin-bottom:6px}.notice{margin-top:20px;color:#716a5d;font-size:11px;line-height:1.6}.actions{display:flex;justify-content:center;margin:24px auto}.actions button{padding:13px 18px;border:0;background:#d9ad4b;color:#171717;font-weight:bold;letter-spacing:.08em;cursor:pointer}@media print{body{background:#fff}.invoice{margin:0 auto;padding:20px;border:0;max-width:none}.actions{display:none}@page{margin:14mm}}@media(max-width:620px){.invoice{margin:0;padding:22px}.top{flex-direction:column;align-items:flex-start}.meta{text-align:left}.academy-logo{width:96px;height:82px}.brand-lockup{gap:11px}.brand{font-size:21px}.parties{grid-template-columns:1fr}.items th,.items td{padding:8px 5px;font-size:11px}}
+      </style></head><body><main class="invoice"><header class="top"><div class="brand-lockup"><img class="academy-logo" src="${escapeHtml(logoUrl)}" alt="Kings Hockey Academy logo"><div class="brand">KINGS HOCKEY ACADEMY<span>PLAYER REGISTRATION INVOICE</span></div></div><div class="meta"><strong>${escapeHtml(invoiceNumber)}</strong><br>Issued ${escapeHtml(today)}<br>CAD</div></header><h1 class="title">Invoice</h1><p class="sub">Registration charges for ${escapeHtml(program?.title || registration.program_type || 'program')}</p><section class="parties"><div><span class="label">Billed to</span><p><strong>${escapeHtml(parentName || 'Parent / guardian')}</strong><br>${escapeHtml(registration.email || '')}<br>${escapeHtml(registration.phone || '')}</p></div><div><span class="label">Player</span><p><strong>${escapeHtml(`${registration.player_first || ''} ${registration.player_last || ''}`.trim())}</strong><br>${program?.season ? `${escapeHtml(program.season)}<br>` : ''}${escapeHtml(program?.location || '')}</p></div></section><table class="items"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${lines}</tbody></table><section class="summary">${priceSummary}</section>${paymentHistory}<section class="payment"><strong>Payment information</strong>Payments by e-transfer, cash, or cheque are recorded here. E-transfer: <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. Reported payments do not reduce the balance until confirmed by the academy.</section><p class="notice">The remaining balance includes confirmed payments only. For a PDF copy, choose <strong>Save as PDF</strong> in the print dialog.</p><div class="actions"><button type="button" onclick="window.print()">DOWNLOAD / PRINT INVOICE</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
     invoiceWindow.document.close();
     invoiceWindow.focus();
   } catch (error) {
