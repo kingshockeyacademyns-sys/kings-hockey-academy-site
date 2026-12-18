@@ -30,7 +30,7 @@
     <p class="eyebrow red">PROGRAM WORKSPACE</p>
     <h1>PAYMENT<br><em>TRACKER</em></h1>
     <p data-payment-admin-email></p>
-    <p class="account-admin-note">Record e-transfer, cash, and cheque payments. Parent reports remain pending until you confirm that the money was received.</p>
+    <p class="account-admin-note">Program amounts due are set from the registration and program price. Record e-transfer, cash, and cheque payments. Parent reports remain pending until you confirm receipt.</p>
     <div class="account-stats" data-payment-stats aria-label="Payment totals">
       <article><strong data-stat-due>—</strong><span>AMOUNT DUE</span></article>
       <article><strong data-stat-confirmed>—</strong><span>CONFIRMED PAYMENTS</span></article>
@@ -38,7 +38,7 @@
     </div>
     <div class="alert" data-payment-feedback hidden role="status"></div>
     <section aria-labelledby="payment-list-heading">
-      <div class="account-admin-section-heading"><div><p class="eyebrow red">REGISTRATION LEDGER</p><h2 id="payment-list-heading">APPROVED REGISTRATIONS</h2><span><strong data-stat-reports>—</strong> reports to review · <strong data-stat-missing-due>—</strong> amounts to confirm</span></div><div><button class="button button-light" data-payment-export type="button">EXPORT CSV</button> <button class="button button-light" data-payment-refresh type="button">REFRESH</button></div></div>
+      <div class="account-admin-section-heading"><div><p class="eyebrow red">REGISTRATION LEDGER</p><h2 id="payment-list-heading">APPROVED REGISTRATIONS</h2><span><strong data-stat-reports>—</strong> reports to review</span></div><div><button class="button button-light" data-payment-export type="button">EXPORT CSV</button> <button class="button button-light" data-payment-refresh type="button">REFRESH</button></div></div>
       <div data-payment-list><p>Loading registrations…</p></div>
     </section>
     <p class="admin-privacy">Only confirmed payments reduce a family’s balance. Check e-transfer receipts, cash, or cheques before confirming.</p>
@@ -47,6 +47,7 @@
   <script src="js/navigation.js?v=central-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
   <script src="js/admin-nav.js?v=program-dashboard-nav-3"></script>
-  <script type="module" src="js/admin-payments.js?v=2"></script>
+  <script type="module" src="js/admin-payments.js?v=program-price-1"></script>
 </body>
 </html>
+
