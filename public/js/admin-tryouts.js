@@ -7,6 +7,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const teams = {'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
 const scoped = new URLSearchParams(location.search).get('team');
 const teamScope = Object.hasOwn(teams, scoped) ? scoped : null;
+const PAYMENT_TERMS = 'Cash, e-transfer or cheque.';
 const money = cents => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(cents || 0)/100);
 const form = $('[data-tryout-form]');
 let step = 0, records = [], waivers = [], editing = null, sessions = [], waiverError = false;
@@ -27,10 +28,10 @@ function buildForm() {
     '<section class="wide tryout-step-panel" data-wizard-step="2" hidden><h3>Fee and payment</h3><p>One fee covers the complete tryout programme.</p>'+
     '<div class="tryout-admin-form">'+field('Total fee (CAD, 0 for free)','fee','number','min="0" max="100000" step="0.01" required value="0"')+
     field('Payment due (local time, optional)','payment_due_at','datetime-local')+
-    '<label class="wide">Payment instructions<textarea name="payment_terms" maxlength="2000" rows="3"></textarea></label></div></section>'+
+    '<p class="wide"><strong>Accepted payments</strong><br>'+PAYMENT_TERMS+'</p></div></section>'+
     '<section class="wide tryout-step-panel" data-wizard-step="3" hidden><h3>Registration form</h3><strong>Active waivers</strong><div class="tryout-checks" data-waiver-options></div>'+
     '<label>Additional questions, one per line<textarea name="questions" maxlength="6000" rows="5"></textarea></label></section>'+
-    '<section class="wide tryout-step-panel" data-wizard-step="4" hidden><h3>Review and publish</h3><div data-preview></div><label><input type="checkbox" name="publish"> Publish when saved</label></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="4" hidden><h3>Review and publish</h3><div data-preview></div><label><input type="checkbox" name="publish" checked> Publish when saved</label></section>'+
     '<div class="wide tryout-actions"><button type="button" data-wizard-back>Back</button><button type="button" data-wizard-next>Continue</button><button class="button button-gold" type="submit" data-wizard-save hidden>Save tryout</button><button type="button" data-reset>Reset</button></div>';
   if (teamScope) { form.elements.team_slug.value=teamScope; form.elements.team_slug.disabled=true; }
   form.querySelector('[data-add-session]').onclick=()=>{readSessions(); sessions.push(blankSession()); drawSessions();};
@@ -94,7 +95,7 @@ function details() {
     description:String(fd.get('description')||'').trim(),age_groups:fd.getAll('age_groups'),
     questions:String(fd.get('questions')||'').split('\n').map(s=>s.trim()).filter(Boolean),
     waiver_ids:fd.getAll('waiver_ids'),fee_cents:Math.round(Number(fd.get('fee'))*100),
-    payment_due_at:due?new Date(due).toISOString():null,payment_terms:String(fd.get('payment_terms')||'').trim()};
+    payment_due_at:due?new Date(due).toISOString():null,payment_terms:PAYMENT_TERMS};
 }
 function reset() {
   editing=null;step=0; sessions=[blankSession()];form.reset();
@@ -108,7 +109,7 @@ function localDate(value) {
 }
 async function edit(t) {
   reset();editing=t.id;step=0;
-  for(const key of ['team_slug','title','description','payment_terms']) form.elements[key].value=t[key]||'';
+  for(const key of ['team_slug','title','description']) form.elements[key].value=t[key]||'';
   form.elements.fee.value=Number(t.fee_cents||0)/100;
   form.elements.payment_due_at.value=localDate(t.payment_due_at);
   form.elements.questions.value=(t.questions||[]).join('\n');
