@@ -229,7 +229,7 @@ function renderChildProfiles(children) {
   childrenList.querySelectorAll('[data-child-edit-cancel]').forEach(button => button.addEventListener('click', () => { button.closest('[data-child-edit]').hidden = true; }));
 }
 
-function renderRegistrations(registrations, userId, tryouts = []) {
+function renderRegistrations(registrations, userId, tryouts = [], paymentRecords = []) {
   if (!registrations.length && !tryouts.length) {
     registrationsList.innerHTML = '<p class="parent-empty-state">No registrations are linked to your family account yet. Sign in before submitting a registration to see it here.</p>';
     return;
@@ -254,7 +254,9 @@ function renderRegistrations(registrations, userId, tryouts = []) {
     const facts = [program?.season, program?.dates, startDate, program?.session_schedule, sessionCountFact, program?.single_session_available && !selectedSessionIds ? `Single sessions available${sessionPrice ? ` · ${sessionPrice} per session` : ' · Contact the academy for the per-session price'}` : '', program?.location, program?.age_groups, program?.fee].filter(Boolean).map(escapeHtml).join(' · ');
     const approvalStatus = registration.admin_approved === true ? 'Approved' : 'Pending admin approval';
     const deleteButton = `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="${escapeHtml(registration.id)}">DELETE REGISTRATION</button>`;
-    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${deleteButton}</div></li>`;
+    const hasPaymentDetails = paymentRecords.some(row => row.source_type === 'program' && String(row.source_id) === String(registration.id));
+    const paymentLink = hasPaymentDetails ? '<a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a>' : '';
+    return `<li><div><strong>${escapeHtml(title)}</strong><span class="parent-registration-state">${approvalStatus}</span></div>${facts ? `<small>${facts}</small>` : ''}<div class="parent-player-actions">${paymentLink}${deleteButton}</div></li>`;
   }).join('')}</ul></section>`).join('');
 
   if (tryouts.length) {
@@ -268,11 +270,41 @@ function renderRegistrations(registrations, userId, tryouts = []) {
         <ul><li><div><strong>${escapeHtml(t.tryout?.title || 'Tryout')}</strong><span class="parent-registration-state">${status}</span></div>
         <small>Tryout · ${escapeHtml(t.tryout?.team_name || '')}</small>
         ${dates ? `<small>${escapeHtml(dates)}</small>` : ''}
-        ${Number(t.amount_due_cents) > 0 ? '<div class="parent-player-actions"><a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a></div>' : ''}
+        <div class="parent-player-actions">
+          ${Number(t.amount_due_cents) > 0 ? '<a class="parent-cancel-button" href="?view=payments">VIEW PAYMENT DETAILS</a>' : ''}
+          ${t.registration_status === 'active' ? `<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-tryout-delete="${escapeHtml(t.id)}">DELETE REGISTRATION</button>` : ''}
+        </div>
         </li></ul></section>`;
     }).join(''));
   }
   const registrationsById = new Map(registrations.map(registration => [String(registration.id), registration]));
+  const tryoutsById = new Map(tryouts.map(tryout => [String(tryout.id), tryout]));
+  registrationsList.querySelectorAll('[data-tryout-delete]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const tryout = tryoutsById.get(button.dataset.tryoutDelete);
+      if (!tryout) return;
+      if (tryout.reported_cents > 0 || tryout.confirmed_cents > 0) {
+        showMessage('Contact the academy to cancel a tryout with a reported or confirmed payment.');
+        return;
+      }
+      const title = tryout.tryout?.title || 'this tryout';
+      const player = [tryout.player_first, tryout.player_last].filter(Boolean).join(' ') || 'this player';
+      if (!confirm(`Delete the ${title} registration for ${player}? This cancels the registration and cannot be undone.`)) return;
+      button.disabled = true;
+      button.textContent = 'DELETING…';
+      const { error } = await client.rpc('kha_payment_action', {
+        p_action: 'cancel_tryout', p_kind: 'tryout', p_source_id: String(tryout.id)
+      });
+      if (error) {
+        button.disabled = false;
+        button.textContent = 'DELETE REGISTRATION';
+        showMessage(error.message || 'That registration could not be deleted.');
+        return;
+      }
+      showMessage('Tryout registration cancelled.', 'success');
+      await loadRegistrations(userId);
+    });
+  });
   registrationsList.querySelectorAll('[data-registration-delete]').forEach(button => {
     button.addEventListener('click', async () => {
       const registration = registrationsById.get(button.dataset.registrationDelete);
@@ -592,8 +624,9 @@ async function loadRegistrations(userId) {
   const { data: paymentData, error: tryoutError } = await client.functions.invoke('manage-registration-payments', {
     body: { action: 'parent_list' }
   });
-  const tryouts = (paymentData?.registrations || []).filter(r => r.source_type === 'tryout');
-  renderRegistrations(data || [], userId, tryouts);
+  const paymentRecords = paymentData?.registrations || [];
+  const tryouts = paymentRecords.filter(r => r.source_type === 'tryout' && r.registration_status === 'active');
+  renderRegistrations(data || [], userId, tryouts, paymentRecords);
   if (tryoutError || paymentData?.error) {
     registrationsList.insertAdjacentHTML('beforeend', '<p class="parent-empty-state">Tryout registrations could not be loaded. Please refresh to try again.</p>');
   }
