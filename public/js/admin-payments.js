@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountPayments } from './financial-payments.js';
+import { mountPayments } from './financial-payments.js?v=admin-family-payments-1';
 const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY
   ?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
 const $=s=>document.querySelector(s);
@@ -8,7 +8,7 @@ const money=v=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).
 let rows=[];
 function stats(data){
   rows=data;
-  const total=key=>data.reduce((n,r)=>n+Number(r[key]||0),0);
+  const total=key=>data.filter(r=>r.payment_status!=='cancelled').reduce((n,r)=>n+Number(r[key]||0),0);
   $('[data-stat-due]').textContent=money(total('amount_due_cents'));
   $('[data-stat-confirmed]').textContent=money(total('confirmed_cents'));
   $('[data-stat-balance]').textContent=money(total('balance_cents'));
@@ -22,14 +22,23 @@ async function start(){
   const {data:allowed,error}=await client.rpc('kha_has_admin_permission',{p_permission:'families.manage'});
   if(error||!allowed){box.textContent='Payment management permission required.';box.hidden=false;return;}
   main.hidden=false;
+  const business=new URLSearchParams(location.search).get('view')==='business';
+  $(`[data-payment-view="${business?'business':'tracker'}"]`).setAttribute('aria-current','page');
+  $('[data-business-stats]').hidden=!business;
+  $('[data-payment-export]').hidden=!business;
+  if(business){
+    $('[data-payment-heading]').innerHTML='PAYMENT<br><em>OVERVIEW</em>';
+    $('[data-payment-section-label]').textContent='REGISTRATION LEDGER';
+    $('#payment-list-heading').textContent='BUSINESS LEDGER';
+  }
   $('[data-payment-admin-email]').textContent=session.user.email||'';
   const load=mountPayments(client,$('[data-payment-list]'),$('[data-payment-feedback]'),true,stats);
   $('[data-payment-refresh]').onclick=load;
   $('[data-payment-export]').onclick=()=>{
     const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-    const lines=[['Source','Title','Player','Amount due CAD','Confirmed CAD','Outstanding CAD','Awaiting verification CAD'],
-      ...rows.map(r=>[r.source_type,r.tryout?.title||r.program?.title||r.program_type,r.player_first+' '+r.player_last,
-        r.amount_due_cents===null?'':r.amount_due_cents/100,r.confirmed_cents/100,r.balance_cents===null?'':r.balance_cents/100,r.reported_cents/100])];
+    const lines=[['Family','Email','Source','Title','Player','Amount due CAD','Confirmed CAD','Outstanding CAD','Awaiting verification CAD','Status'],
+      ...rows.map(r=>[r.guardian_name,r.email,r.source_type,r.tryout?.title||r.program?.title||r.program_type,r.player_first+' '+r.player_last,
+        r.amount_due_cents===null?'':r.amount_due_cents/100,r.confirmed_cents/100,r.balance_cents===null?'':r.balance_cents/100,r.reported_cents/100,r.payment_status])];
     const url=URL.createObjectURL(new Blob(['\uFEFF',lines.map(line=>line.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='kha-payment-ledger.csv';a.click();URL.revokeObjectURL(url);
   };

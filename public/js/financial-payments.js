@@ -123,6 +123,66 @@ function familyDashboard(rows,metadata,selection,openPlayers=new Set(),openPayme
     (unknown&&selection!=='unknown'&&selection!=='all'?' Some registrations have no season set. Choose All seasons to see them.':'')+'</p>'+
     (groups||'<p class="family-payment-empty">No registrations found for this season. Select another season to view older records.</p>');
 }
+function adminFamilyGroups(rows,query='',filter='all',openKeys=new Set()) {
+  const families=new Map();
+  rows.forEach((row,index)=>{
+    const email=String(row.email||'').trim().toLowerCase();
+    const key=row.family_user_id|| (email?'email:'+email:row.source_type+'-'+row.source_id);
+    if(!families.has(key))families.set(key,{name:row.guardian_name||row.email||'Unlinked family',email:row.email||'',items:[]});
+    families.get(key).items.push({row,index});
+  });
+  const needle=query.trim().toLowerCase();
+  const groups=[...families].map(([key,f])=>{
+    const active=f.items.filter(e=>e.row.payment_status!=='cancelled');
+    const balance=active.reduce((n,e)=>n+Number(e.row.balance_cents||0),0);
+    const pending=active.reduce((n,e)=>n+Number(e.row.reported_cents||0),0);
+    return {key,...f,active,balance,pending};
+  }).filter(f=>{
+    const text=[f.name,f.email,...f.items.flatMap(e=>[e.row.player_first,e.row.player_last,title(e.row)])].join(' ').toLowerCase();
+    return (!needle||text.includes(needle))&&(filter==='all'||(filter==='review'&&f.pending>0)||
+      (filter==='outstanding'&&f.balance>0)||(filter==='paid'&&f.active.length>0&&f.balance===0));
+  }).sort((a,b)=>Number(b.pending>0)-Number(a.pending>0)||b.balance-a.balance||a.name.localeCompare(b.name));
+  if(!groups.length)return '<p class="admin-payment-empty">No families match this view.</p>';
+  return groups.map(f=>{
+    const players=new Map();
+    f.items.forEach(e=>{
+      const name=[e.row.player_first,e.row.player_last].filter(Boolean).join(' ')||'Player';
+      const key=name.toLowerCase().trim();
+      if(!players.has(key))players.set(key,{name,items:[]});
+      players.get(key).items.push(e);
+    });
+    const playerHtml=[...players].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([key,p])=>{
+      const playerKey='player:'+f.key+':'+key;
+      const balance=p.items.reduce((n,e)=>n+Number(e.row.balance_cents||0),0);
+      const items=p.items.map(({row:r,index})=>{
+        const itemKey='registration:'+r.source_type+'-'+r.source_id;
+        const status=({paid:'Paid',partial:'Part paid',unpaid:'Outstanding',cancelled:'Cancelled',amount_to_confirm:'Amount to confirm'})[r.payment_status]||'Details';
+        return '<details class="admin-payment-registration" data-admin-open-key="'+esc(itemKey)+'"'+(openKeys.has(itemKey)?' open':'')+'>'+
+          '<summary><span><small>'+(r.source_type==='tryout'?'Tryout':'Program')+'</small><strong>'+esc(title(r))+'</strong></span>'+
+          '<span>'+esc(status)+(r.reported_cents>0?' · Review pending':'')+'</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>'+
+          card(r,index,true,true)+'</details>';
+      }).join('');
+      return '<details class="admin-payment-player" data-admin-open-key="'+esc(playerKey)+'"'+(openKeys.has(playerKey)?' open':'')+'>'+
+        '<summary><span><strong>'+esc(p.name)+'</strong><small>'+p.items.length+' registration'+(p.items.length===1?'':'s')+'</small></span>'+
+        '<span>'+money(balance)+' outstanding</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>'+
+        '<div class="admin-payment-player-content">'+items+'</div></details>';
+    }).join('');
+    return '<details class="admin-payment-family" data-admin-open-key="'+esc(f.key)+'"'+(openKeys.has(f.key)?' open':'')+'>'+
+      '<summary><span><strong>'+esc(f.name)+'</strong><small>'+esc(f.email)+(f.email?' · ':'')+players.size+' player'+(players.size===1?'':'s')+' · '+f.items.length+' registration'+(f.items.length===1?'':'s')+'</small></span>'+
+      '<span class="admin-family-balance"><strong>'+money(f.balance)+'</strong><small>Outstanding</small></span>'+
+      (f.pending>0?'<span class="family-payment-status">Review pending</span>':'')+
+      '<i class="family-payment-chevron" aria-hidden="true"></i></summary><div class="admin-payment-family-content">'+playerHtml+'</div></details>';
+  }).join('');
+}
+function businessLedger(rows) {
+  if(!rows.length)return '<p>No payment records available.</p>';
+  return '<div class="admin-business-table-wrap"><table class="admin-business-table"><thead><tr>'+
+    ['Family','Player','Registration','Amount due','Confirmed','Outstanding','Awaiting verification','Status'].map(h=>'<th>'+h+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.guardian_name||r.email||'Unlinked family')+'</td><td>'+
+    esc([r.player_first,r.player_last].filter(Boolean).join(' '))+'</td><td>'+esc(title(r))+'</td>'+
+    [r.amount_due_cents,r.confirmed_cents,r.balance_cents,r.reported_cents].map(v=>'<td>'+money(v)+'</td>').join('')+
+    '<td>'+esc(r.payment_status)+'</td></tr>').join('')+'</tbody></table></div>';
+}
 async function printInvoice(client,id,message) {
   const win=window.open('','_blank');
   if(!win){message('Allow pop-ups to print the invoice.');return;}
@@ -145,6 +205,9 @@ async function printInvoice(client,id,message) {
 export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   if(!root||!box)return async()=>{};
   let rows=[],metadata=new Map(),selection=null;
+  const business=admin&&new URLSearchParams(window.location.search).get('view')==='business';
+  let adminQuery='',adminFilter='all';
+  const adminOpen=new Set();
   const openPlayers=new Set();
   let openPayment=null;
   function rememberFamilyState(){
@@ -158,14 +221,32 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     root.innerHTML=rows.length?familyDashboard(rows,metadata,selection,openPlayers,openPayment):'<p>No linked payments are available yet.</p>';
     if(openPayment)root.querySelectorAll('.family-payment-item').forEach(item=>{if(item.dataset.paymentKey===openPayment)item.open=true;});
   }
+  function rememberAdmin(){
+    root.querySelectorAll('[data-admin-open-key]').forEach(el=>{
+      if(el.open)adminOpen.add(el.dataset.adminOpenKey);else adminOpen.delete(el.dataset.adminOpenKey);
+    });
+  }
+  function renderAdminGroups(){
+    const groups=root.querySelector('[data-admin-family-groups]');
+    if(groups)groups.innerHTML=adminFamilyGroups(rows,adminQuery,adminFilter,adminOpen);
+  }
+  function renderAdmin(){
+    if(business){root.innerHTML=businessLedger(rows);return;}
+    root.innerHTML='<div class="admin-payment-filters"><label>Search families, players or programs'+
+      '<input type="search" data-admin-family-search placeholder="Search" value="'+esc(adminQuery)+'"></label>'+
+      '<label>Show<select data-admin-family-filter>'+[['all','All families'],['review','Review pending'],['outstanding','Outstanding'],['paid','Paid']].map(([v,l])=>
+        '<option value="'+v+'"'+(v===adminFilter?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div><div data-admin-family-groups></div>';
+    renderAdminGroups();
+  }
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
   async function load(){
     rememberFamilyState();
+    if(admin&&!business)rememberAdmin();
     root.textContent='Loading payments…';
     try{
       rows=((await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[])
         .filter(r=>r.source_type!=='tryout'||Number(r.amount_due_cents)>0);
-      if(admin)root.innerHTML=rows.length?rows.map((r,i)=>card(r,i,true)).join(''):'<p>No linked payments are available yet.</p>';
+      if(admin)renderAdmin();
       else {
         metadata=new Map();
         const programs=rows.filter(r=>r.source_type==='program');
@@ -200,12 +281,19 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     }catch(error){root.textContent='Payments could not be loaded.';message(error.message);}
   }
   root.addEventListener('change',event=>{
+    if(admin&&!business&&event.target.matches('[data-admin-family-filter]')){
+      rememberAdmin();adminFilter=event.target.value;renderAdminGroups();return;
+    }
     if(admin||!event.target.matches('[data-payment-season]'))return;
     rememberFamilyState();
     selection=event.target.value;
     openPayment=null;
     renderFamily();
     root.querySelector('[data-payment-season]')?.focus();
+  });
+  root.addEventListener('input',event=>{
+    if(!admin||business||!event.target.matches('[data-admin-family-search]'))return;
+    rememberAdmin();adminQuery=event.target.value;renderAdminGroups();
   });
   root.addEventListener('submit',async event=>{
     const form=event.target.closest('[data-payment-form]');if(!form)return;

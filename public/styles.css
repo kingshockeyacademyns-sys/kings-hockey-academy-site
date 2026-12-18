@@ -919,3 +919,40 @@ button[data-nav-signout][hidden] {
   .family-registration-content{padding:0 8px 8px}
   .family-registration-item>summary{gap:7px;padding:9px}
 }
+
+/* Admin payment tracker */
+.admin-accounts-page [hidden]{display:none!important}
+.admin-payment-navigation{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.admin-payment-navigation a{padding:9px 13px;border:1px solid #d9d3c6;color:#625b4e;background:#fffefa;text-decoration:none;font:700 10px var(--sans)}
+.admin-payment-navigation a[aria-current=page]{background:#211d14;border-color:#211d14;color:#e0b65b}
+.admin-payment-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+.admin-payment-filters label{display:grid;gap:5px;font:700 10px var(--sans);color:#625b4e}
+.admin-payment-filters label:first-child{flex:1;min-width:min(220px,100%)}
+.admin-payment-filters input,.admin-payment-filters select{width:100%;padding:10px 12px;border:1px solid #d9d3c6;background:#fffefa;color:#211d14;font:12px var(--sans)}
+.admin-payment-family,.admin-payment-player,.admin-payment-registration{border:1px solid #ded7c7;background:#fffefa;margin:0 0 9px}
+.admin-payment-family>summary,.admin-payment-player>summary,.admin-payment-registration>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px 16px}
+.admin-payment-family>summary::-webkit-details-marker,.admin-payment-player>summary::-webkit-details-marker,.admin-payment-registration>summary::-webkit-details-marker{display:none}
+.admin-payment-family>summary:hover,.admin-payment-player>summary:hover,.admin-payment-registration>summary:hover{background:#f6f2e8}
+.admin-payment-family>summary:focus-visible,.admin-payment-player>summary:focus-visible,.admin-payment-registration>summary:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
+.admin-payment-family>summary>span:first-child,.admin-payment-player>summary>span:first-child,.admin-payment-registration>summary>span:first-child{display:grid;gap:4px;flex:1;min-width:0}
+.admin-payment-family summary strong,.admin-payment-player summary strong,.admin-payment-registration summary strong{font:700 19px/1.15 var(--serif);color:#211d14;overflow-wrap:anywhere}
+.admin-payment-family summary small,.admin-payment-player summary small,.admin-payment-registration summary small,.admin-payment-player>summary>span:nth-child(2),.admin-payment-registration>summary>span:nth-child(2),.admin-family-balance small{font:10px/1.4 var(--sans);color:#746f63;overflow-wrap:anywhere}
+.admin-family-balance{display:grid;gap:3px;text-align:right}
+.admin-payment-family[open]>summary .family-payment-chevron,.admin-payment-player[open]>summary .family-payment-chevron,.admin-payment-registration[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.admin-payment-family-content,.admin-payment-player-content{padding:10px 12px 3px;border-top:1px solid #e2dccd;background:#f8f6ef}
+.admin-payment-player-content{background:#fffefa}
+.admin-payment-player>summary,.admin-payment-registration>summary{padding:10px 12px}
+.admin-payment-player summary strong,.admin-payment-registration summary strong{font-size:16px}
+.admin-payment-registration .family-payment-content{padding:12px}
+.admin-payment-registration .account-campaign-preview{margin:10px 0}
+.admin-business-table-wrap{overflow:auto;border:1px solid #ded7c7}
+.admin-business-table{width:100%;border-collapse:collapse;background:#fffefa;font:11px/1.5 var(--sans)}
+.admin-business-table th,.admin-business-table td{padding:10px;text-align:left;border-bottom:1px solid #e2dccd;white-space:nowrap}
+.admin-business-table th{background:#f3f0e7;font-size:10px;color:#625b4e}
+.admin-payment-empty{color:#625b4e;font-size:12px}
+@media(max-width:620px){
+  .admin-payment-family>summary,.admin-payment-player>summary,.admin-payment-registration>summary{gap:7px;padding:10px}
+  .admin-payment-family>summary{flex-wrap:wrap}
+  .admin-payment-family>summary>span:first-child{flex-basis:55%}
+  .admin-payment-family-content,.admin-payment-player-content{padding:8px 6px 2px}
+}
