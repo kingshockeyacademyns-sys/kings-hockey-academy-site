@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountPayments } from './financial-payments.js?v=admin-family-payments-1';
+import { mountPayments } from './financial-payments.js?v=admin-workspace-2';
 const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY
   ?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
 const $=s=>document.querySelector(s);
@@ -12,7 +12,8 @@ function stats(data){
   $('[data-stat-due]').textContent=money(total('amount_due_cents'));
   $('[data-stat-confirmed]').textContent=money(total('confirmed_cents'));
   $('[data-stat-balance]').textContent=money(total('balance_cents'));
-  $('[data-stat-reports]').textContent=String(data.reduce((n,r)=>n+r.payments.filter(p=>p.status==='reported').length,0));
+  const reports=$('[data-stat-reports]');
+  if(reports) reports.textContent=String(data.reduce((n,r)=>n+r.payments.filter(p=>p.status==='reported').length,0));
 }
 async function start(){
   const main=$('.account-admin-main');
@@ -27,9 +28,11 @@ async function start(){
   $('[data-business-stats]').hidden=!business;
   $('[data-payment-export]').hidden=!business;
   if(business){
-    $('[data-payment-heading]').innerHTML='PAYMENT<br><em>OVERVIEW</em>';
+    $('[data-payment-heading]').innerHTML='Business <em>Overview</em>';
+    $('[data-payment-intro]').textContent='Review registration totals and export the payment ledger.';
     $('[data-payment-section-label]').textContent='REGISTRATION LEDGER';
-    $('#payment-list-heading').textContent='BUSINESS LEDGER';
+    $('#payment-list-heading').textContent='Business ledger';
+    $('[data-payment-list-help]').textContent='Amounts are shown in Canadian dollars.';
   }
   $('[data-payment-admin-email]').textContent=session.user.email||'';
   const load=mountPayments(client,$('[data-payment-list]'),$('[data-payment-feedback]'),true,stats);

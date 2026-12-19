@@ -123,11 +123,30 @@ function familyDashboard(rows,metadata,selection,openPlayers=new Set(),openPayme
     (unknown&&selection!=='unknown'&&selection!=='all'?' Some registrations have no season set. Choose All seasons to see them.':'')+'</p>'+
     (groups||'<p class="family-payment-empty">No registrations found for this season. Select another season to view older records.</p>');
 }
+function adminFamilyKey(row) {
+  const email=String(row.email||'').trim().toLowerCase();
+  return row.family_user_id || (email?'email:'+email:row.source_type+'-'+row.source_id);
+}
+function adminFamilyCounts(rows) {
+  const families=new Map();
+  rows.forEach(row=>{
+    const key=adminFamilyKey(row);
+    if(!families.has(key))families.set(key,{balance:0,pending:0,active:false,allPaid:true});
+    const f=families.get(key);
+    if(row.payment_status!=='cancelled'){
+      f.active=true;f.balance+=Number(row.balance_cents||0);f.pending+=Number(row.reported_cents||0);
+      if(row.payment_status!=='paid')f.allPaid=false;
+    }
+  });
+  const list=[...families.values()];
+  return {all:list.length,review:list.filter(f=>f.pending>0).length,
+    outstanding:list.filter(f=>f.balance>0).length,paid:list.filter(f=>f.active&&f.allPaid).length};
+}
 function adminFamilyGroups(rows,query='',filter='all',openKeys=new Set()) {
   const families=new Map();
   rows.forEach((row,index)=>{
     const email=String(row.email||'').trim().toLowerCase();
-    const key=row.family_user_id|| (email?'email:'+email:row.source_type+'-'+row.source_id);
+    const key=adminFamilyKey(row);
     if(!families.has(key))families.set(key,{name:row.guardian_name||row.email||'Unlinked family',email:row.email||'',items:[]});
     families.get(key).items.push({row,index});
   });
@@ -140,7 +159,7 @@ function adminFamilyGroups(rows,query='',filter='all',openKeys=new Set()) {
   }).filter(f=>{
     const text=[f.name,f.email,...f.items.flatMap(e=>[e.row.player_first,e.row.player_last,title(e.row)])].join(' ').toLowerCase();
     return (!needle||text.includes(needle))&&(filter==='all'||(filter==='review'&&f.pending>0)||
-      (filter==='outstanding'&&f.balance>0)||(filter==='paid'&&f.active.length>0&&f.balance===0));
+      (filter==='outstanding'&&f.balance>0)||(filter==='paid'&&f.active.length>0&&f.active.every(e=>e.row.payment_status==='paid')));
   }).sort((a,b)=>Number(b.pending>0)-Number(a.pending>0)||b.balance-a.balance||a.name.localeCompare(b.name));
   if(!groups.length)return '<p class="admin-payment-empty">No families match this view.</p>';
   return groups.map(f=>{
@@ -159,7 +178,8 @@ function adminFamilyGroups(rows,query='',filter='all',openKeys=new Set()) {
         const status=({paid:'Paid',partial:'Part paid',unpaid:'Outstanding',cancelled:'Cancelled',amount_to_confirm:'Amount to confirm'})[r.payment_status]||'Details';
         return '<details class="admin-payment-registration" data-admin-open-key="'+esc(itemKey)+'"'+(openKeys.has(itemKey)?' open':'')+'>'+
           '<summary><span><small>'+(r.source_type==='tryout'?'Tryout':'Program')+'</small><strong>'+esc(title(r))+'</strong></span>'+
-          '<span>'+esc(status)+(r.reported_cents>0?' · Review pending':'')+'</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>'+
+          '<span class="admin-registration-status">'+esc(status)+(r.reported_cents>0?' · Review pending':'')+'</span>'+
+          '<span class="admin-registration-balance">'+(r.balance_cents===null?'—':money(r.balance_cents))+'<small>Outstanding</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>'+
           card(r,index,true,true)+'</details>';
       }).join('');
       return '<details class="admin-payment-player" data-admin-open-key="'+esc(playerKey)+'"'+(openKeys.has(playerKey)?' open':'')+'>'+
@@ -232,10 +252,11 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   }
   function renderAdmin(){
     if(business){root.innerHTML=businessLedger(rows);return;}
+    const counts=adminFamilyCounts(rows);
     root.innerHTML='<div class="admin-payment-filters"><label>Search families, players or programs'+
       '<input type="search" data-admin-family-search placeholder="Search" value="'+esc(adminQuery)+'"></label>'+
-      '<label>Show<select data-admin-family-filter>'+[['all','All families'],['review','Review pending'],['outstanding','Outstanding'],['paid','Paid']].map(([v,l])=>
-        '<option value="'+v+'"'+(v===adminFilter?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div><div data-admin-family-groups></div>';
+      '</div><div class="admin-payment-filter-tabs" aria-label="Filter families">'+[['all','All families'],['review','Review pending'],['outstanding','Outstanding'],['paid','Paid']].map(([v,l])=>
+        '<button type="button" data-admin-family-filter="'+v+'" aria-pressed="'+(v===adminFilter)+'">'+l+' <span>'+counts[v]+'</span></button>').join('')+'</div><div data-admin-family-groups></div>';
     renderAdminGroups();
   }
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
@@ -281,9 +302,6 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     }catch(error){root.textContent='Payments could not be loaded.';message(error.message);}
   }
   root.addEventListener('change',event=>{
-    if(admin&&!business&&event.target.matches('[data-admin-family-filter]')){
-      rememberAdmin();adminFilter=event.target.value;renderAdminGroups();return;
-    }
     if(admin||!event.target.matches('[data-payment-season]'))return;
     rememberFamilyState();
     selection=event.target.value;
@@ -309,6 +327,12 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     }catch(error){button.disabled=false;message(error.message);}
   });
   root.addEventListener('click',async event=>{
+    const filter=event.target.closest('[data-admin-family-filter]');
+    if(admin&&!business&&filter){
+      rememberAdmin();adminFilter=filter.dataset.adminFamilyFilter;
+      root.querySelectorAll('[data-admin-family-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===filter)));
+      renderAdminGroups();return;
+    }
     const b=event.target.closest('[data-invoice],[data-review],[data-issue]');if(!b)return;
     if(b.dataset.invoice){await printInvoice(client,b.dataset.invoice,message);return;}
     b.disabled=true;

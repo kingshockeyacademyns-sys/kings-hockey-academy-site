@@ -1,0 +1,52 @@
+.admin-payment-page .payment-workspace{max-width:none;margin:0;padding:32px max(6%,calc((100% - 1160px)/2)) 64px}
+.payment-workspace[hidden],.payment-workspace [hidden]{display:none!important}
+.payment-workspace-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px 26px;background:linear-gradient(115deg,#171611,#32291a);border-top:3px solid #d9ad4b;color:#fffdf7;margin-bottom:18px}
+.payment-workspace-header .eyebrow{margin:0 0 6px;color:#dfbc6a}
+.payment-workspace-header h1{margin:0;color:#fffdf7;font:700 clamp(34px,5vw,58px)/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.payment-workspace-header h1 em{color:#dfb653;font-style:normal}
+.payment-workspace-header p:not(.eyebrow){margin:7px 0 0;color:#e1d9c9;font-size:14px}
+.payment-workspace .admin-payment-navigation{margin:0 0 8px;gap:6px}
+.payment-workspace .admin-payment-navigation a,.admin-payment-filter-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px/1.3 Arial,sans-serif;text-decoration:none;cursor:pointer}
+.payment-workspace .admin-payment-navigation a[aria-current=page],.admin-payment-filter-tabs button[aria-pressed=true]{background:#211d14;border-color:#211d14;color:#e7bd61}
+.payment-identity{color:#746f63;font-size:11px;overflow-wrap:anywhere;margin:8px 0 22px}
+.payment-workspace .account-admin-section-heading{align-items:center;flex-wrap:wrap;margin:22px 0 12px}
+.payment-workspace .account-admin-section-heading .eyebrow{color:#866420;margin:0 0 4px}
+.payment-workspace .account-admin-section-heading h2,.payment-workspace [data-business-stats] h2{margin:0;color:#211d14;font:700 32px/1.1 'Barlow Condensed','Arial Narrow',sans-serif}
+.payment-workspace .account-admin-section-heading p:not(.eyebrow),.payment-workspace .admin-privacy{margin:5px 0;color:#625b4e;font:14px/1.5 Arial,sans-serif}
+.payment-workspace .admin-privacy{font-size:12px;margin-top:20px}
+.payment-workspace .admin-payment-filters{margin:14px 0 10px}
+.payment-workspace .admin-payment-filters label{font:700 12px/1.4 Arial,sans-serif;color:#625b4e}
+.payment-workspace .admin-payment-filters input{box-sizing:border-box;min-height:44px;font:15px Arial,sans-serif}
+.admin-payment-filter-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.admin-payment-filter-tabs button span{padding:3px 6px;background:#e9dfc9;color:#59491f;font-size:10px}
+.admin-payment-filter-tabs button[aria-pressed=true] span{background:#41351d;color:#e7bd61}
+.payment-workspace .admin-payment-family{border:1px solid #ded5c3;border-left:3px solid #bd9134;margin:0 0 10px}
+.payment-workspace .admin-payment-family>summary{padding:15px 18px}
+.payment-workspace .admin-payment-family>summary strong{font:700 23px/1.15 'Barlow Condensed','Arial Narrow',sans-serif}
+.payment-workspace .admin-payment-family>summary small{font:12px/1.4 Arial,sans-serif}
+.payment-workspace .admin-family-balance strong{font:700 20px/1.15 'Barlow Condensed','Arial Narrow',sans-serif}
+.payment-workspace .admin-payment-family-content{padding:12px 14px 4px;background:#f6f2e8}
+.payment-workspace .admin-payment-player{border-color:#ded5c3}
+.payment-workspace .admin-payment-registration{border:0;border-top:1px solid #e2dccd;margin:0}
+.payment-workspace .admin-payment-registration>summary strong,.payment-workspace .admin-payment-player>summary strong{font:700 19px/1.2 'Barlow Condensed','Arial Narrow',sans-serif}
+.admin-registration-balance{display:grid;text-align:right;font-weight:700;color:#211d14}
+.payment-workspace .admin-payment-registration .family-payment-content{padding:14px;background:#f8f6ef}
+.payment-workspace .family-payment-content .account-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.payment-workspace .family-payment-content .account-stats article{padding:10px;gap:4px}
+.payment-workspace .family-payment-content .account-stats strong{font:700 19px/1.2 'Barlow Condensed','Arial Narrow',sans-serif}
+.payment-workspace .family-payment-content h3{font:700 19px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;margin:14px 0 8px}
+.payment-workspace .family-payment-content .account-campaign-form{margin-top:12px}
+.payment-workspace .family-payment-history{padding:0;list-style:none}
+.payment-workspace .family-payment-history li{padding:8px;border-bottom:1px solid #ded5c3}
+.payment-workspace .family-payment-history li>div{display:flex;justify-content:space-between;gap:8px}
+.payment-workspace .admin-business-table{font-size:13px}
+.payment-workspace .admin-business-table th{font-size:11px}
+.payment-workspace [data-business-stats] .account-stats{margin:12px 0 24px}
+@media(max-width:620px){
+  .admin-payment-page .payment-workspace{padding:18px 4% 40px}
+  .payment-workspace-header{padding:18px}
+  .payment-workspace .admin-payment-family>summary{padding:10px}
+  .payment-workspace .admin-payment-family-content{padding:8px 6px 2px}
+  .payment-workspace .admin-payment-registration>summary{flex-wrap:wrap}
+  .payment-workspace .family-payment-content .account-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
