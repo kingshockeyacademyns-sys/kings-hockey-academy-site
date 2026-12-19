@@ -203,20 +203,21 @@ function shapeMarkup(o,vertical=false) {
   }
   const label=symbolsFor[t]||symbols[t];
   const textRotation=vertical?' transform="rotate(-90)"':'';
-  if(label) return circle(0,0,16,c)+
-    '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(15*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text>';
-  if(t==='cone') return '<path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/>';
+  if(label) return circle(0,0,10,c)+
+    '<text'+textRotation+' x="0" y="3.5" text-anchor="middle" font-family="Arial" font-size="'+(10*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text><circle r="14" fill="transparent"/>';
+  if(t==='cone') return '<g transform="scale(.55)"><path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/></g><circle r="14" fill="transparent"/>';
   if(t==='puck') return circle(0,0,2.5,c)+'<circle r="9" fill="transparent"/>';
-  if(t==='net') return netArtwork();
-  if(t==='text') return '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(18*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
+  if(t==='net') return '<g transform="scale(.55)">'+netArtwork()+'</g><circle r="17" fill="transparent"/>';
+  if(t==='text') return '<text'+textRotation+' x="0" y="4" text-anchor="middle" font-family="Arial" font-size="'+(12*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
   return '';
 }
 function shapeLayer(d,selected=new Set(),interactive=false) {
   return d.shapes.map(o=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
+    const selectionRadius=o.type==='puck'?8:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:23;
     return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
-      (selected.has(o.id)?'<circle r="'+(o.type==='puck'?8:23)+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
+      (selected.has(o.id)?'<circle r="'+selectionRadius+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
 }
 export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) {
