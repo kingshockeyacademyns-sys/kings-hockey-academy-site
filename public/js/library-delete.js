@@ -1,4 +1,27 @@
 // Deletion is deliberately separate from archiving. Financial history stays protected.
+export async function purgeLibraryTest(client, kind, item) {
+  const args = { p_kind: kind, p_id: item.id };
+  const preview = await client.rpc('kha_purge_test_library_entry', args);
+  if (preview.error) {
+    return { error: { message: preview.error.code === 'PGRST202'
+      ? 'The database update for financial test deletion has not been installed.'
+      : preview.error.message } };
+  }
+  const p = preview.data;
+  const expected = 'DELETE TEST ' + p.title;
+  const confirmation = prompt(
+    'Permanently delete this closed test ' + kind + '?\n\n' +
+    p.registrations + ' registrations, ' + p.invoices + ' invoices, ' +
+    p.payments + ' payments, ' + p.refunds + ' refunds and ' + p.audit_rows +
+    ' linked audit records will be removed. Saved family player profiles remain.\n' +
+    'This cannot be undone and does not refund real money.\n\nType exactly: ' + expected
+  );
+  if (confirmation !== expected) return { cancelled: true };
+  const result = await client.rpc('kha_purge_test_library_entry', {
+    ...args, p_confirmation: confirmation, p_execute: true
+  });
+  return { error: result.error };
+}
 export async function deleteLibraryTest(client, kind, item) {
   const confirmation = prompt(
     'Permanently delete this ' + kind + ' and its non-financial submissions? ' +

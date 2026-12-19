@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate } from './age-groups.js';
 import { renderSubmissionWorkspace } from './submission-workspace.js?v=1';
-import { deleteLibraryTest } from './library-delete.js?v=1';
+import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=2';
 
 const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY && !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
 const client = configured ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -183,6 +183,19 @@ async function loadPrograms() {
     if (result.cancelled) return;
     setProgramMessage('Program permanently deleted.');
     await loadPrograms();
+  }));
+
+  document.querySelectorAll('[data-program-purge]').forEach(button => button.addEventListener('click', async () => {
+    const program = data.find(item => item.id === button.dataset.programPurge);
+    if (!program) return;
+    button.disabled = true;
+    try {
+      const result = await purgeLibraryTest(client, 'program', program);
+      if (result.error) { setProgramMessage(result.error.message, 'error'); return; }
+      if (result.cancelled) return;
+      setProgramMessage('Test program and linked records permanently deleted.');
+      await loadPrograms();
+    } finally { button.disabled = false; }
   }));
 
   document.querySelectorAll('[data-program-approval]').forEach(button => button.addEventListener('click', async () => {
@@ -628,7 +641,8 @@ function programCard(program, submissionCount) {
         <button class="schedule-approval-button ${scheduleApproved ? 'is-approved' : ''}" type="button" data-program-approval="${esc(program.id)}" data-next-approved="${scheduleApproved ? 'false' : 'true'}">${scheduleApproved ? 'Unpublish from General Schedule' : 'Approve for General Schedule'}</button>
         ${program.is_open || scheduleApproved
           ? `<button type="button" data-program-archive="${esc(program.id)}">Close &amp; archive</button>`
-          : `<button class="admin-delete-button" type="button" data-program-delete="${esc(program.id)}">Delete permanently</button>`}
+            : `<button class="admin-delete-button" type="button" data-program-delete="${esc(program.id)}">Delete permanently</button>
+               <button class="admin-delete-button" type="button" data-program-purge="${esc(program.id)}">Delete test with financial records</button>`}
       </div></details>
     </div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
 }
