@@ -167,15 +167,25 @@ export function rinkSvg(input,selected='',interactive=false) {
 
 function toolIcon(t) {
   if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
-  const icons={select:'↔',f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C',cone:'▲',puck:'●',net:'▥',text:'Aa',highlight:'▧'};
-  return '<span class="rink-symbol-icon" aria-hidden="true">'+(icons[t]||'')+'</span>';
+  const players={f1:['F1','#287f99'],d1:['D1','#b71928'],f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
+  const icons={
+    select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
+    cone:'<path d="M16 2 8 24h16z" fill="#ed6535"/><path d="M6 25h20" stroke="#ed6535" stroke-width="3"/>',
+    puck:'<circle cx="16" cy="14" r="4" fill="currentColor"/>',
+    net:'<path d="M5 24V5h22v19z M12 5v19 M20 5v19 M5 14h22" fill="none" stroke="#b71928" stroke-width="1.5"/>',
+    text:'<text x="16" y="20" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="19" fill="currentColor">Aa</text>',
+    highlight:'<path d="M5 3h22v22H5z M5 10l7-7 M5 18 20 3 M5 25 27 3 M12 25l15-15 M20 25l7-7" fill="none" stroke="currentColor" stroke-width="1.5"/>'
+  };
+  const player=players[t];
+  const art=player?'<circle cx="16" cy="14" r="12" fill="'+player[1]+'"/><text x="16" y="18" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="12" fill="white">'+player[0]+'</text>':icons[t]||'';
+  return '<svg viewBox="0 0 32 28" aria-hidden="true">'+art+'</svg>';
 }
 export function mountRink(host,initial,onChange) {
   let d=normalize(initial),tool='select',selected='',color=colors[0],mode='freehand',puck=false,stop=false;
   let undo=[],redo=[],gesture=null;
   const tools=['select',...lineTypes,'f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
-    '<div class="rink-tools" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" title="'+names[t]+'">'+toolIcon(t)+'<span>'+names[t]+'</span></button>').join('')+'</div>'+
+    '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
     '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
     '<label>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
     '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
