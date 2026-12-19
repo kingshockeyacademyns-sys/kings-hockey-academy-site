@@ -29,7 +29,8 @@
         <a class="admin-top-link${['admin-teams.html', 'admin-team.html', 'admin-team-age-group.html', 'admin-team-roster.html', 'admin-team-staff.html', 'admin-team-schedule.html'].includes(page) ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>
         <button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button>
         <div class="admin-team-submenu"></div>
-      </div>`;
+      </div>
+      <a class="admin-top-link${page === 'admin-notes.html' ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>ADMIN NOTES</a>`;
 
     const programRoot = actions.querySelector('[data-admin-program-dropdown]');
     const programButton = programRoot.querySelector('.admin-program-toggle');

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin Notes | Kings Hockey Academy</title>
+  <link rel="stylesheet" href="styles.css?mobile-review-1">
+  <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
+  <link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
+  <link rel="stylesheet" href="admin-notes.css?v=1">
+</head>
+<body class="admin-page admin-overview-page">
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="teams.html">Teams</a><a href="schedule.html">Schedule</a><a href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <header class="admin-head">
+    <a class="brand" href="admin-dashboard.html"><span class="crest">K</span><span>KINGS <small>ADMINISTRATION</small></span></a>
+    <div class="admin-top-actions"><a class="admin-top-link" href="admin-dashboard.html">DASHBOARD</a></div>
+  </header>
+  <main class="dashboard-workspace notes-workspace" data-notes-workspace hidden>
+    <section class="dashboard-banner">
+      <div><p class="dashboard-kicker">Private administration</p><h1>Admin <em>Notes.</em></h1><p>Keep ideas, recommendations and follow-up tasks for the academy in one place.</p></div>
+      <button class="dashboard-refresh" type="button" data-new-note>New note +</button>
+    </section>
+    <p class="notes-message" data-notes-message role="status" hidden></p>
+    <section class="notes-editor" data-note-editor hidden>
+      <div class="notes-heading"><h2 data-editor-title>New note</h2><button type="button" class="notes-secondary" data-cancel-note>Cancel</button></div>
+      <form data-note-form>
+        <label>Title<input name="title" required maxlength="160" placeholder="Give your note a title"></label>
+        <div class="notes-fields">
+          <label>Category<select name="category"><option>General</option><option>Website</option><option>Operations</option><option>Finance</option><option>Teams</option><option>Other</option></select></label>
+          <label>Status<select name="status"><option>Idea</option><option>Planned</option><option>In progress</option><option>Done</option></select></label>
+        </div>
+        <label>Notes<textarea name="body" required maxlength="20000" rows="7" placeholder="Write your recommendation or information here"></textarea></label>
+        <button class="dashboard-refresh" type="submit">Save note</button>
+      </form>
+    </section>
+    <section class="notes-section">
+      <div class="notes-heading"><div><p class="dashboard-kicker">Workspace</p><h2>Saved notes</h2></div></div>
+      <div class="notes-filters">
+        <label>Search<input type="search" data-note-search placeholder="Search notes"></label>
+        <label>Show<select data-note-filter><option value="active">Active notes</option><option value="archived">Archived notes</option><option value="all">All notes</option></select></label>
+      </div>
+      <div data-note-list aria-live="polite"></div>
+    </section>
+  </main>
+  <p class="notes-message" data-notes-access role="status">Checking administrator access…</p>
+  <script src="supabase-config.js"></script>
+  <script type="module" src="js/admin-notes.js?v=1"></script>
+  <script src="js/navigation.js?mobile-nav-1"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+  <script src="js/admin-navigation.js?v=7"></script>
+</body>
+</html>
