@@ -86,7 +86,7 @@
 }
 .rink-tools button:hover::after, .rink-tools button:focus-visible::after { opacity:1; visibility:visible; }
 .rink-tools button:first-child::after { left:0; transform:none; }
-.rink-tools button[data-tool="cone"], .rink-player-group[data-player-group="f"] { margin-left:5px; }
+.rink-player-group[data-equipment-group], .rink-player-group[data-player-group="f"] { margin-left:5px; }
 .rink-player-group { display:flex; align-items:center; position:relative; }
 .rink-player-group details { position:relative; }
 .rink-player-group summary { display:grid; place-items:center; cursor:pointer; list-style:none; width:24px; height:34px; padding:0; color:#725116; font-size:21px; font-weight:700; line-height:1; }

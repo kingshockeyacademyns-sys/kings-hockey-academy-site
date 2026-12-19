@@ -341,8 +341,8 @@ export function mountRink(host,initial,onChange) {
   const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
     '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
     [1,2,3,4,5].map(n=>toolButton(p+n)).join('')+'</div></details></div>';
-  const equipmentGroup=()=>'<div class="rink-equipment-group" data-equipment-group><details><summary aria-label="Choose equipment" title="Choose equipment">'+
-    '<span data-equipment-icon>'+toolIcon('cone')+'</span><span class="rink-equipment-arrow" aria-hidden="true">▾</span></summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
+  const equipmentGroup=()=>'<div class="rink-player-group" data-equipment-group>'+toolButton('cone')+
+    '<details><summary aria-label="Choose equipment">▾</summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>t==='f1'?playerGroup('f'):t==='d1'?playerGroup('d'):t==='cone'?equipmentGroup():toolButton(t)).join('')+'</div>'+
     '<div class="rink-view-controls"><label>Orientation<select data-orientation><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>'+
@@ -404,7 +404,9 @@ export function mountRink(host,initial,onChange) {
       const group=q('[data-player-group="'+prefix+'"]'),main=group.firstElementChild,t=playerChoices[prefix];
       main.dataset.tool=t;main.dataset.label=names[t];main.setAttribute('aria-label',names[t]);main.innerHTML=toolIcon(t);
     }
-    q('[data-equipment-icon]').innerHTML=toolIcon(equipmentChoice);
+    const equipmentMain=q('[data-equipment-group]').firstElementChild;
+    equipmentMain.dataset.tool=equipmentChoice;equipmentMain.dataset.label=names[equipmentChoice];
+    equipmentMain.setAttribute('aria-label',names[equipmentChoice]);equipmentMain.innerHTML=toolIcon(equipmentChoice);
     host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===activeTool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
