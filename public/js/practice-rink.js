@@ -328,6 +328,18 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
   const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
   return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf'].includes(d.surface))+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
+export function printRinkZones(input,zones) {
+  const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
+  const xs=zones==='6'?[.355,.645]:zones==='3'?[.355,.645]:zones==='4'?[.5]:[];
+  const ys=zones==='6'||zones==='4'?[.5]:zones==='lanes'?[1/3,2/3]:[];
+  const path=[...xs.map(f=>'M'+(x+w*f)+' '+y+'v'+h),...ys.map(f=>'M'+x+' '+(y+h*f)+'h'+w)].join(' ');
+  const positions=zones==='6'?[[.1775,.07],[.1775,.93],[.5,.07],[.5,.93],[.8225,.07],[.8225,.93]]:
+    zones==='4'?[[.25,.07],[.75,.07],[.25,.93],[.75,.93]]:
+    zones==='lanes'?[[.08,1/6],[.08,.5],[.08,5/6]]:[[.1775,.07],[.5,.07],[.8225,.07]];
+  const labels=d.shapes.some(s=>s.type==='slotLabel')?'':positions.map(([fx,fy],i)=>
+    '<g transform="translate('+(x+w*fx)+' '+(y+h*fy)+')"><circle r="12" fill="white" stroke="#555" stroke-width="1.5"/><text y="4.5" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="13" fill="#333">'+(i+1)+'</text></g>').join('');
+  return '<g pointer-events="none"><path d="'+path+'" fill="none" stroke="#777" stroke-width="2" stroke-dasharray="9 7"/>'+labels+'</g>';
+}
 
 function toolIcon(t) {
   if(equipment.includes(t)&&t!=='cone') return '<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(24 24) scale(.62)">'+equipmentArt(t,'currentColor')+'</g></svg>';

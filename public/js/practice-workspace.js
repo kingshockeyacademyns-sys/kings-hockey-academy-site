@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber } from './practice-rink.js?v=32';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=34';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -315,21 +315,93 @@ async function saveDraft(asCopy) {
   } catch(e) {message(e?.code==='40001'?'This item changed. Reload before saving again.':'Could not save. Check the details and try again.',true);}
   finally {saving=false;}
 }
-async function printItem(name,content,type) {
+function printItem(name,content,type) {
+  const dialog=document.createElement('dialog');
+  dialog.className='practice-print-options';
+  dialog.innerHTML='<form><h2>Print layout</h2><p>Choose a Kings print sheet for your '+(type==='drill'?'drill':'practice plan')+'.</p>'+
+    '<label>Sheet format<select name="format"><option value="detailed">Full detail · one drill per page</option><option value="two">Compact · two drills per page</option><option value="three">Compact · three drills per page</option><option value="stations">Rink and station notes</option></select></label>'+
+    '<label data-zone-options hidden>Rink divisions<select name="zones"><option value="3">Three zones</option><option value="4" selected>Four zones</option><option value="6">Six zones</option><option value="lanes">Three lanes</option></select></label>'+
+    '<label class="practice-template-check"><input type="checkbox" name="writing" checked> Include space for handwritten notes</label>'+
+    '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Print / PDF</button><button type="button" data-cancel>Cancel</button></div></form>';
+  document.body.appendChild(dialog);
+  const form=dialog.querySelector('form'),zoneOptions=dialog.querySelector('[data-zone-options]');
+  form.elements.format.onchange=()=>{zoneOptions.hidden=form.elements.format.value!=='stations';};
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const options={format:form.elements.format.value,zones:form.elements.zones.value,writing:form.elements.writing.checked};
+    dialog.close();renderPrintItem(name,content,type,options);
+  };
+  dialog.showModal();
+}
+async function renderPrintItem(name,content,type,options) {
   const sheet=document.querySelector('[data-print-sheet]')||document.body.appendChild(document.createElement('section'));
   sheet.dataset.printSheet='';sheet.className='practice-print-sheet';
-  const diagram=d=>d?'<div class="print-rink">'+rinkSvg(d)+'</div>':'';
+  const diagram=(d,zones)=>d?'<div class="print-rink">'+(zones?rinkSvg(d).replace('<g data-rink-shapes="">',printRinkZones(d,zones)+'<g data-rink-shapes="">'):rinkSvg(d))+'</div>':'';
   const notes=(label,value)=>value?'<section><h3>'+label+'</h3><p class="print-notes">'+esc(value)+'</p></section>':'';
   const teamLogos={'Nova Scotia Kings':'nova-scotia-kings.png','Nova Scotia Vipers':'nova-scotia-vipers.png','Quebec Predators':'quebec-predators-transparent.png','Montreal Sentinels':'montreal-sentinels-transparent.png'};
   const teamLogo=type==='plan'?teamLogos[content.team]:null;
   const printDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'long',day:'numeric'}).format(new Date());
   const printYear=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric'}).format(new Date());
+  const header='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><p class="print-contact">kingshockeyacademyns@gmail.com · kingshockeyacademy.ca</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date?'Practice date: '+content.date:'',content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p><p class="print-date">Printed '+esc(printDate)+'</p></div>'+
+    (teamLogo?'<img class="print-team-logo" src="assets/'+teamLogo+'" alt="'+esc(content.team)+'">':'')+'</header>';
+  const footer='<footer class="print-footer"><strong>© '+esc(printYear)+' Kings Hockey Nova Scotia. All rights reserved.</strong><br>Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.</footer>';
+  const ruled=()=>'<div class="print-rule-space">'+Array.from({length:3},()=>'<div></div>').join('')+'</div>';
+  const writing=label=>options.writing?'<div class="print-writing"><span>'+label+'</span>'+ruled()+'</div>':'';
   let elapsed=0;
-  sheet.innerHTML='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><p class="print-contact">kingshockeyacademyns@gmail.com · kingshockeyacademy.ca</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date?'Practice date: '+content.date:'',content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p><p class="print-date">Printed '+esc(printDate)+'</p></div>'+
-    (teamLogo?'<img class="print-team-logo" src="assets/'+teamLogo+'" alt="'+esc(content.team)+'">':'')+'</header>'+
-    (type==='drill'?diagram(content.diagram)+notes('Drill setup',content.setup)+notes('Instructions and coaching points',content.description):
-      (content.slots||[]).map((s,i)=>{const start=elapsed;elapsed+=Number(s.minutes)||0;return '<article><p class="print-kicker">Minutes '+start+'–'+elapsed+'</p><h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>'+diagram(s.diagram)+notes('Drill setup',s.setup)+notes('Instructions and coaching points',s.description)+notes('Practice notes',s.notes)+'</article>';}).join('')+'<p class="print-notes">'+esc(content.notes)+'</p>')+
-    '<footer class="print-footer"><strong>© '+esc(printYear)+' Kings Hockey Nova Scotia. All rights reserved.</strong><br>Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.</footer>';
+  const items=type==='drill'?[{...content,title:name}]:(content.slots||[]).map(s=>{
+    const start=elapsed;elapsed+=Number(s.minutes)||0;return {...s,range:'Minutes '+start+'–'+elapsed};
+  });
+  const compactCount=options.format==='two'?2:options.format==='three'?3:1;
+  if(type==='drill'&&compactCount>1) {
+    const blank={...(content.diagram||{surface:'full'}),shapes:[]};
+    while(items.length<compactCount) items.push({blank:true,diagram:blank});
+  }
+  const splitStations=value=>{
+    const text=String(value||'').trim(),parts=[...text.matchAll(/(?:^|\n\s*)Drill (\d+):\s*([^\n]*)([\s\S]*?)(?=\n\s*Drill \d+:|$)/g)];
+    return parts.length&&parts[0].index===0?new Map(parts.map(m=>[Number(m[1]),{title:m[2].trim(),text:m[3].trim()}])):null;
+  };
+  const stationNotes=(item)=>{
+    const count=options.zones==='lanes'?3:Number(options.zones);
+    const setup=splitStations(item.setup),instructions=splitStations(item.description);
+    return '<div class="print-stations">'+Array.from({length:count},(_,i)=>{
+      const a=setup?.get(i+1),b=instructions?.get(i+1),title=a?.title||b?.title;
+      return '<section><h3>Station '+(i+1)+(title?' · '+esc(title):'')+'</h3>'+
+        (a?.text?notes('Setup',a.text):'')+(b?.text?notes('Coaching points',b.text):'')+
+        (options.writing?ruled():'')+'</section>';
+    }).join('')+'</div>';
+  };
+  const article=(s,i)=>{
+    const station=options.format==='stations';
+    const compact=options.format==='two'||options.format==='three';
+    const count=options.zones==='lanes'?3:Number(options.zones);
+    const fits=value=>{const parts=splitStations(value);return parts&&[...parts.keys()].every(n=>n>=1&&n<=count);};
+    const setup=station&&fits(s.setup)?'':s.setup,description=station&&fits(s.description)?'':s.description;
+    const compactText=value=>compact?String(value||'').replace(/\n\s*\n/g,'\n'):value;
+    return '<article class="print-drill">'+(s.range?'<p class="print-kicker">'+esc(s.range)+'</p>':'')+
+      (type==='plan'?'<h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>':
+        compactCount>1?'<h2>Drill '+(i+1)+(s.blank?' · __________________': ' · '+esc(s.title))+'</h2>':'')+
+      '<div class="print-drill-body">'+diagram(s.diagram,station?options.zones:null)+'<div class="print-text">'+notes('Drill setup',compactText(setup))+
+      notes('Instructions and coaching points',compactText(description))+notes('Practice notes',compactText(s.notes))+(compact?writing('Notes'):'')+'</div></div>'+
+      (station?stationNotes(s):compact?'':writing('Notes'))+'</article>';
+  };
+  const perPage=options.format==='two'?2:options.format==='three'?3:1;
+  const pages=[];
+  const lineCost=s=>8+(options.writing?4:0)+[s.setup,s.description,s.notes].filter(Boolean).reduce((sum,value)=>
+    sum+String(value).trim().split(/\n+/).reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/38)),0)+2,0);
+  for(let i=0;i<items.length;) {
+    let end=i,cost=0;
+    while(end<items.length&&end-i<perPage) {
+      const next=lineCost(items[end]);
+      if(type==='plan'&&end>i&&cost+next>54)break;
+      cost+=next;end++;
+    }
+    pages.push(items.slice(i,end).map((s,j)=>article(s,i+j)).join(''));i=end;
+  }
+  if(!pages.length) pages.push('');
+  if(type==='plan'&&content.notes) pages[pages.length-1]+=notes('Practice notes',content.notes);
+  sheet.innerHTML=pages.map((body,i)=>'<div class="print-page print-format-'+options.format+'">'+header+body+footer+'</div>').join('');
   await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
   window.print();
 }
