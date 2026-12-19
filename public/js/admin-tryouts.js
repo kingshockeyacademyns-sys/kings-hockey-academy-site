@@ -122,7 +122,7 @@ async function edit(t) {
   if(countError){notice(countError.message);return;}
   form.querySelector('[data-amendment]').hidden=!count;
   form.elements.publish.checked=!!t.is_published;
-  drawSessions();drawStep();$('[data-form-heading]').textContent='EDIT TRYOUT';form.scrollIntoView({behavior:'smooth'});
+  drawSessions();drawStep();$('.tryout-create-panel').open=true;$('[data-form-heading]').textContent='EDIT TRYOUT';form.scrollIntoView({behavior:'smooth'});
 }
 async function save(event) {
   event.preventDefault();if(step!==4)return;
@@ -133,27 +133,50 @@ async function save(event) {
     if(error)throw error;
     const {error:stateError}=await client.rpc('kha_set_tryout_state',{p_id:id,p_published:form.elements.publish.checked,p_open:records.find(t=>t.id===id)?.is_open??true});
     if(stateError)throw new Error('Tryout saved, but its publication state could not be changed: '+stateError.message);
-    reset();await load();notice('Tryout saved.');
+    reset();$('.tryout-create-panel').open=false;await load();notice('Tryout saved.');
   } catch(error){notice(error.message);} finally{button.disabled=false;}
 }
-async function load() {
-  let query=client.from('tryout_opportunities').select('*').order('created_at',{ascending:false});
-  if(teamScope)query=query.eq('team_slug',teamScope);
-  const {data,error}=await query;if(error){notice(error.message);return;}
-  records=data||[];
+let statusFilter='all', teamFilter=teamScope||'all';
+const statusOf=t=>!t.is_published?'private':t.is_open?'open':'closed';
+function renderTryouts() {
   const root=$('[data-tryout-list]');
-  root.innerHTML=records.length?records.map(t=>'<article class="tryout-item"><div><h3>'+esc(t.title)+'</h3><p>'+esc(t.team_name)+' · '+esc((t.age_groups||[]).join(', '))+' · '+money(t.fee_cents)+'</p><p>'+(!t.is_published?'Private':t.is_open?'Published · Open':'Published · Closed')+'</p></div><div class="tryout-actions">'+
-    ['edit','publish','open','view','delete'].map(action=>'<button data-action="'+action+'" data-id="'+esc(t.id)+'">'+({edit:'Edit',publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close':'Reopen',view:'Submissions',delete:'Delete draft'}[action])+'</button>').join('')+'</div></article>').join(''):'<p>No tryouts yet.</p>';
+  const counts={all:records.length,open:0,closed:0,private:0};
+  records.forEach(t=>counts[statusOf(t)]++);
+  $('[data-tryout-count]').textContent=records.length+' tryout'+(records.length===1?'':'s');
+  document.querySelectorAll('[data-tryout-filter]').forEach(button=>{
+    button.querySelector('span').textContent=counts[button.dataset.tryoutFilter];
+    button.setAttribute('aria-pressed',String(button.dataset.tryoutFilter===statusFilter));
+  });
+  const visible=records.filter(t=>(statusFilter==='all'||statusOf(t)===statusFilter)&&(teamFilter==='all'||t.team_slug===teamFilter));
+  root.innerHTML=visible.length?visible.map(t=>{
+    const status=statusOf(t),label={private:'Private',open:'Open',closed:'Closed'}[status];
+    return '<article class="tryout-work-card"><div class="tryout-work-main"><div class="tryout-card-status '+status+'">'+label+'</div>'+
+      '<h3>'+esc(t.title)+'</h3><p>'+esc(t.team_name||teams[t.team_slug]||'Team')+'</p>'+
+      '<div class="tryout-card-facts"><span>'+esc((t.age_groups||[]).join(', '))+'</span><span>'+money(t.fee_cents)+'</span></div>'+
+      '<details class="tryout-card-details"><summary>Tryout details</summary><p>'+esc(t.description||'')+'</p><p>'+esc(t.dates||'')+'</p><p>'+esc(t.location||'')+'</p><p>Accepted payments: '+PAYMENT_TERMS+'</p></details></div>'+
+      '<div class="tryout-card-actions"><button type="button" class="tryout-primary" data-action="view" data-id="'+esc(t.id)+'">Submissions</button>'+
+      '<button type="button" data-action="edit" data-id="'+esc(t.id)+'">Edit</button>'+
+      '<details class="tryout-more"><summary>More actions</summary><div>'+
+      ['publish','open','delete'].filter(action=>action!=='delete'||!t.is_published).map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',delete:'Delete draft'}[action])+'</button>').join('')+
+      '</div></details></div></article>';
+  }).join(''):'<p class="tryout-empty">No tryouts match this view.</p>';
   root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
     const t=records.find(r=>r.id===b.dataset.id);if(!t)return;
     const action=b.dataset.action;
     if(action==='edit')return edit(t);
     if(action==='view')return showSubmissions(t);
     if(action==='delete'&&!confirm('Delete this private draft? Drafts with submissions cannot be deleted.'))return;
+    b.disabled=true;
     const result=action==='delete'?await client.rpc('kha_delete_empty_tryout',{p_id:t.id}):
       await client.rpc('kha_set_tryout_state',{p_id:t.id,p_published:action==='publish'?!t.is_published:t.is_published,p_open:action==='open'?!t.is_open:t.is_open});
-    if(result.error)notice(result.error.message);else{await load();notice('Tryout updated.');}
+    if(result.error){notice(result.error.message);b.disabled=false;}else{await load();notice('Tryout updated.');}
   });
+}
+async function load() {
+  let query=client.from('tryout_opportunities').select('*').order('created_at',{ascending:false});
+  if(teamScope)query=query.eq('team_slug',teamScope);
+  const {data,error}=await query;if(error){notice(error.message);return;}
+  records=data||[];renderTryouts();
 }
 async function showSubmissions(t) {
   const panel=$('[data-submissions-panel]'),root=$('[data-submissions-list]');panel.hidden=false;
@@ -178,7 +201,12 @@ async function start() {
   if(error||!allowed){location.replace('parent-account.html');return;}
   const result=await client.from('waivers').select('id,title').eq('is_active',true).order('created_at');
   waivers=result.data||[];waiverError=!!result.error;
-  buildForm();reset();await load();
-  $('[data-signout]').onclick=async()=>{await client.auth.signOut();location.replace('parent-account.html');};
+  buildForm();reset();
+  $('[data-create-tryout]').onclick=()=>{reset();const panel=$('.tryout-create-panel');panel.open=true;panel.scrollIntoView({behavior:'smooth'});};
+  document.querySelectorAll('[data-tryout-filter]').forEach(b=>b.onclick=()=>{statusFilter=b.dataset.tryoutFilter;renderTryouts();});
+  const teamFilterEl=$('[data-tryout-team-filter]');teamFilterEl.value=teamFilter;if(teamScope)teamFilterEl.disabled=true;
+  teamFilterEl.onchange=()=>{teamFilter=teamFilterEl.value;renderTryouts();};
+  await load();
+  const signout=$('[data-signout]');if(signout)signout.onclick=async()=>{await client.auth.signOut();location.replace('parent-account.html');};
 }
 start();
