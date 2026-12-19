@@ -80,9 +80,37 @@
 .rink-surface { min-width:0; width:100%; background:#fafafa; border:1px solid #a5b5c2; }
 .rink-surface svg { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
 .practice-print-sheet { display:none; }
+/* Override the shared admin action button styles for the rink tools. */
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout),
+.admin-page main.practice-workspace .net-directions button[data-net-direction]:not(.button):not(.admin-logout) {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  min-width:0; min-height:0; padding:0; border:1px solid transparent;
+  background:transparent; color:#242424; letter-spacing:normal;
+}
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout) { position:relative; }
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout):hover,
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout):focus-visible,
+.admin-page main.practice-workspace .net-directions button[data-net-direction]:not(.button):not(.admin-logout):hover {
+  background:#e5dfd1; border-color:#c9bca3;
+}
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout)[aria-pressed="true"],
+.admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout)[aria-pressed="true"]:hover {
+  background:#29251b; color:#f4ce73; border-color:#29251b;
+}
+.admin-page main.practice-workspace .net-directions button[data-net-direction]:not(.button):not(.admin-logout)[aria-pressed="true"] {
+  background:#e0c88e; border-color:#987329;
+}
+.net-direction-group { display:grid; gap:5px; }
+.net-direction-group > span { font:700 12px/1.4 Inter,Arial,sans-serif; color:#4b4233; }
+.rink-net-controls { gap:12px 18px; padding:12px; background:#f1ede4; align-self:flex-start; width:fit-content; max-width:100%; }
+.admin-page main.practice-workspace .rink-net-controls input[type="range"] {
+  padding:0; border:0; background:transparent; min-height:20px;
+}
+.rink-toolbar label, .rink-inspector label { flex:0 1 165px; }
 @media (max-width:700px) {
   .practice-field-grid, .practice-filters { grid-template-columns:1fr; }
-  .practice-workspace .rink-tools button { width:40px; height:40px; }
+  .admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout),
+  .admin-page main.practice-workspace .net-directions button[data-net-direction]:not(.button):not(.admin-logout) { width:40px; height:40px; }
   .practice-workspace input, .practice-workspace select, .practice-workspace textarea { font-size:16px; }
   .practice-workspace button, .practice-tabs a { min-height:42px; }
   .practice-library-card { align-items:start; }

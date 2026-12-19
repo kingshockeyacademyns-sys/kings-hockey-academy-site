@@ -193,9 +193,9 @@ export function mountRink(host,initial,onChange) {
   const tools=['select',...lineTypes,'f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
-    '<div class="rink-net-controls" data-net-controls hidden><div class="net-directions" role="group" aria-label="Net direction">'+
+    '<div class="rink-net-controls" data-net-controls hidden><div class="net-direction-group"><span>Net direction</span><div class="net-directions" role="group" aria-label="Net direction">'+
       netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
-    '</div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
+    '</div></div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
     '<label>Size <output data-net-size></output><input type="range" data-net-scale min=".4" max="3" step=".1"></label></div>'+
     '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
     '<label data-color-control>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
