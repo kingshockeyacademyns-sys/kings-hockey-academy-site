@@ -3,7 +3,6 @@
   const base = new URL('../', document.currentScript.src);
   const url = p => new URL(p, base).href;
   const teams = [['nova-scotia-kings', 'Nova Scotia Kings'], ['nova-scotia-vipers', 'Nova Scotia Vipers'], ['quebec-predators', 'Quebec Predators'], ['montreal-sentinels', 'Montreal Sentinels']];
-  const ages = ['U9', 'U11', 'U13', 'U15'];
   const link = (label, path, cls = '') => `<a ${cls ? `class="${cls}"` : ''} href="${url(path)}">${label}</a>`;
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
@@ -52,15 +51,9 @@
   document.querySelectorAll('[data-admin-team-dropdown]').forEach(root => {
     const menu = root.querySelector('.admin-team-submenu');
     if (!menu) return;
-    menu.classList.add('admin-team-tree');
-    menu.innerHTML = teams.map(([slug, name]) =>
-      `<details class="admin-team-branch"><summary>${name}</summary><div class="admin-team-branch-content">` +
-      link('Team Overview', `admin-team.html?team=${slug}`, 'admin-tree-team-link') +
-      ages.map(age => `<details class="admin-age-branch"><summary>${age}</summary><div class="admin-age-branch-content">` +
-        link('Age Group Overview', `admin-team-age-group.html?team=${slug}&age=${age}`) +
-        link('Team Roster', `admin-team-roster.html?team=${slug}&age=${age}`) +
-        link('Team Schedule', `admin-team-schedule.html?team=${slug}&age=${age}`) + `</div></details>`).join('') +
-      `</div></details>`).join('');
+    menu.classList.remove('admin-team-tree');
+    menu.innerHTML = link('All Teams','admin-teams.html') +
+      teams.map(([slug,name])=>link(name,`admin-team.html?team=${slug}`)).join('');
 
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
@@ -68,13 +61,13 @@
     const file = location.pathname.split('/').pop();
     menu.querySelectorAll('a').forEach(anchor => {
       const target = new URL(anchor.href);
+      const teamPage=['admin-team.html','admin-team-age-group.html','admin-team-roster.html','admin-team-schedule.html','admin-team-staff.html'].includes(file);
+      if(teamPage&&team&&target.searchParams.get('team')===team)anchor.classList.add('active');
       if (target.pathname.split('/').pop() === file &&
           (!target.searchParams.get('team') || target.searchParams.get('team') === team) &&
           (!target.searchParams.get('age') || target.searchParams.get('age').toUpperCase() === age)) {
         anchor.classList.add('active');
         anchor.setAttribute('aria-current', 'page');
-        anchor.closest('details.admin-age-branch')?.setAttribute('open', '');
-        anchor.closest('details.admin-team-branch')?.setAttribute('open', '');
       }
     });
 

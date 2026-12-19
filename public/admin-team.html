@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
   <link rel="stylesheet" href="admin-team-management.css?v=1">
-</head>
+  <link rel="stylesheet" href="admin-workspace.css?v=1"></head>
 <body class="admin-page" data-admin-team-page>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
   <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><div class="nav-dropdown"><a href="teams.html">Teams</a><button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button><div class="nav-submenu"><a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a><a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a><a href="teams/quebec-predators.html">Quebec Predators</a><a href="teams/montreal-sentinels.html">Montreal Sentinels</a></div></div><a class="nav-register" href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
@@ -21,33 +21,40 @@
       <button class="admin-logout" data-team-page-logout type="button">Sign out</button>
     </div>
   </header>
-  <main class="admin-main">
-    <p class="eyebrow red">PRIVATE TEAM MANAGEMENT</p>
-    <nav class="team-page-breadcrumb" aria-label="Breadcrumb"><a href="admin-teams.html">ALL TEAMS</a><span aria-hidden="true">/</span><span data-team-breadcrumb>TEAM</span></nav>
-    <div class="team-page-top"><div class="team-page-logo"><img data-team-logo src="assets/kha-logo.png" alt="Team logo"></div><div><h1 class="team-page-name" data-team-heading>SELECT <em>TEAM.</em></h1><p data-team-page-email></p></div></div>
-    <div class="alert error admin-message" data-team-page-message role="status" hidden></div>
-    <p class="team-page-description">Select an age group to manage that team's roster and schedule. Each age group has its own team roster and team schedule section.</p>
-    <section class="team-tryout-admin-section" aria-labelledby="team-tryouts-heading">
-      <div class="team-tryout-admin-heading">
-        <div><p class="eyebrow red">TEAM REGISTRATIONS</p><h2 id="team-tryouts-heading">TRYOUTS &amp; <em>SUBMISSIONS.</em></h2></div>
-        <a class="button button-gold" data-team-tryout-manage href="admin-tryouts.html">CREATE / MANAGE TRYOUTS ↗</a>
-      </div>
-      <p class="team-page-description">Tryout registrations for this team and the families who have applied are shown here.</p>
-      <div data-team-tryout-admin-list>Loading team tryouts…</div>
-    </section>
-    <section class="team-age-grid" aria-label="Team age groups">
-      <a class="team-age-card" href="admin-team-age-group.html?team=nova-scotia-kings&amp;age=U9" data-age-link="U9"><span class="team-age-label">Age group</span><strong>U9</strong><span class="team-age-action">Manage age group ↗</span></a>
-      <a class="team-age-card" href="admin-team-age-group.html?team=nova-scotia-kings&amp;age=U11" data-age-link="U11"><span class="team-age-label">Age group</span><strong>U11</strong><span class="team-age-action">Manage age group ↗</span></a>
-      <a class="team-age-card" href="admin-team-age-group.html?team=nova-scotia-kings&amp;age=U13" data-age-link="U13"><span class="team-age-label">Age group</span><strong>U13</strong><span class="team-age-action">Manage age group ↗</span></a>
-      <a class="team-age-card" href="admin-team-age-group.html?team=nova-scotia-kings&amp;age=U15" data-age-link="U15"><span class="team-age-label">Age group</span><strong>U15</strong><span class="team-age-action">Manage age group ↗</span></a>
-    </section>
-  </main>
+  <div class="alert error admin-message" data-team-page-message role="status" hidden></div>
+<main class="admin-main team-workspace" hidden>
+  <nav class="team-page-breadcrumb" aria-label="Breadcrumb"><a href="admin-teams.html">All teams</a><span>/</span><span data-team-breadcrumb>Team</span></nav>
+  <header class="team-workspace-header">
+    <div class="team-workspace-logo"><img data-team-logo src="assets/kha-logo.png" alt="Team logo"></div>
+    <div><p class="eyebrow red">PRIVATE TEAM MANAGEMENT</p><h1 data-team-heading>Team workspace</h1><p data-team-page-email class="team-workspace-identity"></p></div>
+  </header>
+  <section class="team-workspace-scope" aria-label="Workspace selection">
+    <label>Team<select data-workspace-team><option value="nova-scotia-kings">Nova Scotia Kings</option><option value="nova-scotia-vipers">Nova Scotia Vipers</option><option value="quebec-predators">Quebec Predators</option><option value="montreal-sentinels">Montreal Sentinels</option></select></label>
+    <div><span class="team-workspace-label">Age group</span><div class="team-workspace-ages" role="group" aria-label="Age group">
+      <button type="button" data-workspace-age="all">All</button><button type="button" data-workspace-age="U9">U9</button><button type="button" data-workspace-age="U11">U11</button><button type="button" data-workspace-age="U13">U13</button><button type="button" data-workspace-age="U15">U15</button>
+    </div></div>
+  </section>
+  <section class="team-workspace-tools" aria-labelledby="team-tools-heading">
+    <div class="team-workspace-section-heading"><div><p class="eyebrow red">TEAM OPERATIONS</p><h2 id="team-tools-heading">Management tools</h2></div><span data-workspace-scope-label>All age groups</span></div>
+    <div class="team-workspace-tool-grid">
+      <a data-workspace-tool="roster" href="admin-team-roster.html"><span>Players</span><strong>Team roster</strong><small>Manage players, numbers and positions</small><b>Open roster ↗</b></a>
+      <a data-workspace-tool="schedule" href="admin-team-schedule.html"><span>Calendar</span><strong>Team schedule</strong><small>Manage practices, games and events</small><b>Open schedule ↗</b></a>
+      <a data-workspace-tool="staff" href="admin-team-staff.html"><span>Access</span><strong>Team staff</strong><small>Assign staff and responsibilities</small><b>Open staff ↗</b></a>
+      <a data-workspace-tool="tryouts" href="admin-tryouts.html"><span>Registrations</span><strong>Tryouts</strong><small>Manage tryouts and submissions</small><b>Open tryouts ↗</b></a>
+    </div>
+    <p class="team-workspace-note" data-workspace-note>Choose an age group to open its roster, schedule or staff assignments.</p>
+  </section>
+  <details class="team-workspace-tryouts" data-workspace-tryouts hidden>
+    <summary><span><small>TEAM REGISTRATIONS</small><strong>Tryout submissions</strong></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+    <div><p>Tryouts and applications for the selected team.</p><a class="button button-light" data-team-tryout-manage href="admin-tryouts.html">MANAGE TRYOUTS ↗</a><div data-team-tryout-admin-list>Open this section to load submissions.</div></div>
+  </details>
+</main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-team-page.js?v=admin-team-page-1"></script>
-  <script type="module" src="js/admin-team-tryouts.js?v=team-tryout-submissions-1"></script>
+  <script type="module" src="js/admin-team-page.js?v=workspace-1"></script>
+  <script type="module" src="js/admin-team-tryouts.js?v=workspace-1"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
   <script>(function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();</script>
-<script src="js/admin-navigation.js?v=1"></script>
+<script src="js/admin-navigation.js?v=5"></script>
 </body>
 </html>

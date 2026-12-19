@@ -113,6 +113,13 @@ async function init(){
   const requestedTeam=params.get('team');const requestedAge=(params.get('age_group')||params.get('age')||'').toUpperCase();
   if(requestedTeam&&teams[requestedTeam]){teamSelect.value=requestedTeam;teamSelect.disabled=true;}
   if(['U9','U11','U13','U15'].includes(requestedAge)){ageGroupSelect.value=requestedAge;ageGroupSelect.disabled=true;}
+  if(requestedTeam&&teams[requestedTeam]){
+    teamSelect.closest('label').hidden=true;
+    if(ageGroupSelect.disabled){
+      ageGroupSelect.closest('label').hidden=true;
+      document.querySelector('.staff-scope').hidden=true;
+    }
+  }
   const email=document.querySelector('[data-staff-admin-email]');if(email)email.textContent=data.session.user.email||'';
   document.querySelector('[data-staff-admin-logout]')?.addEventListener('click',async()=>{await client.auth.signOut();location.replace('parent-account.html');});
   document.querySelectorAll('[data-staff-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.staffMode)));

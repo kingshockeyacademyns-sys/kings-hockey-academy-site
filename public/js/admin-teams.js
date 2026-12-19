@@ -7,9 +7,12 @@ async function init(){
   if(!client){notice('Supabase configuration is missing. Check public/supabase-config.js.',true);return;}
   const {data,error}=await client.auth.getSession();
   if(error||!data.session){location.replace('parent-account.html');return;}
-  const {data:canViewRosters,error:adminError}=await client.rpc('kha_has_admin_permission',{p_permission:'rosters.view'});
-  const {data:canManageRosters}=await client.rpc('kha_has_admin_permission',{p_permission:'rosters.manage'});
-  if(adminError||(canViewRosters!==true&&canManageRosters!==true)){notice('This page is restricted to accounts with team roster access.',true);document.querySelector('.admin-team-grid')?.setAttribute('aria-disabled','true');return;}
+  const permissions=['rosters.view','rosters.manage','schedules.manage','staff.manage','tryouts.manage'];
+  const results=await Promise.all(permissions.map(p_permission=>client.rpc('kha_has_admin_permission',{p_permission})));
+  const allowed=results.map(r=>!r.error&&r.data===true);
+  if(!allowed.some(Boolean)){notice('This page requires team management access.',true);document.querySelector('.admin-team-grid')?.setAttribute('hidden','');return;}
+  document.querySelector('[data-teams-staff]').hidden=!allowed[3];
+  document.querySelector('[data-teams-schedule]').hidden=!allowed[2];
   const email=document.querySelector('[data-teams-admin-email]');if(email)email.textContent=data.session.user.email||'';
   document.querySelector('[data-teams-admin-logout]')?.addEventListener('click',async()=>{await client.auth.signOut();location.replace('parent-account.html');});
 }

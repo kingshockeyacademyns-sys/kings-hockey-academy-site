@@ -52,6 +52,10 @@ function renderPage() {
 }
 
 async function init() {
+  if(team&&validAges.includes(age)){
+    location.replace('admin-team.html?'+new URLSearchParams({team:teamSlug,age}));
+    return;
+  }
   const valid = renderPage();
   if (!client) { notice('Supabase configuration is missing. Check public/supabase-config.js.', true); return; }
   const { data, error } = await client.auth.getSession();

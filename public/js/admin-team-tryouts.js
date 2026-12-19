@@ -43,13 +43,12 @@ async function init() {
     return;
   }
 
-  const rendered = [];
-  for (const opportunity of opportunities) {
+  const rendered = await Promise.all(opportunities.map(async opportunity => {
     const { data: submissions, error: submissionsError } = await client
       .from('tryout_submissions').select('*').eq('tryout_id', opportunity.id)
       .order('created_at', { ascending: false });
-    rendered.push({ opportunity, submissions: submissions || [], submissionsError });
-  }
+    return { opportunity, submissions: submissions || [], submissionsError };
+  }));
 
   root.innerHTML = rendered.map(({ opportunity: t, submissions, submissionsError }) => `
     <article class="team-tryout-admin-card">
@@ -75,4 +74,10 @@ async function init() {
       <p><a class="button button-light" href="admin-tryouts.html?team=${encodeURIComponent(slug)}">MANAGE THIS TRYOUT ↗</a></p>
     </article>`).join('');
 }
-init();
+const panel=document.querySelector('[data-workspace-tryouts]');
+if(panel){
+  let loaded=false;
+  panel.addEventListener('toggle',()=>{
+    if(panel.open&&!loaded){loaded=true;void init().catch(()=>{root.textContent='Tryout submissions could not be loaded. Please refresh.';});}
+  });
+}else void init();
