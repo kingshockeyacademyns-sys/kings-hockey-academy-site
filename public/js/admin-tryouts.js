@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { deleteLibraryTest } from './library-delete.js?v=1';
 
 const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
   ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -180,7 +181,7 @@ function renderTryouts() {
       '<div class="tryout-card-actions"><button type="button" class="tryout-primary" data-action="view" data-id="'+esc(t.id)+'">Submissions</button>'+
       '<button type="button" data-action="edit" data-id="'+esc(t.id)+'">Edit</button>'+
       '<details class="tryout-more"><summary>More actions</summary><div>'+
-      ['publish','open','delete'].filter(action=>action!=='delete'||!t.is_published).map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',delete:'Delete draft'}[action])+'</button>').join('')+
+      ['publish','open',...(t.is_published||t.is_open?['archive']:['delete'])].map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',archive:'Close & archive',delete:'Delete permanently'}[action])+'</button>').join('')+
       '</div></details></div></article>';
   }).join(''):'<p class="tryout-empty">No tryouts match this view.</p>';
   root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
@@ -188,11 +189,19 @@ function renderTryouts() {
     const action=b.dataset.action;
     if(action==='edit'){location.assign(editorUrl(t.id));return;}
     if(action==='view')return showSubmissions(t);
-    if(action==='delete'&&!confirm('Delete this private draft? Drafts with submissions cannot be deleted.'))return;
     b.disabled=true;
-    const result=action==='delete'?await client.rpc('kha_delete_empty_tryout',{p_id:t.id}):
-      await client.rpc('kha_set_tryout_state',{p_id:t.id,p_published:action==='publish'?!t.is_published:t.is_published,p_open:action==='open'?!t.is_open:t.is_open});
-    if(result.error){notice(result.error.message);b.disabled=false;}else{await load();notice('Tryout updated.');}
+    if(action==='delete'){
+      const result=await deleteLibraryTest(client,'tryout',t);
+      b.disabled=false;
+      if(result.error){notice(result.error.message);return;}
+      if(result.cancelled)return;
+      await load();notice('Tryout permanently deleted.');return;
+    }
+    const result=await client.rpc('kha_set_tryout_state',{
+      p_id:t.id,p_published:action==='archive'?false:action==='publish'?!t.is_published:t.is_published,
+      p_open:action==='archive'?false:action==='open'?!t.is_open:t.is_open
+    });
+    if(result.error){notice(result.error.message);b.disabled=false;}else{await load();notice(action==='archive'?'Tryout archived. Family history remains available.':'Tryout updated.');}
   });
 }
 async function load() {

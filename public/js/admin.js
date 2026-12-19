@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate } from './age-groups.js';
 import { renderSubmissionWorkspace } from './submission-workspace.js?v=1';
+import { deleteLibraryTest } from './library-delete.js?v=1';
 
 const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY && !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
 const client = configured ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -160,6 +161,27 @@ async function loadPrograms() {
       return;
     }
     setProgramMessage('Program registration status updated.');
+    await loadPrograms();
+  }));
+
+  document.querySelectorAll('[data-program-archive]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    const { error } = await client.from('programs').update({
+      is_open: false, is_schedule_approved: false, schedule_approved_at: null
+    }).eq('id', button.dataset.programArchive);
+    if (error) { button.disabled = false; setProgramMessage(error.message, 'error'); return; }
+    setProgramMessage('Program archived. Family registrations and invoices remain available.');
+    await loadPrograms();
+  }));
+  document.querySelectorAll('[data-program-delete]').forEach(button => button.addEventListener('click', async () => {
+    const program = data.find(item => item.id === button.dataset.programDelete);
+    if (!program) return;
+    button.disabled = true;
+    const result = await deleteLibraryTest(client, 'program', program);
+    button.disabled = false;
+    if (result.error) { setProgramMessage(result.error.message, 'error'); return; }
+    if (result.cancelled) return;
+    setProgramMessage('Program permanently deleted.');
     await loadPrograms();
   }));
 
@@ -582,7 +604,7 @@ function programCard(program, submissionCount) {
   const closedByDeadline = program.registration_closes_on && program.registration_closes_on < localDateString();
   const action = isOpen
     ? `<a class="program-submissions-link" href="admin-submissions.html?program_id=${encodeURIComponent(program.id)}">VIEW SUBMISSIONS${submissionCount === null ? '' : ` (${submissionCount})`} ↗</a>`
-    : `<span class="program-closed-label">CLOSED</span>`;
+    : `<a class="program-submissions-link" href="admin-submissions.html?program_id=${encodeURIComponent(program.id)}">VIEW SUBMISSIONS ↗</a>`;
   const startDate = program.program_start_date ? `Starts ${formatProgramDate(program.program_start_date)}` : '';
   const closes = program.registration_closes_on ? `Registration closes ${formatProgramDate(program.registration_closes_on)}` : '';
   const perSession = singleSessionPrice(program);
@@ -604,6 +626,9 @@ function programCard(program, submissionCount) {
         <a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a>
         <button class="admin-delete-button" type="button" data-program-toggle="${esc(program.id)}" data-next-state="${isOpen ? 'false' : 'true'}" data-closed-by-deadline="${closedByDeadline ? 'true' : 'false'}">${isOpen ? 'Close registration' : 'Open registration'}</button>
         <button class="schedule-approval-button ${scheduleApproved ? 'is-approved' : ''}" type="button" data-program-approval="${esc(program.id)}" data-next-approved="${scheduleApproved ? 'false' : 'true'}">${scheduleApproved ? 'Unpublish from General Schedule' : 'Approve for General Schedule'}</button>
+        ${program.is_open || scheduleApproved
+          ? `<button type="button" data-program-archive="${esc(program.id)}">Close &amp; archive</button>`
+          : `<button class="admin-delete-button" type="button" data-program-delete="${esc(program.id)}">Delete permanently</button>`}
       </div></details>
     </div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
 }
