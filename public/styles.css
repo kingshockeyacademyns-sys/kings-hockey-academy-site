@@ -1050,3 +1050,7 @@ button[data-nav-signout][hidden] {
   .admin-head .admin-program-dropdown.is-open .admin-program-submenu,.admin-head .admin-team-dropdown.is-open .admin-team-submenu{display:block}
 }
 @media(min-width:761px){.mobile-menu-toggle{display:none!important}
+
+/* Privacy information links */
+.privacy-notice{font-size:14px;line-height:1.5;color:#625a49}
+.privacy-notice a,.footer-privacy{text-decoration:underline;text-underline-offset:3px}

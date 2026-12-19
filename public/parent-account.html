@@ -34,6 +34,7 @@
             <p class="parent-account-switch">Remember your password? <button type="button" data-show-signin>Back to sign in</button></p>
           </form>
           <form class="registration-form parent-account-form" data-parent-signup hidden>
+            <p class="privacy-notice">Read our <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a> before creating an account.</p>
             <div class="form-title"><span>CREATE A FAMILY ACCOUNT</span><span>ONE ACCOUNT PER FAMILY</span></div>
             <label>Email address <b>*</b><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
             <label>Create a password <b>*</b><input name="password" type="password" autocomplete="new-password" minlength="8" required><small>Use at least 8 characters.</small></label>
@@ -168,9 +169,9 @@
       </div>
     </div></section>
   </main>
-  <footer class="site-footer"><div class="wrap footer-main"><div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div><div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div><div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a><a class="footer-question" href="contact.html">ASK A GENERAL QUESTION ↗</a></div></div></footer>
+  <footer class="site-footer"><div class="wrap footer-main"><div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div><div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div><div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a><a class="footer-question" href="contact.html">ASK A GENERAL QUESTION ↗</a><a class="footer-privacy" href="privacy.html">Privacy policy</a></div></div></footer>
   <script>document.getElementById('year').textContent=new Date().getFullYear()</script>
-  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=refund-management-1"></script>
+  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=privacy-1"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 </body>

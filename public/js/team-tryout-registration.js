@@ -179,6 +179,7 @@ function render(opportunity, waivers, savedChildren = [], savedParent = null, si
               <label class="consent"><input type="checkbox" name="waiver_${esc(waiver.id)}" value="1" required><span>I have read and agree to this waiver. *</span></label>
             </div>`).join('') : '<p class="tryout-no-waivers">There are no additional waivers assigned to this tryout.</p>'}
           <h3>REGISTRATION CONFIRMATION</h3>
+          <p class="privacy-notice">Read our <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a> before submitting.</p>
           <label class="consent"><input type="checkbox" name="consent" value="1" required><span>I confirm that I am the parent/guardian or adult participant, that the information provided is accurate, and that Kings Hockey Academy may use these details to manage this tryout registration and contact me about tryout arrangements. *</span></label>
           <small>Your information is sent securely to Kings Hockey Academy. ${fee ? 'Payment is handled separately.' : 'There is no fee for this tryout.'}</small>
         </section>

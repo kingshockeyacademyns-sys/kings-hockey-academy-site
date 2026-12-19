@@ -1086,7 +1086,7 @@ document.querySelector('[data-parent-set-password]')?.addEventListener('submit',
   passwordSetupRequired = false;
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   form.reset();
-  try { sessionStorage.removeItem('kha_pending_guest_invite_requested'); } catch { /* The account setup can complete without browser storage. */ }
+  try { ['kha_pending_guest_registration','kha_pending_registration_email','kha_pending_guest_invite_requested'].forEach(key=>sessionStorage.removeItem(key)); } catch { /* Account setup can complete without browser storage. */ }
   showMessage('Your family account is ready. Your registration contact details have been saved.', 'success');
   const { data } = await client.auth.getSession();
   await syncSession(data.session);
