@@ -256,7 +256,8 @@ async function loadPublicPrograms() {
         const optional = [program.jersey_size_enabled ? 'Optional jersey size' : '', program.jersey_number_enabled ? 'Optional jersey number' : '']
           .filter(Boolean).map(escapeHtml).join(' · ');
         const summary = [details, optional].filter(Boolean).join(' · ');
-        return `<li><strong>${escapeHtml(program.title)}</strong>${program.description ? `<span>${escapeHtml(program.description)}</span>` : ''}${summary ? `<small>${summary}</small>` : ''}</li>`;
+        const registrationUrl = `program-registration.html?id=${encodeURIComponent(program.id)}`;
+        return `<li><strong>${escapeHtml(program.title)}</strong>${program.description ? `<span>${escapeHtml(program.description)}</span>` : ''}${summary ? `<small>${summary}</small>` : ''}<a class="program-direct-link" href="${registrationUrl}" aria-label="Register for ${escapeHtml(program.title)}">Register for this program ↗</a></li>`;
       }).join('');
       list.hidden = !seasonPrograms.length;
     }
@@ -610,10 +611,15 @@ async function loadDynamicRegistration() {
   const params = new URLSearchParams(window.location.search);
   const requestedId = params.get('id');
   const requestedProgram = data.find(program => program.id === requestedId);
+  if (requestedId && !requestedProgram) {
+    root.innerHTML = '<p>This program is unavailable or registration has closed. <a href="registration.html">View available programs</a>.</p>';
+    return;
+  }
   const requestedSeason = params.get('season');
-  const seasonGroup = ['fall-winter', 'spring-summer'].includes(requestedSeason)
-    ? requestedSeason
-    : getSeasonGroup(requestedProgram || data[0]);
+  const seasonGroup = requestedProgram ? getSeasonGroup(requestedProgram)
+    : ['fall-winter', 'spring-summer'].includes(requestedSeason)
+      ? requestedSeason
+      : getSeasonGroup(data[0]);
   const seasonPrograms = data.filter(program => getSeasonGroup(program) === seasonGroup);
   if (!seasonPrograms.length) {
     root.textContent = `There are no ${seasonGroup === 'fall-winter' ? 'fall or winter' : 'spring or summer'} registrations available right now. Please return to Camps & Programs later or contact the academy.`;
