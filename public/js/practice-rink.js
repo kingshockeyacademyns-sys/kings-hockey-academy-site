@@ -25,15 +25,20 @@ function intersection(a,b) {
   const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),right=Math.min(a.x+a.width,b.x+b.width),bottom=Math.min(a.y+a.height,b.y+b.height);
   return right>x&&bottom>y?{x,y,width:right-x,height:bottom-y}:null;
 }
+export function nextDrillNumber(diagram) {
+  return 1+Math.max(0,...(diagram?.shapes||[]).filter(o=>o.type==='slotLabel').map(o=>parseInt(o.text,10)||0));
+}
 export function composeRink(layout,entries,existing=null) {
   const result={version:2,surface:'full',orientation:'horizontal',shapes:existing?normalize(existing).shapes:[]};
-  for(const entry of entries) {
+  let number=nextDrillNumber(existing);
+  for(const entry of [...entries].sort((a,b)=>a.slot-b.slot)) {
     const slot=rinkLayouts[layout]?.[entry.slot];if(!slot||!entry.diagram)continue;
     const source=normalize(entry.diagram),b=viewBounds(source),[,tx,ty,tw,th]=slot;
     const scale=Math.min(tw/b.width,th/b.height),left=tx+(tw-b.width*scale)/2,top=ty+(th-b.height*scale)/2;
     const mapX=x=>left+(entry.flipX?b.x+b.width-x:x-b.x)*scale;
     const mapY=y=>top+(entry.flipY?b.y+b.height-y:y-b.y)*scale;
     for(const original of source.shapes) {
+      if(original.type==='slotLabel')continue;
       const o=copy(original),s=Number(o.scale)||1,angle=(Number(o.rotation)||0)*Math.PI/180;
       const points=[[0,0],...(o.points||[])].map(([x,y])=>{
         const px=x*s*(o.flipped?-1:1),py=y*s;
@@ -49,10 +54,12 @@ export function composeRink(layout,entries,existing=null) {
       else if(entry.flipX&&entry.flipY) o.rotation=rotation+180;
       else if(entry.flipX||entry.flipY) {
         o.rotation=entry.flipX?-rotation:180-rotation;
-        if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;
+        if(!['text','slotLabel'].includes(o.type)&&!symbolsFor[o.type])o.flipped=!o.flipped;
       }
       result.shapes.push(o);
     }
+    const badgeX=tx===0?tx+80:tx+26,badgeY=ty===0?ty+45:ty+26;
+    result.shapes.push({id:crypto.randomUUID(),type:'slotLabel',x:badgeX,y:badgeY,text:String(number++),color:'#222222',scale:1,rotation:0});
   }
   return result;
 }
@@ -258,6 +265,8 @@ function shapeMarkup(o,vertical=false) {
   }
   const label=symbolsFor[t]||symbols[t];
   const textRotation=vertical?' transform="rotate(-90)"':'';
+  if(t==='slotLabel') return circle(0,0,15,'#222222','#d4a53e',2)+
+    '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="16" font-weight="bold" fill="white">'+esc(o.text)+'</text>';
   if(label) return circle(0,0,10,c)+
     '<text'+textRotation+' x="0" y="3.5" text-anchor="middle" font-family="Arial" font-size="'+(10*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text><circle r="14" fill="transparent"/>';
   if(t==='cone') return '<g transform="scale(.55)"><path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/></g><circle r="14" fill="transparent"/>';
@@ -277,7 +286,7 @@ function shapeLayer(d,selected=new Set(),interactive=false) {
   const clipPrefix='shape-clip-'+(++svgSequence)+'-';
   return d.shapes.map((o,index)=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
-    const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:equipment.includes(o.type)?27:23;
+    const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='slotLabel'?19:o.type==='cone'||symbolsFor[o.type]?14:equipment.includes(o.type)?27:23;
     const markup='<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
       (selected.has(o.id)?'<circle r="'+selectionRadius+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
     const b=o.clip;
@@ -401,7 +410,7 @@ export function mountRink(host,initial,onChange) {
     q('[data-inspector]').hidden=!o;
     if(o) {
       q('[data-rotation]').value=o.rotation||0;q('[data-scale]').value=o.scale||1;
-      q('[data-text-label]').hidden=o.type!=='text';q('[data-text]').value=o.text||'';
+      q('[data-text-label]').hidden=!['text','slotLabel'].includes(o.type);q('[data-text]').value=o.text||'';
       q('[data-stroke-label]').hidden=!lineTypes.includes(o.type);q('[data-stroke]').value=String(o.strokeWidth||2.5);
       q('[data-label-size]').hidden=!(o.type==='text'||symbolsFor[o.type]);q('[data-label-scale]').value=String(o.labelScale||1);
     }
@@ -438,7 +447,7 @@ export function mountRink(host,initial,onChange) {
       const cx=members.reduce((n,o)=>n+o.x,0)/members.length,cy=members.reduce((n,o)=>n+o.y,0)/members.length;
       for(const o of members) {const x=o.x-cx,y=o.y-cy;o.x=clamp(cx-y,0,1000);o.y=clamp(cy+x,0,500);o.rotation=((o.rotation||0)+90)%360;}
     } else if(name==='mirror') {
-      for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.clip)o.clip.x=1000-o.clip.x-o.clip.width;if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;}
+      for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.clip)o.clip.x=1000-o.clip.x-o.clip.width;if(!['text','slotLabel'].includes(o.type)&&!symbolsFor[o.type])o.flipped=!o.flipped;}
       if(['half','zone'].includes(d.surface)) d.side=d.side==='right'?'left':'right';
       if(d.surface==='quarter') d.quarter=d.quarter.replace(/left|right/g,s=>s==='left'?'right':'left');
       resetCamera();
