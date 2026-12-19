@@ -10,13 +10,28 @@ const teamScope = Object.hasOwn(teams, scoped) ? scoped : null;
 const PAYMENT_TERMS = 'Cash, e-transfer or cheque.';
 const money = cents => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(cents || 0)/100);
 const form = $('[data-tryout-form]');
+const editorId = new URLSearchParams(location.search).get('id');
+const listUrl = (saved = false) => {
+  const params = new URLSearchParams();
+  if (teamScope) params.set('team', teamScope);
+  if (saved) params.set('saved', '1');
+  return 'admin-tryouts.html' + (params.size ? '?' + params : '');
+};
+const editorUrl = id => {
+  const params = new URLSearchParams();
+  if (teamScope) params.set('team', teamScope);
+  if (id) params.set('id', id);
+  return 'admin-tryout-editor.html' + (params.size ? '?' + params : '');
+};
 let step = 0, records = [], waivers = [], editing = null, sessions = [], waiverError = false;
 const notice = text => { const box=$('[data-message]'); box.textContent=text; box.hidden=!text; };
 const blankSession = () => ({session_title:'',session_date:'',start_time:'',end_time:'',location:'',notes:''});
 const field = (label,name,type='text',extra='') => '<label>'+label+'<input name="'+name+'" type="'+type+'" '+extra+'></label>';
 
 function buildForm() {
-  form.innerHTML = '<div class="wide" data-step-progress></div>'+
+  form.innerHTML = '<ol class="tryout-step-indicators wide" data-step-indicators>'+
+    ['Details','Schedule','Fee and payment','Registration form','Review'].map((name,i)=>'<li><span>'+(i+1)+'</span>'+name+'</li>').join('')+'</ol>'+
+    '<div class="wide" data-step-progress></div>'+
     '<section class="wide tryout-step-panel" data-wizard-step="0"><h3>Tryout details</h3>'+
     '<div class="tryout-admin-form"><label>Team<select name="team_slug" required><option value="">Choose team</option>'+
     Object.entries(teams).map(([slug,name])=>'<option value="'+slug+'">'+name+'</option>').join('')+'</select></label>'+
@@ -37,7 +52,7 @@ function buildForm() {
   form.querySelector('[data-add-session]').onclick=()=>{readSessions(); sessions.push(blankSession()); drawSessions();};
   form.querySelector('[data-wizard-back]').onclick=()=>{if(step>0){readSessions(); step--; drawStep();}};
   form.querySelector('[data-wizard-next]').onclick=()=>{if(validateStep()){readSessions(); step++; drawStep();}};
-  form.querySelector('[data-reset]').onclick=reset;
+  form.querySelector('[data-reset]').onclick=()=>editing&&records[0]?void edit(records[0]):reset();
   form.addEventListener('submit',save);
   drawWaivers();
 }
@@ -62,6 +77,10 @@ function drawWaivers(selected=[]) {
 }
 function drawStep() {
   form.querySelectorAll('[data-wizard-step]').forEach(n=>n.hidden=Number(n.dataset.wizardStep)!==step);
+  form.querySelectorAll('[data-step-indicators] li').forEach((item,index)=>{
+    item.classList.toggle('is-complete',index<step);
+    if(index===step)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+  });
   form.querySelector('[data-step-progress]').textContent='Step '+(step+1)+' of 5 · '+['Details','Schedule','Fee and payment','Registration form','Review'][step];
   form.querySelector('[data-wizard-back]').hidden=step===0;
   form.querySelector('[data-wizard-next]').hidden=step===4;
@@ -115,14 +134,14 @@ async function edit(t) {
   form.elements.age_group.value=(t.age_groups||[]).length===1?t.age_groups[0]:'';
   drawWaivers(t.waiver_ids||[]);
   const {data,error}=await client.from('tryout_sessions').select('*').eq('tryout_id',t.id).order('session_number');
-  if(error){notice(error.message);return;}
+  if(error){notice(error.message);return false;}
   sessions=(data||[]).filter(s=>!s.is_cancelled).map(s=>({...s,start_time:s.start_time?.slice(0,5),end_time:s.end_time?.slice(0,5)}));
   if(!sessions.length)sessions=[{...blankSession(),location:t.location||''}];
   const {count,error:countError}=await client.from('tryout_submissions').select('id',{count:'exact',head:true}).eq('tryout_id',t.id);
-  if(countError){notice(countError.message);return;}
+  if(countError){notice(countError.message);return false;}
   form.querySelector('[data-amendment]').hidden=!count;
   form.elements.publish.checked=!!t.is_published;
-  drawSessions();drawStep();$('.tryout-create-panel').open=true;$('[data-form-heading]').textContent='EDIT TRYOUT';form.scrollIntoView({behavior:'smooth'});
+  drawSessions();drawStep();$('[data-form-heading]').textContent='Edit tryout';return true;
 }
 async function save(event) {
   event.preventDefault();if(step!==4)return;
@@ -131,9 +150,13 @@ async function save(event) {
   try {
     const {data:id,error}=await client.rpc('kha_save_tryout',{p_id:editing,p_details:details(),p_sessions:sessions,p_amendment_reason:form.elements.amendment.value.trim()||null});
     if(error)throw error;
-    const {error:stateError}=await client.rpc('kha_set_tryout_state',{p_id:id,p_published:form.elements.publish.checked,p_open:records.find(t=>t.id===id)?.is_open??true});
+    const isOpen=records.find(t=>t.id===id)?.is_open??true;
+    editing=id;
+    const savedRecord={id,is_open:isOpen,is_published:form.elements.publish.checked,...details()};
+    records=[savedRecord];
+    const {error:stateError}=await client.rpc('kha_set_tryout_state',{p_id:id,p_published:form.elements.publish.checked,p_open:isOpen});
     if(stateError)throw new Error('Tryout saved, but its publication state could not be changed: '+stateError.message);
-    reset();$('.tryout-create-panel').open=false;await load();notice('Tryout saved.');
+    location.assign(listUrl(true));
   } catch(error){notice(error.message);} finally{button.disabled=false;}
 }
 let statusFilter='all', teamFilter=teamScope||'all';
@@ -163,7 +186,7 @@ function renderTryouts() {
   root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
     const t=records.find(r=>r.id===b.dataset.id);if(!t)return;
     const action=b.dataset.action;
-    if(action==='edit')return edit(t);
+    if(action==='edit'){location.assign(editorUrl(t.id));return;}
     if(action==='view')return showSubmissions(t);
     if(action==='delete'&&!confirm('Delete this private draft? Drafts with submissions cannot be deleted.'))return;
     b.disabled=true;
@@ -199,14 +222,27 @@ async function start() {
   if(!session){location.replace('parent-account.html');return;}
   const {data:allowed,error}=await client.rpc('kha_has_admin_permission',{p_permission:'tryouts.manage'});
   if(error||!allowed){location.replace('parent-account.html');return;}
-  const result=await client.from('waivers').select('id,title').eq('is_active',true).order('created_at');
-  waivers=result.data||[];waiverError=!!result.error;
-  buildForm();reset();
-  $('[data-create-tryout]').onclick=()=>{reset();const panel=$('.tryout-create-panel');panel.open=true;panel.scrollIntoView({behavior:'smooth'});};
+  if(form) {
+    document.querySelectorAll('[data-back-to-tryouts]').forEach(a=>a.href=listUrl());
+    const result=await client.from('waivers').select('id,title').eq('is_active',true).order('created_at');
+    waivers=result.data||[];waiverError=!!result.error;
+    buildForm();reset();
+    if(editorId) {
+      const {data:record,error:recordError}=await client.from('tryout_opportunities').select('*').eq('id',editorId).maybeSingle();
+      if(recordError||!record||(teamScope&&record.team_slug!==teamScope)) {
+        notice(recordError?.message||'This tryout could not be found.');return;
+      }
+      records=[record];
+      if(!await edit(record))return;
+    }
+    $('[data-editor-content]').hidden=false;
+    return;
+  }
+  $('[data-create-tryout]').href=editorUrl();
   document.querySelectorAll('[data-tryout-filter]').forEach(b=>b.onclick=()=>{statusFilter=b.dataset.tryoutFilter;renderTryouts();});
   const teamFilterEl=$('[data-tryout-team-filter]');teamFilterEl.value=teamFilter;if(teamScope)teamFilterEl.disabled=true;
   teamFilterEl.onchange=()=>{teamFilter=teamFilterEl.value;renderTryouts();};
   await load();
-  const signout=$('[data-signout]');if(signout)signout.onclick=async()=>{await client.auth.signOut();location.replace('parent-account.html');};
+  if(new URLSearchParams(location.search).get('saved')==='1')notice('Tryout saved.');
 }
 start();
