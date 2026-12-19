@@ -623,12 +623,17 @@ document.querySelectorAll('[data-question-form]').forEach(form => {
     if (form.elements.website.value) { message(form, 'Thank you. Your question has been sent to Kings Hockey Academy.', 'success'); form.reset(); return; }
     if (!client) { message(form, 'The form is being set up. Please email kingshockeyacademyns@gmail.com directly.', 'error'); return; }
     const data = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('[type="submit"]');
+    if (submit?.disabled) return;
+    if (submit) submit.disabled = true;
     let error;
     try {
       ({ error } = await client.functions.invoke('send-question', { body: {
-        full_name: data.full_name.trim(), email: data.email.trim(), question: data.question.trim()
+        full_name: data.full_name.trim(), email: data.email.trim(), question: data.question.trim(), website: data.website || ''
       }}));
     } catch { error = true; }
+    finally { if (submit) submit.disabled = false; }
+    if (error?.context?.status === 429) { message(form, 'Too many questions were sent recently. Please try again in 15 minutes.', 'error'); return; }
     if (error) { message(form, 'Your question could not be sent right now. Please email kingshockeyacademyns@gmail.com directly.', 'error'); return; }
     form.reset();
     message(form, 'Thank you. Your question has been sent to Kings Hockey Academy.', 'success');
