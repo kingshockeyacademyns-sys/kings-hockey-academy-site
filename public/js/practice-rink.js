@@ -15,6 +15,47 @@ function viewBounds(d) {
   }
   return {x:0,y:0,width:widths[d.surface],height:500};
 }
+export const rinkLayouts={
+  quarters:[['Top left',0,0,500,250],['Top right',500,0,500,250],['Bottom left',0,250,500,250],['Bottom right',500,250,500,250]],
+  halves:[['Left half',0,0,500,500],['Right half',500,0,500,500]],
+  leftHalf:[['Left half',0,0,500,500],['Top right',500,0,500,250],['Bottom right',500,250,500,250]],
+  rightHalf:[['Top left',0,0,500,250],['Bottom left',0,250,500,250],['Right half',500,0,500,500]]
+};
+function intersection(a,b) {
+  const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),right=Math.min(a.x+a.width,b.x+b.width),bottom=Math.min(a.y+a.height,b.y+b.height);
+  return right>x&&bottom>y?{x,y,width:right-x,height:bottom-y}:null;
+}
+export function composeRink(layout,entries,existing=null) {
+  const result={version:2,surface:'full',orientation:'horizontal',shapes:existing?normalize(existing).shapes:[]};
+  for(const entry of entries) {
+    const slot=rinkLayouts[layout]?.[entry.slot];if(!slot||!entry.diagram)continue;
+    const source=normalize(entry.diagram),b=viewBounds(source),[,tx,ty,tw,th]=slot;
+    const scale=Math.min(tw/b.width,th/b.height),left=tx+(tw-b.width*scale)/2,top=ty+(th-b.height*scale)/2;
+    const mapX=x=>left+(entry.flipX?b.x+b.width-x:x-b.x)*scale;
+    const mapY=y=>top+(entry.flipY?b.y+b.height-y:y-b.y)*scale;
+    for(const original of source.shapes) {
+      const o=copy(original),s=Number(o.scale)||1,angle=(Number(o.rotation)||0)*Math.PI/180;
+      const points=[[0,0],...(o.points||[])].map(([x,y])=>{
+        const px=x*s*(o.flipped?-1:1),py=y*s;
+        return [o.x+px*Math.cos(angle)-py*Math.sin(angle),o.y+px*Math.sin(angle)+py*Math.cos(angle)];
+      });
+      if(Math.max(...points.map(p=>p[0]))<b.x||Math.min(...points.map(p=>p[0]))>b.x+b.width||Math.max(...points.map(p=>p[1]))<b.y||Math.min(...points.map(p=>p[1]))>b.y+b.height)continue;
+      const clip=o.clip?intersection(b,o.clip):b;if(!clip)continue;
+      const x1=mapX(clip.x),x2=mapX(clip.x+clip.width),y1=mapY(clip.y),y2=mapY(clip.y+clip.height);
+      o.clip={x:Math.min(x1,x2),y:Math.min(y1,y2),width:Math.abs(x2-x1),height:Math.abs(y2-y1)};
+      o.id=crypto.randomUUID();o.x=mapX(o.x);o.y=mapY(o.y);o.scale=s*scale;
+      const rotation=Number(o.rotation)||0;
+      if(o.type==='text'||symbolsFor[o.type]) o.rotation=rotation;
+      else if(entry.flipX&&entry.flipY) o.rotation=rotation+180;
+      else if(entry.flipX||entry.flipY) {
+        o.rotation=entry.flipX?-rotation:180-rotation;
+        if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;
+      }
+      result.shapes.push(o);
+    }
+  }
+  return result;
+}
 const lineTypes = ['move','forward','backward','lateral','pass','shot'];
 const symbols = {f1:'F1',d1:'D1',forward:'F',defence:'D',goalie:'G',coach:'C'};
 const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',lateralStop:'Lateral skating to stop',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
@@ -233,11 +274,16 @@ function shapeMarkup(o,vertical=false) {
   return '';
 }
 function shapeLayer(d,selected=new Set(),interactive=false) {
-  return d.shapes.map(o=>{
+  const clipPrefix='shape-clip-'+(++svgSequence)+'-';
+  return d.shapes.map((o,index)=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
     const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:equipment.includes(o.type)?27:23;
-    return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
+    const markup='<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
       (selected.has(o.id)?'<circle r="'+selectionRadius+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
+    const b=o.clip;
+    if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<=0||b.height<=0)return markup;
+    const id=clipPrefix+index;
+    return '<defs><clipPath id="'+id+'"><rect x="'+b.x+'" y="'+b.y+'" width="'+b.width+'" height="'+b.height+'"/></clipPath></defs><g clip-path="url(#'+id+')">'+markup+'</g>';
   }).join('');
 }
 export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) {
@@ -286,8 +332,8 @@ export function mountRink(host,initial,onChange) {
   const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
     '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
     [1,2,3,4,5].map(n=>toolButton(p+n)).join('')+'</div></details></div>';
-  const equipmentGroup=()=>'<div class="rink-player-group" data-equipment-group>'+toolButton('cone')+
-    '<details><summary aria-label="Choose equipment">▾</summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
+  const equipmentGroup=()=>'<div class="rink-equipment-group" data-equipment-group><details><summary aria-label="Choose equipment" title="Choose equipment">'+
+    '<span data-equipment-icon>'+toolIcon('cone')+'</span><span class="rink-equipment-arrow" aria-hidden="true">▾</span></summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>t==='f1'?playerGroup('f'):t==='d1'?playerGroup('d'):t==='cone'?equipmentGroup():toolButton(t)).join('')+'</div>'+
     '<div class="rink-view-controls"><label>Orientation<select data-orientation><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>'+
@@ -349,8 +395,7 @@ export function mountRink(host,initial,onChange) {
       const group=q('[data-player-group="'+prefix+'"]'),main=group.firstElementChild,t=playerChoices[prefix];
       main.dataset.tool=t;main.dataset.label=names[t];main.setAttribute('aria-label',names[t]);main.innerHTML=toolIcon(t);
     }
-    const equipmentMain=q('[data-equipment-group]').firstElementChild;
-    equipmentMain.dataset.tool=equipmentChoice;equipmentMain.dataset.label=names[equipmentChoice];equipmentMain.setAttribute('aria-label',names[equipmentChoice]);equipmentMain.innerHTML=toolIcon(equipmentChoice);
+    q('[data-equipment-icon]').innerHTML=toolIcon(equipmentChoice);
     host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===activeTool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
@@ -393,7 +438,7 @@ export function mountRink(host,initial,onChange) {
       const cx=members.reduce((n,o)=>n+o.x,0)/members.length,cy=members.reduce((n,o)=>n+o.y,0)/members.length;
       for(const o of members) {const x=o.x-cx,y=o.y-cy;o.x=clamp(cx-y,0,1000);o.y=clamp(cy+x,0,500);o.rotation=((o.rotation||0)+90)%360;}
     } else if(name==='mirror') {
-      for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;}
+      for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.clip)o.clip.x=1000-o.clip.x-o.clip.width;if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;}
       if(['half','zone'].includes(d.surface)) d.side=d.side==='right'?'left':'right';
       if(d.surface==='quarter') d.quarter=d.quarter.replace(/left|right/g,s=>s==='left'?'right':'left');
       resetCamera();

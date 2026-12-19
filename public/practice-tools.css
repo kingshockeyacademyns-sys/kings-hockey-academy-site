@@ -43,6 +43,13 @@
 .practice-versions { margin-top:18px; border-top:1px solid var(--line); padding-top:12px; }
 .practice-versions summary { cursor:pointer; font-weight:700; }
 .practice-versions > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+.practice-composer { display:grid; gap:12px; padding:16px; margin-bottom:16px; border:1px solid var(--line); background:#f1ece1; }
+.practice-composer p { margin:0; }
+.practice-compose-slot { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+.practice-compose-slot > label:first-child { flex:1 1 200px; }
+.practice-compose-slot > label:not(:first-child) { display:flex; align-items:center; gap:5px; }
+.practice-compose-slot input[type="checkbox"] { width:auto; }
+.practice-composer [data-compose-preview] svg { display:block; width:100%; height:auto; max-width:600px; }
 .practice-slot .practice-heading { margin-bottom:8px; }
 .practice-slot .slot-minutes { width:85px; }
 .practice-slot-preview { margin:8px 0; color:#725116; font-size:12px; }
@@ -82,10 +89,18 @@
 .rink-tools button[data-tool="cone"], .rink-player-group[data-player-group="f"] { margin-left:5px; }
 .rink-player-group { display:flex; align-items:center; position:relative; }
 .rink-player-group details { position:relative; }
-.rink-player-group summary { cursor:pointer; list-style:none; padding:5px 3px; color:#725116; font-size:12px; }
+.rink-player-group summary { display:grid; place-items:center; cursor:pointer; list-style:none; width:24px; height:34px; padding:0; color:#725116; font-size:21px; font-weight:700; line-height:1; }
+.rink-player-group summary:hover, .rink-equipment-group summary:hover { background:#e0c88e; }
 .rink-player-group summary::-webkit-details-marker { display:none; }
 .rink-player-options { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); z-index:8; display:grid; padding:4px; background:#e9e4d9; border:1px solid #c6b99f; box-shadow:0 3px 9px #0002; }
 .rink-player-options button { margin:0 !important; }
+.rink-equipment-group { margin-left:5px; }
+.rink-equipment-group details { position:relative; }
+.rink-equipment-group summary { display:flex; align-items:center; gap:2px; cursor:pointer; list-style:none; padding:3px 5px; border:1px solid #c6b99f; background:#eee9de; color:#493714; }
+.rink-equipment-group summary::-webkit-details-marker { display:none; }
+.rink-equipment-group summary svg { display:block; width:30px; height:26px; }
+.rink-equipment-group .rink-equipment-arrow { display:grid; place-items:center; width:20px; height:26px; font-size:21px; font-weight:700; line-height:1; }
+.rink-equipment-group details[open] summary { background:#e0c88e; }
 .rink-net-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:10px; border:1px solid var(--line); background:#eee9de; }
 .net-directions { display:flex; flex-wrap:wrap; gap:3px; }
 .practice-workspace .net-directions button { width:34px; height:34px; min-height:0; padding:2px; display:grid; place-items:center; }
