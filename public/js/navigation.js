@@ -33,3 +33,63 @@
     if(!d.contains(e.target)){d.classList.remove('is-open');d.querySelector('.nav-dropdown-toggle')?.setAttribute('aria-expanded','false');}
   }));
 })();
+
+/* Collapsible phone menus. Desktop navigation remains unchanged. */
+(() => {
+  const header = document.querySelector('.site-header .brand-wrap');
+  const nav = document.querySelector('.menu-bar .main-nav');
+  const admin = document.querySelector('.admin-head:has(.admin-top-actions)');
+  const mobile = window.matchMedia('(max-width:760px)');
+  const makeToggle = (label, id) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mobile-menu-toggle';
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-controls',id);
+    button.innerHTML = '<span class="mobile-menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span>'+label+'</span>';
+    return button;
+  };
+  let publicButton, adminButton;
+  const closePublic = () => {
+    document.body.classList.remove('mobile-nav-open');
+    publicButton?.setAttribute('aria-expanded','false');
+  };
+  const closeAdmin = () => {
+    admin?.classList.remove('mobile-admin-open');
+    adminButton?.setAttribute('aria-expanded','false');
+  };
+  if(header && nav) {
+    nav.id ||= 'mobile-public-navigation';
+    publicButton = makeToggle('Menu',nav.id);
+    header.append(publicButton);
+    publicButton.addEventListener('click',()=>{
+      const open = document.body.classList.toggle('mobile-nav-open');
+      publicButton.setAttribute('aria-expanded',String(open));
+      if(open) closeAdmin();
+    });
+    nav.addEventListener('click',e=>{if(e.target.closest('a,button[data-nav-signout]')) closePublic();});
+  }
+  if(admin) {
+    const actions = admin.querySelector('.admin-top-actions');
+    actions.id ||= 'mobile-admin-navigation';
+    adminButton = makeToggle('Admin menu',actions.id);
+    admin.insertBefore(adminButton,actions);
+    adminButton.addEventListener('click',()=>{
+      const open = admin.classList.toggle('mobile-admin-open');
+      adminButton.setAttribute('aria-expanded',String(open));
+      if(open) closePublic();
+    });
+    actions.addEventListener('click',e=>{if(e.target.closest('a')) closeAdmin();});
+  }
+  document.addEventListener('click',e=>{
+    if(!header?.contains(e.target) && !nav?.contains(e.target)) closePublic();
+    if(!admin?.contains(e.target)) closeAdmin();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape') {
+      if(document.body.classList.contains('mobile-nav-open')) {closePublic();publicButton?.focus();}
+      if(admin?.classList.contains('mobile-admin-open')) {closeAdmin();adminButton?.focus();}
+    }
+  });
+  mobile.addEventListener('change',()=>{closePublic();closeAdmin();});
+})();

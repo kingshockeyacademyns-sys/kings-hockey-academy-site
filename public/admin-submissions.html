@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=account-nav-1">
+  <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="admin-submissions.css?v=admin-visual-audit-1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@ body.admin-page.admin-dashboard-page .admin-top-link,
 body.admin-page.admin-dashboard-page .admin-logout,
 body.admin-page.admin-dashboard-page .button{font-weight:600;letter-spacing:.1em;}
 </style>
-<link rel="stylesheet" href="admin-nav.css?v=3"></head>
+<link rel="stylesheet" href="admin-nav.css?mobile-nav-1"></head>
 <body class="admin-page admin-submissions-page" data-admin-page="submissions">
   <header class="site-header">
     <div class="wrap brand-wrap">
@@ -93,7 +93,7 @@ body.admin-page.admin-dashboard-page .button{font-weight:600;letter-spacing:.1em
   <script src="supabase-config.js"></script>
   
   <script type="module" src="js/admin.js?v=admin-role-check-1"></script>
-<script src="js/navigation.js?v=central-nav-1"></script>
+<script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 <script id="admin-programs-navigation-script">
 (function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();

@@ -150,3 +150,14 @@
   }
 }
 
+
+@media(max-width:760px){
+  .admin-page .admin-head{padding:6px 4%;min-height:0;justify-content:flex-end;gap:8px}
+  .admin-page .admin-head .mobile-menu-toggle{background:#15130e;color:#f0d28e;border:1px solid #69552d;min-height:42px}
+  .admin-page .admin-head.mobile-admin-open .admin-top-actions{flex-basis:100%;max-height:65vh;overflow-y:auto}
+  .admin-page .admin-head .admin-program-dropdown:not(.is-open) .admin-program-submenu,
+  .admin-page .admin-head .admin-team-dropdown:not(.is-open) .admin-team-submenu{display:none!important}
+  .admin-page .admin-head.mobile-admin-open .admin-program-submenu,
+  .admin-page .admin-head.mobile-admin-open .admin-team-submenu{position:static;min-width:0;max-height:none;overflow:visible}
+  .admin-page .admin-head .admin-top-actions .admin-top-link{min-height:42px}
+}

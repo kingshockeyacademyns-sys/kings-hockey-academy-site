@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Team Roster Admin | Kings Hockey Academy</title>
-  <link rel="stylesheet" href="styles.css?v=account-nav-1">
+  <link rel="stylesheet" href="styles.css?mobile-layout-1">
   
 <style id="admin-programs-navigation-style">
 .admin-top-actions .admin-program-dropdown{position:relative;display:flex;align-items:center;}
@@ -19,7 +19,7 @@
 @media(max-width:760px){.admin-top-actions .admin-program-submenu{left:0;min-width:150px;}}
 </style>
 <link rel="stylesheet" href="styles-roster-admin-additions.css?v=team-roster-admin-1">
-<link rel="stylesheet" href="admin-nav.css?v=3"></head>
+<link rel="stylesheet" href="admin-nav.css?mobile-nav-1"></head>
 
 <body class="admin-page" data-team-roster-admin>
 
@@ -256,7 +256,7 @@
     src="js/admin-team-roster.js?v=team-roster-admin-1"
   ></script>
 
-<script src="js/navigation.js?v=central-nav-1"></script>
+<script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 <script id="admin-programs-navigation-script">
 (function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();
