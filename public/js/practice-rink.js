@@ -104,6 +104,22 @@ function netArtwork() {
     '<path d="M-13 -24 Q-2 -23 -2 -12 V12 Q-2 23 -13 24 M-2 0 H13" fill="none"/></g>';
 }
 const netDirections = [[0,'Left'],[45,'Upper left'],[90,'Up'],[135,'Upper right'],[180,'Right'],[-135,'Lower right'],[-90,'Down'],[-45,'Lower left']];
+function forwardWave(route,len) {
+  const body=len-Math.min(12,len*.24);
+  const halves=Math.max(1,Math.round(body/10));
+  const point=(distance,offset=0)=>{
+    const p=route.at(distance);
+    return (p.x-p.ty*offset).toFixed(2)+' '+(p.y+p.tx*offset).toFixed(2);
+  };
+  let d='M'+point(0);
+  for(let i=0;i<halves;i++) {
+    const a=body*i/halves,b=body*(i+1)/halves;
+    const bend=(i%2?1:-1)*Math.min(6.4,(b-a)*.7);
+    // Rounded, alternating arcs keep the wave smooth at each crossing.
+    d+=' C'+point(a,bend)+' '+point(b,bend)+' '+point(b);
+  }
+  return d;
+}
 function lineMarkup(o,c) {
   let points=o.points||[];
   if(o.mode==='straight' || ['pass','shot'].includes(o.type) && o.mode!=='freehand') points=[[0,0],points[points.length-1]||[0,0]];
@@ -111,15 +127,13 @@ function lineMarkup(o,c) {
   if(len<1) return '';
   const center=[],count=Math.min(2400,Math.ceil(len/1.25));
   for(let i=0;i<=count;i++) {
-    const dist=len*i/count,p=route.at(dist),phase=dist*Math.PI*2/21;
-    let along=0,normal=0;
-    if(o.type==='forward') normal=5*Math.sin(phase);
-    const taper=Math.min(1,dist/7,(len-dist)/7);
-    along*=taper;normal*=taper;
-    center.push([p.x+p.tx*along-p.ty*normal,p.y+p.ty*along+p.tx*normal]);
+    const p=route.at(len*i/count);
+    center.push([p.x,p.y]);
   }
   let s='';
-  if(o.type==='backward') {
+  if(o.type==='forward') {
+    s+=stroke(forwardWave(route,len),c,2.5);
+  } else if(o.type==='backward') {
     // Backward skating uses separate, offset curls. A continuous spiral makes
     // tight loops at every join and looks different from the coaching symbol.
     const repeats=len<10?0:Math.max(1,Math.round((len-6)/20.5));
