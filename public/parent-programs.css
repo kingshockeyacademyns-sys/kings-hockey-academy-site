@@ -40,3 +40,6 @@
   .program-hub-avatar{width:38px;height:38px;font-size:14px}
   .program-hub-group>summary .program-hub-name strong{font-size:19px}
 }
+
+.program-hub-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.program-hub-actions .button{margin-top:4px}

@@ -522,65 +522,51 @@ function programHubInitials(name) {
     .map(part => Array.from(part)[0] || '').join('').toLocaleUpperCase() || 'K';
 }
 
-function renderMyTeams(staffMemberships, parentAssignments, childrenById) {
-  const cards = new Map();
-  const keyFor = (slug, ageGroup) => `${slug}|${ageGroup}`;
-  const addCard = (slug, ageGroup) => {
+function renderMyTeams(staffMemberships, parentAssignments, childrenById, staffName = '') {
+  const people = new Map();
+  const addTeam = (personKey, name, type, slug, ageGroup) => {
     if (!TEAM_INFO[slug] || !TEAM_AGE_GROUPS.includes(ageGroup)) return null;
-    const key = keyFor(slug, ageGroup);
-    if (!cards.has(key)) cards.set(key, { slug, ageGroup, staffRoles: new Set(), staffResponsibilities: new Set(), players: new Set() });
-    return cards.get(key);
+    if (!people.has(personKey)) people.set(personKey, { name, type, teams: new Map() });
+    const person = people.get(personKey);
+    const key = `${slug}|${ageGroup}`;
+    if (!person.teams.has(key)) person.teams.set(key, { slug, ageGroup, roles: new Set(), responsibilities: new Set() });
+    return person.teams.get(key);
   };
-
   staffMemberships.forEach(membership => {
-    const membershipAge = String(membership.age_group || '').toUpperCase();
-    const assignedGroups = TEAM_AGE_GROUPS.filter(ageGroup => !membershipAge || membershipAge === 'ALL' || membershipAge === ageGroup);
-    assignedGroups.forEach(ageGroup => {
-      const card = addCard(membership.team_slug, ageGroup);
-      if (card) {
-        card.staffRoles.add(STAFF_ROLE_LABELS[membership.staff_role] || 'Team Staff');
-        (membership.responsibilities || []).forEach(value => card.staffResponsibilities.add(value));
-      }
+    const age = String(membership.age_group || '').toUpperCase();
+    TEAM_AGE_GROUPS.filter(group => !age || age === 'ALL' || age === group).forEach(group => {
+      const team = addTeam('staff', staffName || 'My staff assignments', 'Staff', membership.team_slug, group);
+      if (!team) return;
+      team.roles.add(STAFF_ROLE_LABELS[membership.staff_role] || 'Team Staff');
+      (membership.responsibilities || []).forEach(value => team.responsibilities.add(value));
     });
   });
-
   parentAssignments.forEach(assignment => {
-    const card = addCard(assignment.team_slug, assignment.age_group);
     const child = childrenById.get(assignment.player_id);
-    if (card && child) card.players.add(`${child.first_name} ${child.last_name}`.trim());
+    if (!child) return;
+    const name = [child.first_name, child.last_name].filter(Boolean).join(' ') || 'Player';
+    addTeam(`player:${assignment.player_id}`, name, 'Player', assignment.team_slug, assignment.age_group);
   });
-
-  const list = [...cards.values()].sort((a, b) => TEAM_INFO[a.slug].name.localeCompare(TEAM_INFO[b.slug].name) || a.ageGroup.localeCompare(b.ageGroup));
-  if (!list.length) {
-    // Do not disclose the team portal to accounts with no team assignment.
-    myTeamsList.innerHTML = '';
-    return false;
-  }
-
-  const teamGroups = new Map();
-  list.forEach(card => {
-    if (!teamGroups.has(card.slug)) teamGroups.set(card.slug, []);
-    teamGroups.get(card.slug).push(card);
-  });
-  myTeamsList.innerHTML = [...teamGroups].map(([slug, groups]) => {
-    const info = TEAM_INFO[slug];
-    const rows = groups.map(card => {
-    const info = TEAM_INFO[card.slug];
-    const roles = [...card.staffRoles];
-    const responsibilities = [...card.staffResponsibilities].map(value => STAFF_RESPONSIBILITY_LABELS[value]).filter(Boolean);
-    const players = [...card.players].sort((a, b) => a.localeCompare(b));
-    const href = `team-age-group.html?team=${encodeURIComponent(card.slug)}&age_group=${encodeURIComponent(card.ageGroup)}`;
-    return `<details class="program-hub-item"><summary><span><strong>${escapeHtml(card.ageGroup)}</strong><small>Age group</small></span><span class="program-hub-tag">${roles.length && players.length ? 'Staff + family' : roles.length ? 'Staff' : 'Family'}</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
-      <div class="program-hub-detail">${roles.length ? `<p><b>Staff role</b> ${escapeHtml(roles.join(', '))}</p>` : ''}${responsibilities.length ? `<p><b>Responsibilities</b> ${escapeHtml(responsibilities.join(' · '))}</p>` : ''}${players.length ? `<p><b>Players</b> ${escapeHtml(players.join(', '))}</p>` : ''}
-      <a class="button button-gold" href="${href}">OPEN TEAM AREA <b>↗</b></a></div></details>`;
+  const list = [...people.values()].sort((a,b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+  if (!list.length) { myTeamsList.innerHTML = ''; return false; }
+  myTeamsList.innerHTML = list.map(person => {
+    const teams = [...person.teams.values()].sort((a,b) => TEAM_INFO[a.slug].name.localeCompare(TEAM_INFO[b.slug].name) || a.ageGroup.localeCompare(b.ageGroup));
+    const rows = teams.map(team => {
+      const info = TEAM_INFO[team.slug];
+      const responsibilities = [...team.responsibilities].map(value => STAFF_RESPONSIBILITY_LABELS[value]).filter(Boolean);
+      const href = `team-age-group.html?team=${encodeURIComponent(team.slug)}&age_group=${encodeURIComponent(team.ageGroup)}`;
+      return `<details class="program-hub-item"><summary><span><strong>${escapeHtml(info.name)}</strong><small>${escapeHtml(team.ageGroup)} age group</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+        <div class="program-hub-detail">${team.roles.size ? `<p><b>Staff role</b> ${escapeHtml([...team.roles].join(', '))}</p>` : ''}${responsibilities.length ? `<p><b>Responsibilities</b> ${escapeHtml(responsibilities.join(' · '))}</p>` : ''}
+        <div class="program-hub-actions"><a class="button button-gold" href="${href}">OPEN TEAM AREA <b>↗</b></a><a class="program-hub-link" href="${escapeHtml(info.page)}">Team information ↗</a></div></div></details>`;
     }).join('');
-    return `<details class="program-hub-group" ${teamGroups.size === 1 ? 'open' : ''}><summary><span class="program-hub-avatar team" aria-hidden="true">${escapeHtml(programHubInitials(info.name))}</span><span class="program-hub-name"><strong>${escapeHtml(info.name)}</strong><small>Team · ${groups.length} age group${groups.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
-      <div class="program-hub-group-content">${rows}<a class="program-hub-link" href="${escapeHtml(info.page)}">Team information ↗</a></div></details>`;
+    return `<details class="program-hub-group" ${list.length === 1 ? 'open' : ''}><summary><span class="program-hub-avatar" aria-hidden="true">${escapeHtml(programHubInitials(person.name))}</span><span class="program-hub-name"><strong>${escapeHtml(person.name)}</strong><small>${person.type} · ${teams.length} team assignment${teams.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+      <div class="program-hub-group-content">${rows}</div></details>`;
   }).join('');
   return true;
 }
 
-async function loadMyTeams(userId) {
+async function loadMyTeams(user) {
+  const userId = user.id;
   myTeamsList.innerHTML = '';
   const [staffResult, childrenResult] = await Promise.all([
     client.from('team_staff_memberships').select('team_slug,staff_role,age_group,responsibilities').eq('user_id', userId).eq('is_active', true),
@@ -593,9 +579,18 @@ async function loadMyTeams(userId) {
   }
 
   const staffMemberships = staffResult.data || [];
+  let staffName = '';
+  if (staffMemberships.length) {
+    const metadata = user.user_metadata || {};
+    staffName = [metadata.first_name || metadata.given_name, metadata.last_name || metadata.family_name].filter(Boolean).join(' ') || metadata.full_name || metadata.name || '';
+    try {
+      const { data: profile } = await client.from('parent_profiles').select('first_name,last_name').eq('user_id', userId).maybeSingle();
+      if (profile) staffName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || staffName;
+    } catch { /* Staff accounts may not have a family profile. */ }
+  }
   if (childrenResult.error) {
     // Preserve verified staff access, but do not infer family team access.
-    return renderMyTeams(staffMemberships, [], new Map());
+    return renderMyTeams(staffMemberships, [], new Map(), staffName);
   }
   const children = childrenResult.data || [];
   const childrenById = new Map(children.map(child => [child.id, child]));
@@ -610,9 +605,9 @@ async function loadMyTeams(userId) {
 
   if (assignmentsResult.error) {
     // Preserve verified staff access, but do not infer family team access.
-    return renderMyTeams(staffMemberships, [], childrenById);
+    return renderMyTeams(staffMemberships, [], childrenById, staffName);
   }
-  return renderMyTeams(staffMemberships, assignmentsResult.data || [], childrenById);
+  return renderMyTeams(staffMemberships, assignmentsResult.data || [], childrenById, staffName);
 }
 
 function halifaxTodayKey() {
@@ -872,7 +867,7 @@ async function syncSessionState(session) {
   }
 
   // Team assignment checks run beside the selected page's data load.
-  const teamTask = loadMyTeams(session.user.id).then(hasTeamAccess => {
+  const teamTask = loadMyTeams(session.user).then(hasTeamAccess => {
     if (sessionSyncUserId !== session.user.id) return;
     if (myTeamsSection) myTeamsSection.hidden = !hasTeamAccess;
     if (teamViewLink) teamViewLink.hidden = !(isFamily || hasTeamAccess);
