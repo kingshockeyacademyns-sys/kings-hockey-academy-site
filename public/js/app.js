@@ -247,7 +247,7 @@ async function loadPublicPrograms() {
     const key = card.dataset.seasonCard;
     const seasonPrograms = openPrograms.filter(item => getSeasonGroup(item) === key);
     const list = card.querySelector('[data-season-programs]');
-    const link = card.querySelector('[data-season-link]');
+    const emptyMessage = card.querySelector('[data-season-empty]');
     if (list) {
       list.innerHTML = seasonPrograms.map(program => {
         const sessionPrice = singleSessionPrice(program);
@@ -261,22 +261,7 @@ async function loadPublicPrograms() {
       }).join('');
       list.hidden = !seasonPrograms.length;
     }
-    if (!link) return;
-    if (!seasonPrograms.length) {
-      const button = document.createElement('button');
-      button.className = 'button button-light';
-      button.type = 'button';
-      button.disabled = true;
-      button.textContent = 'NO REGISTRATIONS AVAILABLE';
-      link.replaceWith(button);
-      return;
-    }
-    const seasonLabel = key === 'fall-winter' ? 'REGISTER FOR A FALL OR WINTER CAMP' : 'REGISTER FOR A SPRING OR SUMMER CAMP';
-    const button = document.createElement('a');
-    button.className = 'button button-gold';
-    button.href = `program-registration.html?season=${encodeURIComponent(key)}`;
-    button.innerHTML = `${seasonLabel} <b>↗</b>`;
-    link.replaceWith(button);
+    if (emptyMessage) emptyMessage.hidden = seasonPrograms.length > 0;
   });
 }
 
