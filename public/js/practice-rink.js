@@ -1,7 +1,15 @@
 import { rinkWatermark } from './practice-watermark.js?v=1';
 const ns = 'http://www.w3.org/2000/svg';
 const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20364d'];
-const widths = {full:1000, half:500, zone:355};
+const widths = {full:1000, half:500, zone:355, quarter:500};
+const quarters = {'top-left':[0,0], 'top-right':[500,0], 'bottom-left':[0,250], 'bottom-right':[500,250]};
+function viewBounds(d) {
+  if(d.surface==='quarter') {
+    const [x,y]=quarters[d.quarter]||quarters['top-left'];
+    return {x,y,width:500,height:250};
+  }
+  return {x:0,y:0,width:widths[d.surface],height:500};
+}
 const lineTypes = ['move','forward','backward','lateral','pass','shot'];
 const symbols = {f1:'F1',d1:'D1',forward:'F',defence:'D',goalie:'G',coach:'C'};
 const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',lateralStop:'Lateral skating to stop',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
@@ -16,6 +24,7 @@ let svgSequence=0;
 function normalize(input) {
   const d=copy(input||{surface:'full',shapes:[]});
   if(!Object.hasOwn(widths,d.surface)) d.surface='full';
+  if(!Object.hasOwn(quarters,d.quarter)) d.quarter='top-left';
   if(!Array.isArray(d.shapes)) d.shapes=[];
   if(d.version!==2) {
     const ratio=5/6;
@@ -201,8 +210,8 @@ function shapeLayer(d,selected='',interactive=false) {
   }).join('');
 }
 export function rinkSvg(input,selected='',interactive=false) {
-  const d=normalize(input),width=widths[d.surface],id='rink-clip-'+(++svgSequence);
-  return '<svg xmlns="'+ns+'" width="'+width+'" height="500" viewBox="0 0 '+width+' 500" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" tabindex="0"':'')+'>'+ice(id,d.surface==='full')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
+  const d=normalize(input),{x,y,width,height}=viewBounds(d),id='rink-clip-'+(++svgSequence);
+  return '<svg xmlns="'+ns+'" width="'+width+'" height="'+height+'" viewBox="'+x+' '+y+' '+width+' '+height+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'>'+ice(id,d.surface==='full'||d.surface==='quarter')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
 }
 
 function toolIcon(t) {
@@ -233,7 +242,8 @@ export function mountRink(host,initial,onChange) {
       netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
     '</div></div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
     '<label>Size <output data-net-size></output><input type="range" data-net-scale min=".4" max="3" step=".1"></label></div>'+
-    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
+    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option><option value="quarter">Quarter rink</option></select></label>'+
+    '<label data-quarter-control hidden>Quarter<select data-quarter><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>'+
     '<label data-color-control>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
     '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
     '<label data-line-option>Line style<select data-variant></select></label>'+
@@ -249,6 +259,7 @@ export function mountRink(host,initial,onChange) {
   function render() {
     surface.innerHTML=rinkSvg(d,selected,true);
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
+    q('[data-quarter-control]').hidden=d.surface!=='quarter';q('[data-quarter]').value=d.quarter;
     q('[data-mode]').value=mode;
     const o=get(selected);
     const netActive=tool==='net'||o?.type==='net';
@@ -281,7 +292,8 @@ export function mountRink(host,initial,onChange) {
   }
   function point(e) {
     const svg=surface.querySelector('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    return [clamp(p.x,0,widths[d.surface]),clamp(p.y,0,500)];
+    const {x,y,width,height}=viewBounds(d);
+    return [clamp(p.x,x,x+width),clamp(p.y,y,y+height)];
   }
   host.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
@@ -316,6 +328,8 @@ export function mountRink(host,initial,onChange) {
     if(el.matches('[data-net-rotation],[data-net-scale]')) {netAdjusting=false;}
     else if(el.matches('[data-surface]')) {
       snapshot();d.surface=el.value;selected='';render();changed();
+    } else if(el.matches('[data-quarter]')) {
+      snapshot();d.quarter=el.value;selected='';render();changed();
     } else if(el.matches('[data-color]')) {
       color=el.value;if(o){snapshot();o.color=color;render();changed();}
     } else if(el.matches('[data-mode],[data-variant]')) {
@@ -356,7 +370,7 @@ export function mountRink(host,initial,onChange) {
   surface.addEventListener('pointermove',e=>{
     if(!gesture)return;
     const [x,y]=point(e),o=get(selected);if(!o)return;
-    if(gesture.move) {o.x=clamp(gesture.ox+x-gesture.x,0,widths[d.surface]);o.y=clamp(gesture.oy+y-gesture.y,0,500);}
+    if(gesture.move) {const b=viewBounds(d);o.x=clamp(gesture.ox+x-gesture.x,b.x,b.x+b.width);o.y=clamp(gesture.oy+y-gesture.y,b.y,b.y+b.height);}
     else if(lineTypes.includes(tool) && mode==='freehand') {
       if(o.points.length<500) o.points.push([x-o.x,y-o.y]);
       else o.points[o.points.length-1]=[x-o.x,y-o.y];
