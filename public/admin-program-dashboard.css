@@ -1,0 +1,33 @@
+.program-back-link, .program-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #c9b789;
+  font: 700 10px/1.4 Inter, Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.program-back-link { color: #f4d486; border-color: #8b713b; }
+.program-back-link:hover { background: #39301c; }
+.program-refresh { background: #faf8f2; color: #775719; }
+.program-refresh:disabled { opacity: .6; cursor: wait; }
+.program-dashboard .dashboard-links a { padding: 13px 16px; }
+.program-dashboard .dashboard-links a > span:first-child { display: grid; gap: 4px; }
+.program-dashboard .dashboard-links strong { font-size: 14px; }
+.program-dashboard .dashboard-links small { font-size: 12px; font-weight: 400; color: #665e50; line-height: 1.4; }
+.program-dashboard .dashboard-activity-row a {
+  color: #805a16;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.program-dashboard .dashboard-activity-row a:hover { text-decoration: underline; }
+.program-activity-note { margin: 0; padding: 12px 16px; font-size: 12px; color: #665e50; }
+@media (max-width: 650px) {
+  .program-back-link { align-self: flex-start; }
+}
