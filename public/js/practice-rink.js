@@ -1,12 +1,17 @@
 import { rinkWatermark } from './practice-watermark.js?v=1';
 const ns = 'http://www.w3.org/2000/svg';
 const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20364d'];
-const widths = {full:1000, half:500, zone:355, quarter:500};
+const widths = {full:1000, half:500, zone:355, quarter:500, center:500};
 const quarters = {'top-left':[0,0], 'top-right':[500,0], 'bottom-left':[0,250], 'bottom-right':[500,250]};
 function viewBounds(d) {
   if(d.surface==='quarter') {
     const [x,y]=quarters[d.quarter]||quarters['top-left'];
     return {x,y,width:500,height:250};
+  }
+  if(d.surface==='center') return {x:250,y:0,width:500,height:500};
+  if(d.surface==='half'||d.surface==='zone') {
+    const width=widths[d.surface];
+    return {x:d.side==='right'?1000-width:0,y:0,width,height:500};
   }
   return {x:0,y:0,width:widths[d.surface],height:500};
 }
@@ -25,6 +30,7 @@ function normalize(input) {
   const d=copy(input||{surface:'full',shapes:[]});
   if(!Object.hasOwn(widths,d.surface)) d.surface='full';
   if(!Object.hasOwn(quarters,d.quarter)) d.quarter='top-left';
+  if(d.side!=='right') d.side='left';
   if(!Array.isArray(d.shapes)) d.shapes=[];
   if(d.version!==2) {
     const ratio=5/6;
@@ -211,7 +217,7 @@ function shapeLayer(d,selected='',interactive=false) {
 }
 export function rinkSvg(input,selected='',interactive=false) {
   const d=normalize(input),{x,y,width,height}=viewBounds(d),id='rink-clip-'+(++svgSequence);
-  return '<svg xmlns="'+ns+'" width="'+width+'" height="'+height+'" viewBox="'+x+' '+y+' '+width+' '+height+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'>'+ice(id,d.surface==='full'||d.surface==='quarter')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
+  return '<svg xmlns="'+ns+'" width="'+width+'" height="'+height+'" viewBox="'+x+' '+y+' '+width+' '+height+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'>'+ice(id,d.surface==='full'||d.surface==='center')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
 }
 
 function toolIcon(t) {
@@ -242,7 +248,8 @@ export function mountRink(host,initial,onChange) {
       netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
     '</div></div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
     '<label>Size <output data-net-size></output><input type="range" data-net-scale min=".4" max="3" step=".1"></label></div>'+
-    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option><option value="quarter">Quarter rink</option></select></label>'+
+    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option><option value="quarter">Quarter rink</option><option value="center">Center ice</option></select></label>'+
+    '<label data-side-control hidden>Rink side<select data-side><option value="left">Left</option><option value="right">Right</option></select></label>'+
     '<label data-quarter-control hidden>Quarter<select data-quarter><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>'+
     '<label data-color-control>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
     '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
@@ -257,8 +264,10 @@ export function mountRink(host,initial,onChange) {
   function snapshot(){undo.push(copy(d));if(undo.length>100)undo.shift();redo=[];}
   function changed(){onChange(copy(d));}
   function render() {
+    surface.dataset.rinkView=d.surface;
     surface.innerHTML=rinkSvg(d,selected,true);
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
+    q('[data-side-control]').hidden=!['half','zone'].includes(d.surface);q('[data-side]').value=d.side;
     q('[data-quarter-control]').hidden=d.surface!=='quarter';q('[data-quarter]').value=d.quarter;
     q('[data-mode]').value=mode;
     const o=get(selected);
@@ -328,6 +337,8 @@ export function mountRink(host,initial,onChange) {
     if(el.matches('[data-net-rotation],[data-net-scale]')) {netAdjusting=false;}
     else if(el.matches('[data-surface]')) {
       snapshot();d.surface=el.value;selected='';render();changed();
+    } else if(el.matches('[data-side]')) {
+      snapshot();d.side=el.value;selected='';render();changed();
     } else if(el.matches('[data-quarter]')) {
       snapshot();d.quarter=el.value;selected='';render();changed();
     } else if(el.matches('[data-color]')) {
