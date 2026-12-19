@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber } from './practice-rink.js?v=31';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber } from './practice-rink.js?v=32';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -168,7 +168,8 @@ function openComposer() {
   const current=draft.diagram||{surface:'full',shapes:[]};
   const layout=current.surface==='half'?'halves':'quarters';
   panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Full-ice diagram</p><h3>Combine saved drills</h3></div><button type="button" data-compose-close>Close</button></div>'+
-    '<p>Choose a layout and a saved drill for each area. Flip a drill to face the other end or side.</p>'+
+    '<p>Choose a layout and a saved drill for each area. Drills are mirrored to match the rink markings when moved to the opposite side. Use the flip options to reverse them further.</p>'+
+    '<p>In six-area layouts, quarter-rink drills retain their full size and may extend past the blue line. Use Half end zone for a drill confined to the end zone.</p>'+
     '<label>Layout<select data-layout>'+Object.entries({quarters:'Four quarters',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
     (current.surface==='full'&&current.shapes?.length?'<label class="practice-template-check"><input type="checkbox" data-keep-current checked> Keep current full-rink drawings</label>':'')+
     '<div data-compose-slots></div><div class="print-rink" data-compose-preview></div><p data-compose-status role="status"></p>'+
