@@ -82,6 +82,7 @@ function prepareGuestRegistrationAccount() {
 
 function setFamilyView(view) {
   familyView = view;
+  document.body.classList.toggle('family-dashboard-active', view === 'dashboard');
   document.querySelectorAll('[data-family-view]').forEach(section => { section.hidden = section.dataset.familyView !== view; });
   document.querySelectorAll('[data-family-view-link]').forEach(link => {
     if (link.dataset.familyViewLink === view) link.setAttribute('aria-current', 'page');
@@ -838,7 +839,7 @@ async function syncSessionState(session) {
   document.querySelector('[data-dashboard-role]').textContent = roleLabels.join(' · ') || 'YOUR ACCOUNT';
   document.querySelector('[data-dashboard-summary]').textContent = accessError
     ? 'Your account access could not be checked. Refresh this page to try again.'
-    : 'Choose one of the sections below to open the family, team, or academy tools available to your account.';
+    : 'Choose a shortcut to manage your family account, registrations, payments and programs.';
 
   if (['account', 'players', 'registrations', 'payments'].includes(requestedFamilyView) && !isFamily) {
     setFamilyView('dashboard');
