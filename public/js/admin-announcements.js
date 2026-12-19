@@ -119,12 +119,46 @@ function updateCampaignMode() {
   void refreshCampaignAudience();
 }
 
+let step = 0;
+function showStep(index) {
+  step = index;
+  form.querySelectorAll('[data-announcement-step]').forEach(section => {
+    section.hidden = Number(section.dataset.announcementStep) !== step;
+  });
+  document.querySelectorAll('[data-announcement-indicator]').forEach(indicator => {
+    if (Number(indicator.dataset.announcementIndicator) === step) indicator.setAttribute('aria-current', 'step');
+    else indicator.removeAttribute('aria-current');
+  });
+  form.querySelector('[data-announcement-back]').hidden = step === 0;
+  form.querySelector('[data-announcement-next]').hidden = step === 3;
+  form.querySelector('[data-announcement-send]').hidden = step !== 3;
+  if (step === 3) {
+    document.querySelector('[data-review-count]').textContent = audience.textContent;
+    document.querySelector('[data-review-audience]').textContent = document.querySelector('[data-audience-label]').textContent;
+    document.querySelector('[data-preview-address]').textContent = form.elements.mailing_address.value.trim();
+  }
+}
+if (form) {
+form.querySelector('[data-announcement-back]').addEventListener('click', () => showStep(Math.max(0, step - 1)));
+form.querySelector('[data-announcement-next]').addEventListener('click', () => {
+  const section = form.querySelector(`[data-announcement-step="${step}"]`);
+  for (const field of section.querySelectorAll('input, select, textarea')) {
+    if (!field.reportValidity()) return;
+  }
+  if (step === 0 && (!/^\d+$/.test(audience.textContent) || Number(audience.textContent) === 0)) {
+    show(feedback, 'Choose an audience with at least one recipient before continuing.');
+    return;
+  }
+  show(feedback, '');
+  showStep(Math.min(3, step + 1));
+});
 form.addEventListener('input', () => {
   document.querySelector('[data-campaign-preview-subject]').textContent = form.elements.subject.value.trim() || 'Your subject will appear here';
   document.querySelector('[data-campaign-preview-body]').textContent = form.elements.message.value.trim() || 'Your message will appear here.';
 });
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (step !== 3) return;
   const messageType = campaignType.value;
   const countText = audience.textContent;
   const count = Number(countText);
@@ -150,7 +184,12 @@ form.addEventListener('submit', async event => {
       show(feedback, await edgeError(error, data));
       return;
     }
+    if (!data.failed) {
+      window.location.assign('admin-announcements.html?sent=1');
+      return;
+    }
     form.reset();
+    showStep(0);
     form.dispatchEvent(new Event('input', { bubbles: true }));
     updateCampaignMode();
     show(feedback, data.failed
@@ -167,6 +206,7 @@ form.addEventListener('submit', async event => {
 
 campaignType.addEventListener('change', updateCampaignMode);
 campaignProgram.addEventListener('change', () => { void refreshCampaignAudience(); });
+}
 document.addEventListener('click', async event => {
   if (!event.target.closest('[data-admin-logout]')) return;
   await client?.auth.signOut();
@@ -181,9 +221,14 @@ async function initialize() {
   const { data: canManageFamilies, error: roleError } = await client.rpc('kha_has_admin_permission', { p_permission: 'families.manage' });
   if (roleError || canManageFamilies !== true) { show(notice, 'This account is not approved for family account administration.'); return; }
   document.querySelector('[data-account-admin-email]').textContent = sessionData.session.user.email || '';
-  await Promise.all([loadPrograms(), loadAccounts()]);
+  if (form) {
+    await Promise.all([loadPrograms(), loadAccounts()]);
+    updateCampaignMode();
+    showStep(0);
+  } else if (new URLSearchParams(window.location.search).get('sent') === '1') {
+    show(feedback, 'The announcement was accepted for delivery.', 'success');
+  }
   adminMain.hidden = false;
-  updateCampaignMode();
   client.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') window.location.replace('parent-account.html'); });
 }
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Announcement Editor | Kings Hockey Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?mobile-layout-1">
+  <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
+  <link rel="stylesheet" href="admin-accounts.css?v=group4-accounts-2">
+<link rel="stylesheet" href="admin-announcements.css?v=workspace-1">
+</head>
+<body class="admin-page admin-announcements-page" data-admin-announcements>
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><div class="nav-dropdown"><a href="teams.html">Teams</a><button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button><div class="nav-submenu"><a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a><a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a><a href="teams/quebec-predators.html">Quebec Predators</a><a href="teams/montreal-sentinels.html">Montreal Sentinels</a></div></div><a class="nav-register" href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <div class="alert error admin-message" data-account-message hidden role="status"></div>
+  <header class="admin-head">
+    <a class="brand" href="admin-dashboard.html"><span class="crest">K</span><span>KINGS <small>ADMINISTRATION</small></span></a>
+    <div class="admin-top-actions">
+      <a class="admin-top-link" data-admin-nav="dashboard" href="admin-dashboard.html">DASHBOARD</a>
+      <div class="admin-program-dropdown" data-admin-program-dropdown><a class="admin-top-link admin-program-link" data-admin-nav="programs" href="admin-program-dashboard.html">PROGRAMS</a><button class="admin-program-toggle" type="button" aria-label="Show Programs subpages" aria-expanded="false">⌄</button><div class="admin-program-submenu"></div></div>
+      <div class="admin-team-dropdown" data-admin-team-dropdown><a class="admin-top-link" data-admin-nav="teams" href="admin-teams.html">TEAMS</a><button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button><div class="admin-team-submenu"></div></div>
+      <a class="admin-top-link" data-admin-nav="schedules" href="admin-team-schedule.html">TEAM SCHEDULES</a>
+      <button class="admin-logout" data-admin-logout type="button">Sign out</button>
+    </div>
+  </header>
+  <main class="announcement-workspace announcement-editor account-admin-main" hidden>
+    <a class="announcement-back" href="admin-announcements.html">← Program announcements</a>
+    <header class="announcement-header"><div><p class="eyebrow red">FAMILY COMMUNICATIONS</p><h1>Create <em>Announcement</em></h1>
+      <p>Prepare and review your email before sending.</p><p class="announcement-identity" data-account-admin-email></p></div></header>
+    <div class="alert" data-account-feedback hidden role="status"></div>
+    <section class="announcement-editor-panel">
+      <ol class="announcement-steps" aria-label="Email creation steps"><li data-announcement-indicator="0">1 · Audience</li><li data-announcement-indicator="1">2 · Message</li><li data-announcement-indicator="2">3 · Address</li><li data-announcement-indicator="3">4 · Review</li></ol>
+      <form class="account-campaign-form" data-account-campaign>
+        <section data-announcement-step="0"><h2>Message type and audience</h2>
+          <label>Message type <b>*</b><select name="message_type" data-campaign-type><option value="program_update">Required notice for a registered program</option><option value="announcement">Optional academy news or new program announcement</option></select></label>
+          <label data-campaign-program-wrap>Program <b>*</b><select name="program_id" data-campaign-program required><option value="">Loading programs…</option></select></label>
+          <p class="announcement-audience"><strong data-email-audience>—</strong> <span data-audience-label>registered email address(es) for this program</span></p>
+        </section>
+        <section data-announcement-step="1" hidden><h2>Write the email</h2>
+          <label>Email subject <b>*</b><input name="subject" maxlength="160" required placeholder="New winter skills camp dates"></label>
+          <label>Message <b>*</b><textarea name="message" rows="9" maxlength="8000" required placeholder="Write the program update or announcement…"></textarea></label>
+        </section>
+        <section data-announcement-step="2" hidden><h2>Academy mailing address</h2>
+          <p>This address is included in the email footer.</p>
+          <label>Mailing address <b>*</b><textarea name="mailing_address" rows="3" maxlength="300" required placeholder="Enter the academy mailing address"></textarea></label>
+        </section>
+        <section data-announcement-step="3" hidden><h2>Review and send</h2>
+          <p class="announcement-audience"><strong data-review-count>—</strong> <span data-review-audience></span></p>
+          <div class="account-campaign-preview"><span>EMAIL PREVIEW</span><strong data-campaign-preview-subject></strong><p data-campaign-preview-body></p><small data-campaign-preview-footer></small><p data-preview-address></p></div>
+        </section>
+        <div class="announcement-actions"><button type="button" data-announcement-back>Back</button><button class="button button-gold" type="button" data-announcement-next>CONTINUE <b>↗</b></button>
+          <button class="button button-gold" type="submit" data-announcement-send hidden>REVIEW &amp; SEND <b>↗</b></button></div>
+      </form>
+      <a class="announcement-back" href="admin-announcements.html">Cancel and return</a>
+    </section>
+  </main>
+  <script src="supabase-config.js"></script>
+  <script src="js/navigation.js?mobile-nav-1"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+  <script src="js/admin-navigation.js?v=4"></script>
+  <script type="module" src="js/admin-announcements.js?v=workspace-1"></script>
+</body>
+</html>
