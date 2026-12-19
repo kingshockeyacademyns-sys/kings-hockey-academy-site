@@ -4,7 +4,7 @@ const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20
 const widths = {full:1000, half:500, zone:355};
 const lineTypes = ['move','forward','backward','lateral','pass','shot'];
 const symbols = {f1:'F1',d1:'D1',forward:'F',defence:'D',goalie:'G',coach:'C'};
-const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
+const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',lateralStop:'Lateral skating to stop',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
 const symbolsFor = {f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = v => structuredClone(v);
@@ -188,6 +188,8 @@ export function rinkSvg(input,selected='',interactive=false) {
 }
 
 function toolIcon(t) {
+  if(t==='lateralStop') return '<svg viewBox="0 0 90 36" aria-hidden="true"><g transform="translate(8 18)">'+
+    lineMarkup({type:'lateral',points:[[0,0],[56,0]],stop:true},'currentColor')+'</g></svg>';
   if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
   if(t==='net') return '<svg viewBox="0 0 32 28" aria-hidden="true"><g transform="translate(16 14) scale(.48)">'+netArtwork()+'</g></svg>';
   const players={f1:['F1','#287f99'],d1:['D1','#b71928'],f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
@@ -206,7 +208,7 @@ function toolIcon(t) {
 export function mountRink(host,initial,onChange) {
   let d=normalize(initial),tool='select',selected='',color=colors[0],mode='freehand',puck=false,stop=false;
   let undo=[],redo=[],gesture=null,netRotation=0,netScale=1,netAdjusting=false;
-  const tools=['select',...lineTypes,'f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
+  const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
     '<div class="rink-net-controls" data-net-controls hidden><div class="net-direction-group"><span>Net direction</span><div class="net-directions" role="group" aria-label="Net direction">'+
@@ -240,11 +242,12 @@ export function mountRink(host,initial,onChange) {
     host.querySelectorAll('[data-net-direction]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.netDirection)===netRotation)));
     host.querySelectorAll('[data-line-option]').forEach(el=>el.hidden=!(lineTypes.includes(tool)||o&&lineTypes.includes(o.type)));
     const activeType=o&&lineTypes.includes(o.type)?o.type:tool;
-    const variants=[['plain','Standard'],['stop','With stop']];
+    const variants=[['plain','Standard'],['stop',activeType==='lateral'?'To stop':'With stop']];
     if(['forward','backward','lateral','move'].includes(activeType)) variants.push(['puck','With puck'],['puck-stop','With puck and stop']);
     q('[data-variant]').innerHTML=variants.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
     q('[data-variant]').value=puck?(stop?'puck-stop':'puck'):(stop?'stop':'plain');
-    host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
+    const activeTool=tool==='lateral'&&stop?'lateralStop':tool;
+    host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===activeTool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
     if(o) {
@@ -252,7 +255,7 @@ export function mountRink(host,initial,onChange) {
       q('[data-text-label]').hidden=o.type!=='text';q('[data-text]').value=o.text||'';
     }
       q('[data-help]').textContent=tool==='select'?'Select and drag an object to move it.':
-      lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+'.':'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
+      lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+(tool==='lateral'&&stop?' to stop.':'.'):'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
   }
   function paint() {
     const layer=surface.querySelector('[data-rink-shapes]');
@@ -269,11 +272,12 @@ export function mountRink(host,initial,onChange) {
       const o=get(selected);if(o?.type==='net'){snapshot();o.rotation=netRotation;changed();}
       render();
     } else if(b.dataset.tool) {
-      tool=b.dataset.tool;selected='';
+      const chosen=b.dataset.tool;
+      tool=chosen==='lateralStop'?'lateral':chosen;selected='';
       if(['f1','f','g'].includes(tool)) color=colors[1];
       else if(['d1','d'].includes(tool)) color=colors[2];
       else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
-      mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=false;render();
+      mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
     } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selected='';render();changed();}
     else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selected='';render();changed();}
     else if(b.hasAttribute('data-remove') && get(selected)) {snapshot();d.shapes=d.shapes.filter(o=>o.id!==selected);selected='';render();changed();}
