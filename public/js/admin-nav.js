@@ -8,11 +8,12 @@
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
     const page = location.pathname.split('/').pop();
-    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-waivers.html', 'admin-announcements.html', 'admin-payments.html', 'admin-accounts.html'];
+    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-waivers.html', 'admin-announcements.html', 'admin-payments.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
       ['Submissions', 'admin-submissions.html', 'admin-submissions.html'],
+      ['Tryout Registrations', 'admin-tryouts.html', 'admin-tryouts.html'],
       ['Waivers', 'admin-waivers.html', 'admin-waivers.html'],
       ['Program Announcements', 'admin-announcements.html', 'admin-announcements.html'],
       ['Payments', 'admin-payments.html', 'admin-payments.html'],
@@ -55,7 +56,6 @@
     menu.innerHTML = teams.map(([slug, name]) =>
       `<details class="admin-team-branch"><summary>${name}</summary><div class="admin-team-branch-content">` +
       link('Team Overview', `admin-team.html?team=${slug}`, 'admin-tree-team-link') +
-      link('Tryout Registrations', `admin-tryouts.html?team=${slug}`, 'admin-tree-tryouts-link') +
       ages.map(age => `<details class="admin-age-branch"><summary>${age}</summary><div class="admin-age-branch-content">` +
         link('Age Group Overview', `admin-team-age-group.html?team=${slug}&age=${age}`) +
         link('Team Roster', `admin-team-roster.html?team=${slug}&age=${age}`) +
