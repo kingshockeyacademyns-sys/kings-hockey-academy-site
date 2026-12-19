@@ -507,9 +507,12 @@ export function mountRink(host,initial,onChange) {
   function finish(cancel) {
     if(!gesture)return;
     if(gesture.pan) {gesture=null;return;}
-    const before=gesture.before;gesture=null;
-    if(cancel) d=before;
-    else if(JSON.stringify(before)!==JSON.stringify(d)) {undo.push(before);if(undo.length>100)undo.shift();redo=[];changed();}
+    const before=gesture.before,placing=!gesture.move;gesture=null;
+    if(cancel) {d=before;if(placing) selectOnly();}
+    else {
+      if(placing) {tool='select';multi=false;}
+      if(JSON.stringify(before)!==JSON.stringify(d)) {undo.push(before);if(undo.length>100)undo.shift();redo=[];changed();}
+    }
     render();
   }
   surface.addEventListener('pointerup',()=>finish(false));
