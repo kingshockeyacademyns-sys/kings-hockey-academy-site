@@ -104,13 +104,24 @@ function lineMarkup(o,c) {
     const dist=len*i/count,p=route.at(dist),phase=dist*Math.PI*2/21;
     let along=0,normal=0;
     if(o.type==='forward') normal=5*Math.sin(phase);
-    if(o.type==='backward') {normal=-5.5*(1-Math.cos(phase));along=-6.5*Math.sin(phase);}
     const taper=Math.min(1,dist/7,(len-dist)/7);
     along*=taper;normal*=taper;
     center.push([p.x+p.tx*along-p.ty*normal,p.y+p.ty*along+p.tx*normal]);
   }
   let s='';
-  if(o.type==='lateral') {
+  if(o.type==='backward') {
+    // Backward skating uses separate, offset curls. A continuous spiral makes
+    // tight loops at every join and looks different from the coaching symbol.
+    const repeats=len<10?0:Math.max(1,Math.round((len-6)/20.5));
+    const spacing=repeats?(len-6)/repeats:0;
+    for(let i=0;i<repeats;i++) {
+      const p=route.at(i*spacing),angle=Math.atan2(p.ty,p.tx)*180/Math.PI;
+      const scale=spacing/20.5;
+      s+='<g transform="translate('+p.x+' '+p.y+') rotate('+angle+') scale('+scale+' '+Math.min(1,scale)+')">'+
+        stroke('M0 0 C1 -6 8 -7 10 -1 M5 2 C7 8 14 8 16 1',c,2.4)+
+        (o.puck?circle(8,-0.5,2.1,c):'')+'</g>';
+    }
+  } else if(o.type==='lateral') {
     for(let d=3;d<len-7;d+=12) {
       const p=route.at(d);
       s+=stroke(path([[p.x-p.ty*5,p.y+p.tx*5],[p.x+p.ty*5,p.y-p.tx*5]]),c,2.4);
@@ -118,9 +129,9 @@ function lineMarkup(o,c) {
   } else if(o.type==='shot') {
     for(const n of [-3,3]) s+=stroke(path(center.map((v,i)=>{const p=route.at(len*i/count);return [v[0]-p.ty*n,v[1]+p.tx*n];})),c,2);
   } else s+=stroke(path(center),c,2.5,o.type==='pass'?'stroke-dasharray="7 7"':'');
-  if(o.puck && ['forward','backward','lateral','move'].includes(o.type)) {
+  if(o.puck && ['forward','lateral','move'].includes(o.type)) {
     for(let d=10.5;d<len-8;d+=21) {
-      const p=route.at(d),offset=o.type==='backward'?-5.5:o.type==='forward'?-2.5:0;
+      const p=route.at(d),offset=o.type==='forward'?-2.5:0;
       s+=circle(p.x-p.ty*offset,p.y+p.tx*offset,2.2,c);
     }
   }
