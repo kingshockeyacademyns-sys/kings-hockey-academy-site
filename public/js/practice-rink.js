@@ -30,6 +30,11 @@ function intersection(a,b) {
   const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),right=Math.min(a.x+a.width,b.x+b.width),bottom=Math.min(a.y+a.height,b.y+b.height);
   return right>x&&bottom>y?{x,y,width:right-x,height:bottom-y}:null;
 }
+// The straight face of the net is the edge that sits on the goal line.
+function netFaceOffsetX(net) {
+  const angle=(Number(net.rotation)||0)*Math.PI/180;
+  return -13*.55*(Number(net.scale)||1)*(net.flipped?-1:1)*Math.cos(angle);
+}
 export function nextDrillNumber(diagram) {
   return 1+Math.max(0,...(diagram?.shapes||[]).filter(o=>o.type==='slotLabel').map(o=>parseInt(o.text,10)||0));
 }
@@ -62,6 +67,15 @@ export function composeRink(layout,entries,existing=null) {
       else if(entry.flipX||entry.flipY) {
         o.rotation=entry.flipX?-rotation:180-rotation;
         if(!['text','slotLabel'].includes(o.type)&&!symbolsFor[o.type])o.flipped=!o.flipped;
+      }
+      if(o.type==='net'&&Math.abs(Math.cos((Number(original.rotation)||0)*Math.PI/180))>.9) {
+        const faceX=original.x+netFaceOffsetX(original);
+        const sourceGoal=[75,925].find(g=>g>=b.x&&g<=b.x+b.width&&Math.abs(faceX-g)<=Math.max(6,8*(Number(original.scale)||1)));
+        if(sourceGoal!==undefined) {
+          const mappedGoal=mapX(sourceGoal);
+          const targetGoal=[75,925].find(g=>g>=tx&&g<=tx+tw&&Math.abs(mappedGoal-g)<=40);
+          if(targetGoal!==undefined) o.x=targetGoal-netFaceOffsetX(o);
+        }
       }
       result.shapes.push(o);
     }
