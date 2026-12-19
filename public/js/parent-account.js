@@ -560,7 +560,7 @@ function renderMyTeams(staffMemberships, parentAssignments, childrenById, staffN
         <div class="program-hub-detail">${team.roles.size ? `<p><b>Staff role</b> ${escapeHtml([...team.roles].join(', '))}</p>` : ''}${responsibilities.length ? `<p><b>Responsibilities</b> ${escapeHtml(responsibilities.join(' · '))}</p>` : ''}
         <div class="program-hub-actions"><a class="button button-gold" href="${href}">OPEN TEAM AREA <b>↗</b></a><a class="program-hub-link" href="${escapeHtml(info.page)}">Team information ↗</a></div></div></details>`;
     }).join('');
-    return `<details class="program-hub-group" ${list.length === 1 ? 'open' : ''}><summary><span class="program-hub-avatar" aria-hidden="true">${escapeHtml(programHubInitials(person.name))}</span><span class="program-hub-name"><strong>${escapeHtml(person.name)}</strong><small>${person.type} · ${teams.length} team assignment${teams.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+    return `<details class="program-hub-group"><summary><span class="program-hub-avatar" aria-hidden="true">${escapeHtml(programHubInitials(person.name))}</span><span class="program-hub-name"><strong>${escapeHtml(person.name)}</strong><small>${person.type} · ${teams.length} team assignment${teams.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
       <div class="program-hub-group-content">${rows}</div></details>`;
   }).join('');
   return true;
