@@ -58,21 +58,39 @@ function sampled(points) {
     const last=clean[clean.length-1];
     if(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.hypot(p[0]-last[0],p[1]-last[1])>0.5) clean.push(p);
   }
-  const segments=[];
-  let total=0;
-  for(let i=1;i<clean.length;i++) {
-    const a=clean[i-1],b=clean[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    segments.push({a,b,len,start:total});total+=len;
-  }
-  function at(distance) {
+  function measure(vertices) {
+    const segments=[];let total=0;
+    for(let i=1;i<vertices.length;i++) {
+      const a=vertices[i-1],b=vertices[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(len>0.001){segments.push({a,b,len,start:total});total+=len;}
+    }
+    function position(distance) {
     let lo=0,hi=segments.length-1;
     while(lo<hi) {const mid=(lo+hi)>>1;if(distance<=segments[mid].start+segments[mid].len) hi=mid;else lo=mid+1;}
     const s=segments[lo];
-    if(!s) return {x:0,y:0,tx:1,ty:0};
-    const t=clamp((distance-s.start)/s.len,0,1),tx=(s.b[0]-s.a[0])/s.len,ty=(s.b[1]-s.a[1])/s.len;
-    return {x:s.a[0]+(s.b[0]-s.a[0])*t,y:s.a[1]+(s.b[1]-s.a[1])*t,tx,ty};
+      if(!s) return [0,0];
+      const t=clamp((distance-s.start)/s.len,0,1);
+      return [s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t];
+    }
+    return {total,position};
   }
-  return {total,at};
+  const raw=measure(clean);
+  if(raw.total<1) return {total:0,at:()=>({x:0,y:0,tx:1,ty:0})};
+  // Smooth hand drawn paths before placing repeated skating marks along them.
+  const steps=Math.max(1,Math.ceil(raw.total/3));
+  const samples=Array.from({length:steps+1},(_,i)=>raw.position(raw.total*i/steps));
+  const smooth=samples.map((p,i)=>{
+    if(i===0||i===steps)return p;
+    const a=samples[i-1],b=samples[i+1];
+    return [(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4];
+  });
+  const route=measure(smooth);
+  function at(distance) {
+    const p=route.position(distance),a=route.position(Math.max(0,distance-4)),b=route.position(Math.min(route.total,distance+4));
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    return {x:p[0],y:p[1],tx:(b[0]-a[0])/len,ty:(b[1]-a[1])/len};
+  }
+  return {total:route.total,at};
 }
 const path = pts => pts.map((p,i)=>(i?'L':'M')+Number(p[0]).toFixed(1)+' '+Number(p[1]).toFixed(1)).join(' ');
 const stroke = (d,c,w=2.5,extra='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>';
@@ -81,12 +99,12 @@ function lineMarkup(o,c) {
   if(o.mode==='straight' || ['pass','shot'].includes(o.type) && o.mode!=='freehand') points=[[0,0],points[points.length-1]||[0,0]];
   const route=sampled(points),len=route.total;
   if(len<1) return '';
-  const center=[],count=Math.min(1200,Math.ceil(len/2));
+  const center=[],count=Math.min(2400,Math.ceil(len/1.25));
   for(let i=0;i<=count;i++) {
-    const dist=len*i/count,p=route.at(dist),phase=dist*Math.PI*2/23;
+    const dist=len*i/count,p=route.at(dist),phase=dist*Math.PI*2/21;
     let along=0,normal=0;
     if(o.type==='forward') normal=5*Math.sin(phase);
-    if(o.type==='backward') {normal=6*Math.sin(phase);along=4*(Math.cos(phase)-1);}
+    if(o.type==='backward') {normal=-5.5*(1-Math.cos(phase));along=-6.5*Math.sin(phase);}
     const taper=Math.min(1,dist/7,(len-dist)/7);
     along*=taper;normal*=taper;
     center.push([p.x+p.tx*along-p.ty*normal,p.y+p.ty*along+p.tx*normal]);
@@ -101,7 +119,10 @@ function lineMarkup(o,c) {
     for(const n of [-3,3]) s+=stroke(path(center.map((v,i)=>{const p=route.at(len*i/count);return [v[0]-p.ty*n,v[1]+p.tx*n];})),c,2);
   } else s+=stroke(path(center),c,2.5,o.type==='pass'?'stroke-dasharray="7 7"':'');
   if(o.puck && ['forward','backward','lateral','move'].includes(o.type)) {
-    for(let d=12;d<len-8;d+=23) {const p=route.at(d);s+=circle(p.x,p.y,2.6,c);}
+    for(let d=10.5;d<len-8;d+=21) {
+      const p=route.at(d),offset=o.type==='backward'?-5.5:o.type==='forward'?-2.5:0;
+      s+=circle(p.x-p.ty*offset,p.y+p.tx*offset,2.2,c);
+    }
   }
   const end=route.at(len),angle=Math.atan2(end.ty,end.tx)*180/Math.PI;
   s+='<g transform="translate('+end.x+' '+end.y+') rotate('+angle+')">'+
@@ -134,7 +155,7 @@ export function rinkSvg(input,selected='',interactive=false) {
 }
 
 function toolIcon(t) {
-  if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 26" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'#222222').replace(/^/,'<g transform="translate(8 13)">')+'</g></svg>';
+  if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
   const icons={select:'↔',f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C',cone:'▲',puck:'●',net:'▥',text:'Aa',highlight:'▧'};
   return '<span class="rink-symbol-icon" aria-hidden="true">'+(icons[t]||'')+'</span>';
 }
@@ -147,8 +168,7 @@ export function mountRink(host,initial,onChange) {
     '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
     '<label>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
     '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
-    '<label data-line-option class="rink-check"><input type="checkbox" data-puck> With puck</label>'+
-    '<label data-line-option class="rink-check"><input type="checkbox" data-stop> With stop</label>'+
+    '<label data-line-option>Line style<select data-variant></select></label>'+
     '<button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button></div>'+
     '<p class="rink-help" data-help></p><div class="rink-inspector" data-inspector hidden>'+
     '<label>Rotation<input type="number" data-rotation min="-360" max="360" step="15"></label>'+
@@ -161,9 +181,14 @@ export function mountRink(host,initial,onChange) {
   function render() {
     surface.innerHTML=rinkSvg(d,selected,true);
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
-    q('[data-mode]').value=mode;q('[data-puck]').checked=puck;q('[data-stop]').checked=stop;
+    q('[data-mode]').value=mode;
     const o=get(selected);
     host.querySelectorAll('[data-line-option]').forEach(el=>el.hidden=!(lineTypes.includes(tool)||o&&lineTypes.includes(o.type)));
+    const activeType=o&&lineTypes.includes(o.type)?o.type:tool;
+    const variants=[['plain','Standard'],['stop','With stop']];
+    if(['forward','backward','lateral','move'].includes(activeType)) variants.push(['puck','With puck'],['puck-stop','With puck and stop']);
+    q('[data-variant]').innerHTML=variants.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
+    q('[data-variant]').value=puck?(stop?'puck-stop':'puck'):(stop?'stop':'plain');
     host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
@@ -203,8 +228,10 @@ export function mountRink(host,initial,onChange) {
       snapshot();d.surface=el.value;selected='';render();changed();
     } else if(el.matches('[data-color]')) {
       color=el.value;if(o){snapshot();o.color=color;render();changed();}
-    } else if(el.matches('[data-mode],[data-puck],[data-stop]')) {
-      mode=q('[data-mode]').value;puck=q('[data-puck]').checked;stop=q('[data-stop]').checked;
+    } else if(el.matches('[data-mode],[data-variant]')) {
+      mode=q('[data-mode]').value;
+      const variant=q('[data-variant]').value;
+      puck=variant==='puck'||variant==='puck-stop';stop=variant==='stop'||variant==='puck-stop';
       if(o && lineTypes.includes(o.type)) {snapshot();Object.assign(o,{mode,puck,stop});render();changed();}
     } else if(o && el.matches('[data-rotation],[data-scale],[data-text]')) {
       snapshot();
@@ -235,7 +262,7 @@ export function mountRink(host,initial,onChange) {
     if(!gesture)return;
     const [x,y]=point(e),o=get(selected);if(!o)return;
     if(gesture.move) {o.x=clamp(gesture.ox+x-gesture.x,0,widths[d.surface]);o.y=clamp(gesture.oy+y-gesture.y,0,500);}
-    else if(lineTypes.includes(tool) && mode==='freehand' && !['pass','shot'].includes(tool)) {
+    else if(lineTypes.includes(tool) && mode==='freehand') {
       if(o.points.length<500) o.points.push([x-o.x,y-o.y]);
       else o.points[o.points.length-1]=[x-o.x,y-o.y];
     } else if(lineTypes.includes(tool)||tool==='highlight') o.points=[[0,0],[x-o.x,y-o.y]];
