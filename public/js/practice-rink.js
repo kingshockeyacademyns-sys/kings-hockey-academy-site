@@ -137,7 +137,16 @@ function lineMarkup(o,c) {
       s+=stroke(path([[p.x-p.ty*5,p.y+p.tx*5],[p.x+p.ty*5,p.y-p.tx*5]]),c,2.4);
     }
   } else if(o.type==='shot') {
-    for(const n of [-3,3]) s+=stroke(path(center.map((v,i)=>{const p=route.at(len*i/count);return [v[0]-p.ty*n,v[1]+p.tx*n];})),c,2);
+    // The two shot lines stop before the separate, open arrowhead.
+    const bodyLength=len-Math.min(13,len*.55);
+    const bodySteps=Math.max(1,Math.ceil(bodyLength/1.25));
+    for(const n of [-3,3]) {
+      const edge=Array.from({length:bodySteps+1},(_,i)=>{
+        const p=route.at(bodyLength*i/bodySteps);
+        return [p.x-p.ty*n,p.y+p.tx*n];
+      });
+      s+=stroke(path(edge),c,2);
+    }
   } else s+=stroke(path(center),c,2.5,o.type==='pass'?'stroke-dasharray="7 7"':'');
   if(o.puck && ['forward','lateral','move'].includes(o.type)) {
     for(let d=10.5;d<len-8;d+=21) {
@@ -146,7 +155,8 @@ function lineMarkup(o,c) {
     }
   }
   const end=route.at(len),angle=Math.atan2(end.ty,end.tx)*180/Math.PI;
-  s+='<g transform="translate('+end.x+' '+end.y+') rotate('+angle+')">'+
+  const headScale=o.type==='shot'?Math.min(1,len/24):1;
+  s+='<g transform="translate('+end.x+' '+end.y+') rotate('+angle+') scale('+headScale+')">'+
     stroke('M-8 -7 L0 0 L-8 7',c,2.5)+(o.stop?stroke('M5 -10 V10 M10 -10 V10',c,2.2):'')+'</g>';
   // A wider invisible stroke makes thin lines easier to select and move.
   s+='<path d="'+path(points)+'" fill="none" stroke="transparent" stroke-width="18" pointer-events="stroke"/>';
