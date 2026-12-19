@@ -23,6 +23,8 @@ for(const [prefix,role] of [['f','Forward'],['d','Defence']]) {
   for(let n=1;n<=5;n++) {symbolsFor[prefix+n]=prefix.toUpperCase()+n;names[prefix+n]=role+' '+n;}
 }
 const numberedPlayer = t => /^[fd][1-5]$/.test(t);
+names.puckGroup='Puck group';
+const puckCluster=[[-6,-4],[0,-6],[6,-3],[-7,3],[0,1],[6,5],[-1,8]];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = v => structuredClone(v);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -211,6 +213,7 @@ function shapeMarkup(o,vertical=false) {
     '<text'+textRotation+' x="0" y="3.5" text-anchor="middle" font-family="Arial" font-size="'+(10*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text><circle r="14" fill="transparent"/>';
   if(t==='cone') return '<g transform="scale(.55)"><path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/></g><circle r="14" fill="transparent"/>';
   if(t==='puck') return circle(0,0,2.5,c)+'<circle r="9" fill="transparent"/>';
+  if(t==='puckGroup') return puckCluster.map(([x,y])=>circle(x,y,2.5,c)).join('')+'<circle r="13" fill="transparent"/>';
   if(t==='net') return '<g transform="scale(.55)">'+netArtwork()+'</g><circle r="17" fill="transparent"/>';
   if(t==='text') return '<text'+textRotation+' x="0" y="4" text-anchor="middle" font-family="Arial" font-size="'+(12*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
@@ -219,7 +222,7 @@ function shapeMarkup(o,vertical=false) {
 function shapeLayer(d,selected=new Set(),interactive=false) {
   return d.shapes.map(o=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
-    const selectionRadius=o.type==='puck'?8:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:23;
+    const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:23;
     return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
       (selected.has(o.id)?'<circle r="'+selectionRadius+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
@@ -243,6 +246,7 @@ function toolIcon(t) {
     select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
     cone:'<path d="M16 2 8 24h16z" fill="#ed6535"/><path d="M6 25h20" stroke="#ed6535" stroke-width="3"/>',
     puck:'<circle cx="16" cy="14" r="3" fill="currentColor"/>',
+    puckGroup:[[-6,-4],[0,-6],[6,-3],[-7,3],[0,1],[6,5],[-1,8]].map(([x,y])=>'<circle cx="'+(16+x)+'" cy="'+(13+y)+'" r="2.3" fill="currentColor"/>').join(''),
     net:'<path d="M5 24V5h22v19z M12 5v19 M20 5v19 M5 14h22" fill="none" stroke="#b71928" stroke-width="1.5"/>',
     text:'<text x="16" y="20" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="19" fill="currentColor">Aa</text>',
     highlight:'<path d="M5 3h22v22H5z M5 10l7-7 M5 18 20 3 M5 25 27 3 M12 25l15-15 M20 25l7-7" fill="none" stroke="currentColor" stroke-width="1.5"/>'
@@ -262,7 +266,7 @@ export function mountRink(host,initial,onChange) {
   function resetCamera(){zoom=1;panX=0;panY=0;}
   let undo=[],redo=[],gesture=null,netRotation=0,netScale=1.6,netAdjusting=false;
   const playerChoices={f:'f1',d:'d1'};
-  const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
+  const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','puckGroup','net','text','highlight'];
   const toolButton=t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>';
   const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
     '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
@@ -401,7 +405,7 @@ export function mountRink(host,initial,onChange) {
       if(tool==='net') netScale=1.6;
       if(tool[0]==='f'&&numberedPlayer(tool)||['f','g'].includes(tool)) color=colors[1];
       else if(tool[0]==='d'&&numberedPlayer(tool)||tool==='d') color=colors[2];
-      else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
+      else if(tool==='c'||lineTypes.includes(tool)||['puck','puckGroup'].includes(tool)) color=colors[0];
       mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
     } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selectOnly();resetCamera();render();changed();}
     else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selectOnly();resetCamera();render();changed();}
@@ -477,7 +481,7 @@ export function mountRink(host,initial,onChange) {
       gesture={before:copy(d),x,y,move:false};
       selectOnly(crypto.randomUUID());
       const isPlayer=Boolean(symbolsFor[tool]);
-      const symbolSize=['cone','puck','text'].includes(tool)||isPlayer||lineTypes.includes(tool) ? 0.7 : 1;
+      const symbolSize=['cone','puck','puckGroup','text'].includes(tool)||isPlayer||lineTypes.includes(tool) ? 0.7 : 1;
       d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:symbolSize,labelScale:isPlayer?0.8:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
