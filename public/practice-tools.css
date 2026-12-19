@@ -86,6 +86,7 @@
 }
 .rink-tools button:hover::after, .rink-tools button:focus-visible::after { opacity:1; visibility:visible; }
 .rink-tools button:first-child::after { left:0; transform:none; }
+.practice-slot-preview p { white-space:pre-line; }
 .rink-player-group[data-equipment-group], .rink-player-group[data-player-group="f"] { margin-left:5px; }
 .rink-player-group { display:flex; align-items:center; position:relative; }
 .rink-player-group details { position:relative; }

@@ -15,7 +15,7 @@ const skills = ['General','Skating','Puck control','Passing','Shooting','Defence
 const options = (values, selected) => values.map(v=>'<option'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
 const field = (label,name,value,attrs='') => '<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>';
 const select = (label,name,values,value) => '<label>'+label+'<select name="'+name+'">'+options(values,value)+'</select></label>';
-const area = (label,name,value,limit=5000) => '<label>'+label+'<textarea name="'+name+'" rows="3" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
+const area = (label,name,value,limit=5000) => '<label>'+label+'<textarea name="'+name+'" rows="3" maxlength="'+limit+'" '+(name==='setup'?'placeholder="Describe player positions, equipment and starting positions."':'')+'>'+esc(value)+'</textarea></label>';
 const today = () => {
   const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const p = t=>parts.find(x=>x.type===t).value;
@@ -30,7 +30,7 @@ const message = (text,error=false) => {
   box.textContent=text;box.classList.toggle('is-error',error);box.hidden=!text;
 };
 const fresh = () => isDrill
-  ? {title:'',age:'All ages',skill:'General',minutes:10,description:'',diagram:{surface:'full',shapes:[]}}
+  ? {title:'',age:'All ages',skill:'General',minutes:10,setup:'',description:'',diagram:{surface:'full',shapes:[]}}
   : {title:'',team:teams[0],age:'All ages',date:today(),minutes:60,notes:'',slots:[]};
 async function list(type) {
   const {data,error}=await client.rpc('kha_list_practice_items',{p_kind:type});
@@ -99,7 +99,7 @@ function syncFields() {
   const form=root.querySelector('[data-editor-form]');
   if(!form||!draft) return;
   for(const [key,value] of new FormData(form)) {
-    if(!['title','team','age','date','minutes','notes','skill','description'].includes(key)) continue;
+    if(!['title','team','age','date','minutes','notes','skill','setup','description'].includes(key)) continue;
     if(key==='minutes') draft[key]=Number(value);
     else draft[key]=String(value);
   }
@@ -116,7 +116,7 @@ function renderEditor() {
     '<button type="button" data-close>Close</button></div>'+
     '<form data-editor-form><div class="practice-fields">'+common+'<div class="practice-field-grid">'+fields+'</div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-template '+(draft.template?'checked':'')+'> Save as reusable template</label>':'')+'</div>'+
-    (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3><button type="button" data-compose>Add saved drills to full rink</button></div><div class="practice-composer" data-composer hidden></div><div data-rink></div></section>'+area('Instructions and coaching points','description',draft.description,25000)
+    (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3><button type="button" data-compose>Add saved drills to full rink</button></div><div class="practice-composer" data-composer hidden></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
       :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><button type="button" data-pick>Add drill +</button></div><div class="practice-time" data-time></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Save '+(isDrill?'drill':'practice')+'</button>'+
     '<button type="button" data-print-draft>Print / PDF</button>'+(isDrill?'<button type="button" data-svg>Download SVG</button><button type="button" data-png>Download PNG</button>':'')+
@@ -179,7 +179,7 @@ function openComposer() {
       const id=row.querySelector('[data-source]').value;
       const source=id==='current'?{title:draft.title,content:draft}:drills.find(d=>d.id===id);
       const diagram=id==='current'?current:source?.content?.diagram;
-      return diagram?[{slot,diagram,title:source?.title||'Current draft',description:source?.content?.description||'',flipX:row.querySelector('[data-flip-x]').checked,flipY:row.querySelector('[data-flip-y]').checked}]:[];
+      return diagram?[{slot,diagram,title:source?.title||'Current draft',setup:source?.content?.setup||'',description:source?.content?.description||'',flipX:row.querySelector('[data-flip-x]').checked,flipY:row.querySelector('[data-flip-y]').checked}]:[];
     });
   }
   function preview() {
@@ -213,11 +213,14 @@ function openComposer() {
     const combined=preview(),entries=readEntries();if(!entries.length||combined.shapes.length>250)return;
     const keep=!!panel.querySelector('[data-keep-current]')?.checked;
     let number=nextDrillNumber(keep?current:null);
+    let setupNumber=number;
+    const setups=entries.sort((a,b)=>a.slot-b.slot).map(e=>{const n=setupNumber++;return e.setup?'Drill '+n+': '+e.title+'\n'+e.setup:'';}).filter(Boolean);
     const explanations=entries.sort((a,b)=>a.slot-b.slot).map(e=>'Drill '+(number++)+': '+e.title+(e.description?'\n'+e.description:''));
     syncFields();
     if(editing) {draft.title=(draft.title+' – full rink').slice(0,160);editing=null;delete draft._versions;}
     if(!draft.title)draft.title='Combined full-rink drill';
     draft.description=[keep?draft.description:'',...explanations].filter(Boolean).join('\n\n');
+    draft.setup=[keep?draft.setup:'',...setups].filter(Boolean).join('\n\n');
     draft.diagram=combined;dirty=true;renderEditor();message('Combined diagram and numbered explanations are ready. Save as a new drill.');
   };
   renderSlots();panel.scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -241,6 +244,7 @@ function renderSlots() {
     '<article class="practice-slot"><div class="practice-heading"><div><small>Drill '+(i+1)+' · '+esc(s.skill)+'</small><h3>'+esc(s.title)+'</h3></div>'+
     '<label class="slot-minutes">Minutes<input type="number" min="1" max="240" value="'+esc(s.minutes)+'" data-minutes="'+i+'"></label></div>'+
     '<details class="practice-slot-preview"><summary>Rink diagram</summary>'+rinkSvg(s.diagram||{surface:'full',shapes:[]})+'</details>'+
+    (s.setup?'<details class="practice-slot-preview"><summary>Drill setup</summary><p class="print-notes">'+esc(s.setup)+'</p></details>':'')+
     '<label>Practice notes<textarea rows="2" maxlength="2000" data-slot-note="'+i+'">'+esc(s.notes||'')+'</textarea></label>'+
     '<div class="practice-actions"><button type="button" data-up="'+i+'" '+(i===0?'disabled':'')+'>Move up</button><button type="button" data-down="'+i+'" '+(i===draft.slots.length-1?'disabled':'')+'>Move down</button><button type="button" data-remove-slot="'+i+'">Remove</button></div></article>'
   ).join(''):'<p class="practice-empty">Add a saved drill to start your timeline.</p>';
@@ -272,7 +276,7 @@ function renderPicker() {
   host.onclick=e=>{
     const b=e.target.closest('[data-add]');if(!b)return;
     const d=drills.find(x=>x.id===b.dataset.add);if(!d||draft.slots.length>=40)return;
-    draft.slots.push({drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),description:d.content.description||'',notes:''});
+    draft.slots.push({drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
     dirty=true;renderSlots();message('Drill added to the practice.');
   };
 }
@@ -311,13 +315,14 @@ async function printItem(name,content,type) {
   const sheet=document.querySelector('[data-print-sheet]')||document.body.appendChild(document.createElement('section'));
   sheet.dataset.printSheet='';sheet.className='practice-print-sheet';
   const diagram=d=>d?'<div class="print-rink">'+rinkSvg(d)+'</div>':'';
+  const notes=(label,value)=>value?'<section><h3>'+label+'</h3><p class="print-notes">'+esc(value)+'</p></section>':'';
   const teamLogos={'Nova Scotia Kings':'nova-scotia-kings.png','Nova Scotia Vipers':'nova-scotia-vipers.png','Quebec Predators':'quebec-predators-transparent.png','Montreal Sentinels':'montreal-sentinels-transparent.png'};
   const teamLogo=type==='plan'?teamLogos[content.team]:null;
   let elapsed=0;
   sheet.innerHTML='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date,content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p></div>'+
     (teamLogo?'<img class="print-team-logo" src="assets/'+teamLogo+'" alt="'+esc(content.team)+'">':'')+'</header>'+
-    (type==='drill'?diagram(content.diagram)+'<p class="print-notes">'+esc(content.description)+'</p>':
-      (content.slots||[]).map((s,i)=>{const start=elapsed;elapsed+=Number(s.minutes)||0;return '<article><p class="print-kicker">Minutes '+start+'–'+elapsed+'</p><h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>'+diagram(s.diagram)+'<p class="print-notes">'+esc(s.description)+'</p><p class="print-notes">'+esc(s.notes)+'</p></article>';}).join('')+'<p class="print-notes">'+esc(content.notes)+'</p>')+
+    (type==='drill'?diagram(content.diagram)+notes('Drill setup',content.setup)+notes('Instructions and coaching points',content.description):
+      (content.slots||[]).map((s,i)=>{const start=elapsed;elapsed+=Number(s.minutes)||0;return '<article><p class="print-kicker">Minutes '+start+'–'+elapsed+'</p><h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>'+diagram(s.diagram)+notes('Drill setup',s.setup)+notes('Instructions and coaching points',s.description)+notes('Practice notes',s.notes)+'</article>';}).join('')+'<p class="print-notes">'+esc(content.notes)+'</p>')+
     '<footer class="print-footer">Kings Hockey Academy · kingshockeyacademy.ca</footer>';
   await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
   window.print();
