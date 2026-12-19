@@ -19,6 +19,10 @@ const lineTypes = ['move','forward','backward','lateral','pass','shot'];
 const symbols = {f1:'F1',d1:'D1',forward:'F',defence:'D',goalie:'G',coach:'C'};
 const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',lateralStop:'Lateral skating to stop',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
 const symbolsFor = {f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C'};
+for(const [prefix,role] of [['f','Forward'],['d','Defence']]) {
+  for(let n=1;n<=5;n++) {symbolsFor[prefix+n]=prefix.toUpperCase()+n;names[prefix+n]=role+' '+n;}
+}
+const numberedPlayer = t => /^[fd][1-5]$/.test(t);
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = v => structuredClone(v);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -233,7 +237,8 @@ function toolIcon(t) {
     lineMarkup({type:'lateral',points:[[0,0],[56,0]],stop:true},'currentColor')+'</g></svg>';
   if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
   if(t==='net') return '<svg viewBox="0 0 32 28" aria-hidden="true"><g transform="translate(16 14) scale(.48)">'+netArtwork()+'</g></svg>';
-  const players={f1:['F1','#287f99'],d1:['D1','#b71928'],f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
+  const players={f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
+  for(const prefix of ['f','d']) for(let n=1;n<=5;n++) players[prefix+n]=[prefix.toUpperCase()+n,prefix==='f'?'#287f99':'#b71928'];
   const icons={
     select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
     cone:'<path d="M16 2 8 24h16z" fill="#ed6535"/><path d="M6 25h20" stroke="#ed6535" stroke-width="3"/>',
@@ -255,10 +260,15 @@ export function mountRink(host,initial,onChange) {
     return {x:clamp(b.x+(b.width-width)/2+panX,b.x,b.x+b.width-width),y:clamp(b.y+(b.height-height)/2+panY,b.y,b.y+b.height-height),width,height};
   }
   function resetCamera(){zoom=1;panX=0;panY=0;}
-  let undo=[],redo=[],gesture=null,netRotation=0,netScale=1,netAdjusting=false;
+  let undo=[],redo=[],gesture=null,netRotation=0,netScale=0.7,netAdjusting=false;
+  const playerChoices={f:'f1',d:'d1'};
   const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
+  const toolButton=t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>';
+  const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
+    '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
+    [1,2,3,4,5].map(n=>toolButton(p+n)).join('')+'</div></details></div>';
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
-    '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
+    '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>t==='f1'?playerGroup('f'):t==='d1'?playerGroup('d'):toolButton(t)).join('')+'</div>'+
     '<div class="rink-view-controls"><label>Orientation<select data-orientation><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>'+
     '<button type="button" data-zoom="out" aria-label="Zoom out">−</button><output data-zoom-value>100%</output><button type="button" data-zoom="in" aria-label="Zoom in">+</button>'+
     '<button type="button" data-pan>Pan</button><button type="button" data-reset-view>Reset zoom</button><button type="button" data-full-view>Show full rink</button><label class="rink-snap"><input type="checkbox" data-snap> Snap to markings</label></div>'+
@@ -314,6 +324,10 @@ export function mountRink(host,initial,onChange) {
     q('[data-variant]').innerHTML=variants.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
     q('[data-variant]').value=puck?(stop?'puck-stop':'puck'):(stop?'stop':'plain');
     const activeTool=tool==='lateral'&&stop?'lateralStop':tool;
+    for(const prefix of ['f','d']) {
+      const group=q('[data-player-group="'+prefix+'"]'),main=group.firstElementChild,t=playerChoices[prefix];
+      main.dataset.tool=t;main.dataset.label=names[t];main.setAttribute('aria-label',names[t]);main.innerHTML=toolIcon(t);
+    }
     host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===activeTool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
@@ -379,9 +393,14 @@ export function mountRink(host,initial,onChange) {
       render();
     } else if(b.dataset.tool) {
       const chosen=b.dataset.tool;
+      if(numberedPlayer(chosen)) {
+        playerChoices[chosen[0]]=chosen;
+        host.querySelector('[data-player-group="'+chosen[0]+'"] details').open=false;
+      }
       tool=chosen==='lateralStop'?'lateral':chosen;selectOnly();
-      if(['f1','f','g'].includes(tool)) color=colors[1];
-      else if(['d1','d'].includes(tool)) color=colors[2];
+      if(tool==='net') netScale=0.7;
+      if(tool[0]==='f'&&numberedPlayer(tool)||['f','g'].includes(tool)) color=colors[1];
+      else if(tool[0]==='d'&&numberedPlayer(tool)||tool==='d') color=colors[2];
       else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
       mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
     } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selectOnly();resetCamera();render();changed();}
@@ -457,7 +476,9 @@ export function mountRink(host,initial,onChange) {
       if(d.shapes.length>=250)return;
       gesture={before:copy(d),x,y,move:false};
       selectOnly(crypto.randomUUID());
-      d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
+      const isPlayer=Boolean(symbolsFor[tool]);
+      const symbolSize=['cone','puck','text'].includes(tool)||isPlayer ? 0.7 : 1;
+      d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:symbolSize,labelScale:isPlayer?0.8:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
   });

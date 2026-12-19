@@ -79,7 +79,13 @@
 }
 .rink-tools button:hover::after, .rink-tools button:focus-visible::after { opacity:1; visibility:visible; }
 .rink-tools button:first-child::after { left:0; transform:none; }
-.rink-tools button[data-tool="f1"], .rink-tools button[data-tool="cone"] { margin-left:5px; }
+.rink-tools button[data-tool="cone"], .rink-player-group[data-player-group="f"] { margin-left:5px; }
+.rink-player-group { display:flex; align-items:center; position:relative; }
+.rink-player-group details { position:relative; }
+.rink-player-group summary { cursor:pointer; list-style:none; padding:5px 3px; color:#725116; font-size:12px; }
+.rink-player-group summary::-webkit-details-marker { display:none; }
+.rink-player-options { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); z-index:8; display:grid; padding:4px; background:#e9e4d9; border:1px solid #c6b99f; box-shadow:0 3px 9px #0002; }
+.rink-player-options button { margin:0 !important; }
 .rink-net-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:10px; border:1px solid var(--line); background:#eee9de; }
 .net-directions { display:flex; flex-wrap:wrap; gap:3px; }
 .practice-workspace .net-directions button { width:34px; height:34px; min-height:0; padding:2px; display:grid; place-items:center; }
