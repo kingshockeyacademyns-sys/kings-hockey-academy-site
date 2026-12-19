@@ -162,7 +162,7 @@ function lineMarkup(o,c) {
       const scale=spacing/20.5;
       s+='<g transform="translate('+p.x+' '+p.y+') rotate('+angle+') scale('+scale+' '+Math.min(1,scale)+')">'+
         stroke('M0 0 C1 -6 8 -7 10 -1 M5 2 C7 8 14 8 16 1',c,2.4)+
-        (o.puck?circle(8,-0.5,2.1,c):'')+'</g>';
+        (o.puck?circle(8,-0.5,1.6,c):'')+'</g>';
     }
   } else if(o.type==='lateral') {
     for(let d=3;d<len-7;d+=12) {
@@ -184,7 +184,7 @@ function lineMarkup(o,c) {
   if(o.puck && ['forward','lateral','move'].includes(o.type)) {
     for(let d=10.5;d<len-8;d+=21) {
       const p=route.at(d),offset=o.type==='forward'?-2.5:0;
-      s+=circle(p.x-p.ty*offset,p.y+p.tx*offset,2.2,c);
+      s+=circle(p.x-p.ty*offset,p.y+p.tx*offset,1.6,c);
     }
   }
   const end=route.at(len),angle=Math.atan2(end.ty,end.tx)*180/Math.PI;
@@ -206,7 +206,7 @@ function shapeMarkup(o,vertical=false) {
   if(label) return circle(0,0,16,c)+
     '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(15*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text>';
   if(t==='cone') return '<path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/>';
-  if(t==='puck') return circle(0,0,5,c);
+  if(t==='puck') return circle(0,0,2.5,c)+'<circle r="9" fill="transparent"/>';
   if(t==='net') return netArtwork();
   if(t==='text') return '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(18*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
@@ -216,7 +216,7 @@ function shapeLayer(d,selected=new Set(),interactive=false) {
   return d.shapes.map(o=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
     return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
-      (selected.has(o.id)?'<circle r="23" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
+      (selected.has(o.id)?'<circle r="'+(o.type==='puck'?8:23)+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
 }
 export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) {
@@ -236,7 +236,7 @@ function toolIcon(t) {
   const icons={
     select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
     cone:'<path d="M16 2 8 24h16z" fill="#ed6535"/><path d="M6 25h20" stroke="#ed6535" stroke-width="3"/>',
-    puck:'<circle cx="16" cy="14" r="4" fill="currentColor"/>',
+    puck:'<circle cx="16" cy="14" r="3" fill="currentColor"/>',
     net:'<path d="M5 24V5h22v19z M12 5v19 M20 5v19 M5 14h22" fill="none" stroke="#b71928" stroke-width="1.5"/>',
     text:'<text x="16" y="20" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="19" fill="currentColor">Aa</text>',
     highlight:'<path d="M5 3h22v22H5z M5 10l7-7 M5 18 20 3 M5 25 27 3 M12 25l15-15 M20 25l7-7" fill="none" stroke="currentColor" stroke-width="1.5"/>'
