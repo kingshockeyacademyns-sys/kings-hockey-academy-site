@@ -234,3 +234,65 @@
   outline: 2px solid #b98724;
   outline-offset: 3px;
 }
+
+/* Submission review workspace */
+.admin-submissions-page .admin-main{max-width:none;padding:32px max(6%,calc((100% - 1160px)/2)) 64px}
+.admin-submissions-page .submission-workspace-header{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:24px 26px;background:linear-gradient(115deg,#171611,#32291a);border-top:3px solid #d9ad4b;color:#fffdf7;margin-bottom:28px}
+.admin-submissions-page .submission-workspace-header .eyebrow{margin:0 0 6px;color:#dfbc6a}
+.admin-submissions-page .submission-workspace-header h1{margin:0;color:#fffdf7;font:700 clamp(34px,5vw,58px)/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.admin-submissions-page .submission-workspace-header h1 em{font-style:normal;color:#dfb653}
+.admin-submissions-page .submission-workspace-header p:not(.eyebrow){margin:7px 0 0;font-size:13px;color:#e1d9c9}
+.admin-submissions-page .submission-workspace-header [data-admin-email]{font-size:11px;color:#c1b69e;overflow-wrap:anywhere}
+.admin-submissions-page .submission-export-panel{position:relative}
+.admin-submissions-page .submission-export-panel>summary{list-style:none;cursor:pointer;padding:11px 15px;border:1px solid #9e8244;color:#f0d28e;font:700 12px var(--sans,Arial,sans-serif)}
+.admin-submissions-page .submission-export-panel>summary::-webkit-details-marker{display:none}
+.admin-submissions-page .submission-export-panel>summary::after{content:' ⌄'}
+.admin-submissions-page .submission-export-tools{position:absolute;right:0;top:calc(100% + 6px);z-index:8;width:min(380px,80vw);margin:0;background:#fffefa;color:#211d14;box-shadow:0 8px 20px #211d1426}
+.admin-submissions-page .submission-export-controls select{min-width:0;width:100%}
+.admin-submissions-page .submission-export-controls button{width:100%}
+.admin-submissions-page .submission-library-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.admin-submissions-page .submission-library-heading .eyebrow{margin:0 0 4px;color:#866420}
+.admin-submissions-page .submission-library-heading h2{margin:0;font:700 32px/1.1 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14}
+.admin-submissions-page .submission-library-heading>p{margin:0;color:#746f63;font-size:12px}
+.admin-submissions-page .submission-review-controls{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:16px 0 20px}
+.admin-submissions-page .submission-status-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.admin-submissions-page .submission-status-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px var(--sans,Arial,sans-serif);cursor:pointer}
+.admin-submissions-page .submission-status-tabs button[aria-pressed=true]{background:#211d14;color:#e7bd61;border-color:#211d14}
+.admin-submissions-page .submission-status-tabs button span{font-size:10px;padding:3px 6px;background:#e9dfc9;color:#59491f}
+.admin-submissions-page .submission-status-tabs button[aria-pressed=true] span{background:#41351d;color:#e7bd61}
+.admin-submissions-page .submission-search{display:grid;gap:5px;color:#625b4e;font:700 11px var(--sans,Arial,sans-serif);width:min(320px,100%)}
+.admin-submissions-page .submission-search input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #d8ceba;background:#fffefa;color:#211d14;font:400 13px var(--sans,Arial,sans-serif)}
+.admin-submissions-page .submission-groups{display:grid;gap:12px}
+.admin-submissions-page .submission-program-group,.admin-submissions-page .submission-person{border:1px solid #ded5c3;background:#fffefa;min-width:0}
+.admin-submissions-page .submission-program-group>summary,.admin-submissions-page .submission-person>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:15px 17px}
+.admin-submissions-page .submission-program-group>summary::-webkit-details-marker,.admin-submissions-page .submission-person>summary::-webkit-details-marker{display:none}
+.admin-submissions-page .submission-program-group>summary:hover,.admin-submissions-page .submission-person>summary:hover{background:#f6f2e8}
+.admin-submissions-page .submission-program-group>summary>span:first-child,.admin-submissions-page .submission-person-name{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}
+.admin-submissions-page .submission-program-group>summary strong{font:700 23px/1.1 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14}
+.admin-submissions-page .submission-program-group>summary small,.admin-submissions-page .submission-person-name small{font-size:11px;color:#746f63}
+.admin-submissions-page .submission-group-count,.admin-submissions-page .submission-status{font-size:10px;font-weight:700;padding:5px 8px;background:#eee7d8;color:#665534;white-space:nowrap}
+.admin-submissions-page .submission-program-people{display:grid;gap:8px;padding:10px 12px 12px;background:#f8f6ef;border-top:1px solid #e2dccd}
+.admin-submissions-page .submission-person>summary{padding:11px 12px}
+.admin-submissions-page .submission-avatar{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:#eee0b9;color:#664b14;font:700 13px var(--sans,Arial,sans-serif)}
+.admin-submissions-page .submission-person-name strong{font:700 17px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14}
+.admin-submissions-page .submission-status.approved{background:#e2ecdd;color:#345733}
+.admin-submissions-page .submission-status.pending{background:#f2e5c7;color:#76551a}
+.admin-submissions-page .submission-person-detail{border-top:1px solid #e2dccd;padding:12px 15px}
+.admin-submissions-page .submission-person-detail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.admin-submissions-page .submission-person-detail dt{color:#746f63;font-size:10px;font-weight:700}
+.admin-submissions-page .submission-person-detail dd{margin:3px 0 0;color:#332c20;font-size:12px;overflow-wrap:anywhere}
+.admin-submissions-page .submission-person-detail a{color:#805d17;text-decoration:underline}
+.admin-submissions-page .submission-person-actions{display:flex;gap:8px;flex-wrap:wrap}
+.admin-submissions-page .submission-person-actions button{padding:8px 11px;min-height:38px;border:1px solid #c9b987;background:#f4e8c9;color:#594a2d;font:700 11px var(--sans,Arial,sans-serif);cursor:pointer}
+.admin-submissions-page .submission-person-actions .submission-delete{background:#fffefa;border-color:#d3afa4;color:#87382f}
+.admin-submissions-page .submission-program-group[open]>summary .family-payment-chevron,.admin-submissions-page .submission-person[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.admin-submissions-page .submission-empty{background:#fffefa;border:1px solid #ded5c3;padding:18px;color:#746f63;font-size:13px}
+@media(max-width:700px){
+  .admin-submissions-page .admin-main{padding:20px 4% 42px}
+  .admin-submissions-page .submission-workspace-header{padding:18px}
+  .admin-submissions-page .submission-export-tools{left:0;right:auto}
+  .admin-submissions-page .submission-person-detail dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-submissions-page .submission-program-group>summary,.admin-submissions-page .submission-person>summary{gap:8px;padding:10px}
+  .admin-submissions-page .submission-program-people{padding:7px}
+  .admin-submissions-page .submission-search{width:100%}
+}

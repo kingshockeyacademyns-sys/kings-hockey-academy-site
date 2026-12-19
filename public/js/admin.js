@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate } from './age-groups.js';
+import { renderSubmissionWorkspace } from './submission-workspace.js?v=1';
 
 const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY && !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
 const client = configured ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -92,67 +93,8 @@ async function loadRows() {
   }
 
   setMessage('');
-  const renderRow = row => {
-    const guardianName = [row.guardian_first, row.guardian_last].filter(Boolean).join(' ') || row.guardian_name || '';
-    const ageGroup = row.date_of_birth ? ageGroupForBirthDate(row.date_of_birth) : (row.birth_year ? 'Full DOB needed' : '—');
-    const chosenSessions = Array.isArray(row.selected_session_ids) ? row.selected_session_ids.map(id => sessionDetails.get(id)).filter(Boolean) : null;
-    const sessionSummary = chosenSessions
-      ? `<small class="admin-registration-session-list">Individual sessions: ${chosenSessions.map(session => `${esc(session.session_date)}${session.start_time ? ` · ${esc(session.start_time.slice(0, 5))}` : ''}${session.location ? ` · ${esc(session.location)}` : ''}`).join('; ')}</small>`
-      : '<small class="admin-registration-session-list">Full program</small>';
-    return `<tr><td>${esc(new Date(row.created_at).toLocaleString())}</td><td><strong>${esc(`${row.player_first || ''} ${row.player_last || ''}`.trim())}</strong>${sessionSummary}</td><td>${esc(row.date_of_birth || row.birth_year || '')}</td><td>${esc(ageGroup || '—')}</td><td>${esc(guardianName)}</td><td><a href="mailto:${esc(row.email)}">${esc(row.email)}</a></td><td><span class="account-status ${row.admin_approved ? '' : 'is-disabled'}">${row.admin_approved ? 'APPROVED' : 'PENDING'}</span><button class="account-action-button" data-registration-approval="${esc(row.id)}" data-next-approved="${row.admin_approved ? 'false' : 'true'}" type="button">${row.admin_approved ? 'REMOVE APPROVAL' : 'APPROVE FOR MY PROGRAMS'}</button></td><td><button class="admin-delete-button" data-delete="${esc(row.id)}" type="button">Delete</button></td></tr>`;
-  };
-  document.querySelector('[data-registration-count]').textContent = `${data.length} submission${data.length === 1 ? '' : 's'} received`;
-  const seasonNames = new Map([
-    ['fall-winter', 'FALL / WINTER'],
-    ['spring-summer', 'SPRING / SUMMER'],
-    ['other', 'OTHER SUBMISSIONS']
-  ]);
-  const seasonGroups = new Map([...seasonNames.keys()].map(key => [key, new Map()]));
-  data.forEach(row => {
-    const seasonText = `${row.programs?.season || ''} ${row.program_type || ''}`.toLowerCase();
-    const season = /fall|winter/.test(seasonText) ? 'fall-winter' : /spring|summer/.test(seasonText) ? 'spring-summer' : 'other';
-    const programs = seasonGroups.get(season);
-    const key = row.program_id || `legacy:${row.program_type || 'other'}`;
-    if (!programs.has(key)) programs.set(key, { title: row.programs?.title || row.program_type || 'Other submissions', rows: [] });
-    programs.get(key).rows.push(row);
-  });
-  const groupRoot = document.querySelector('[data-registration-groups]');
-  groupRoot.innerHTML = [...seasonGroups.entries()].filter(([key, programs]) => key !== 'other' || programs.size).map(([season, programs]) => {
-    const count = [...programs.values()].reduce((total, program) => total + program.rows.length, 0);
-    const content = programs.size ? [...programs.values()].map(program => `
-      <section class="submission-program">
-        <div class="submission-group-heading"><div><p class="eyebrow red">PROGRAM SUBMISSIONS</p><h3>${esc(program.title)}</h3></div><span>${program.rows.length} submission${program.rows.length === 1 ? '' : 's'}</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Received</th><th>Player</th><th>Date of birth</th><th>Age group<br><small>July 31 cutoff</small></th><th>Parent / guardian name</th><th>Contact email</th><th>My Programs</th><th>Action</th></tr></thead><tbody>${program.rows.map(renderRow).join('')}</tbody></table></div>
-      </section>`).join('') : '<p class="empty">No submissions in this season yet.</p>';
-    return `<section class="submission-season"><div class="submission-season-heading"><h2>${seasonNames.get(season)}</h2><span>${count} submission${count === 1 ? '' : 's'}</span></div>${content}</section>`;
-  }).join('') || '<p class="empty">No registration submissions have been received yet.</p>';
-  groupRoot.querySelectorAll('[data-registration-approval]').forEach(button => button.addEventListener('click', async () => {
-    const nextApproved = button.dataset.nextApproved === 'true';
-    button.disabled = true;
-    const { data, error: approvalError } = await client.from('registrations')
-      .update({ admin_approved: nextApproved })
-      .eq('id', button.dataset.registrationApproval)
-      .select('id')
-      .maybeSingle();
-    if (approvalError || !data) {
-      setMessage('The registration approval could not be changed. Confirm the approval migration is installed and try again.');
-      button.disabled = false;
-      return;
-    }
-    setMessage(nextApproved ? 'Registration approved for My Programs.' : 'Registration approval removed.');
-    await loadRows();
-  }));
-  groupRoot.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', async () => {
-    if (!confirm('Delete this registration inquiry? This cannot be undone.')) return;
-    const { error: deleteError } = await client.from('registrations').delete().eq('id', button.dataset.delete);
-    if (deleteError) {
-      setMessage('This inquiry could not be deleted.');
-      return;
-    }
-    await loadRows();
-  }));
+  renderSubmissionWorkspace({ data: data || [], sessionDetails, client, setMessage, reload: loadRows, ageGroupForBirthDate, esc });
 }
-
 // Program library tabs are local views of the same loaded records.
 const programTabs = [...document.querySelectorAll('[data-program-tab]')];
 function selectProgramTab(tab) {

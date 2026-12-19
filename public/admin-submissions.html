@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
-  <link rel="stylesheet" href="admin-submissions.css?v=admin-visual-audit-1">
+  <link rel="stylesheet" href="admin-submissions.css?v=submission-workspace-1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -72,8 +72,10 @@ body.admin-page.admin-dashboard-page .button{font-weight:600;letter-spacing:.1em
     </div>
   </header>
   <main class="admin-main">
-    <p class="eyebrow red">PRIVATE REGISTRATION RECORDS</p>
-    <h1>REGISTRATION<br><em>SUBMISSIONS</em></h1>
+    <header class="submission-workspace-header">
+      <div><p class="eyebrow red">PRIVATE REGISTRATION RECORDS</p><h1>Registration <em>Submissions</em></h1>
+        <p>Review parent submissions and manage approval for My Programs.</p><p data-admin-email></p></div>
+      <details class="submission-export-panel"><summary>Export CSV</summary>
     <section class="submission-export-tools" aria-label="Export one registration program">
       <label for="submission-export-program">Export submissions for one program</label>
       <div class="submission-export-controls">
@@ -84,15 +86,24 @@ body.admin-page.admin-dashboard-page .button{font-weight:600;letter-spacing:.1em
       </div>
       <p>Only the selected program’s registration submissions will be included in the CSV.</p>
     </section>
-    <p data-admin-email></p>
+      </details>
+    </header>
     <p class="submission-filter-note" data-registration-filter hidden>Showing submissions for <strong data-registration-filter-name></strong> · <a href="admin-submissions.html">View all submissions</a></p>
-    <p data-registration-count>Loading…</p>
+    <div class="submission-library-heading"><div><p class="eyebrow red">REVIEW WORKSPACE</p><h2>Submission library</h2></div><p data-registration-count>Loading…</p></div>
+    <div class="submission-review-controls">
+      <div class="submission-status-tabs" role="group" aria-label="Filter by approval status">
+        <button type="button" data-submission-status="all" aria-pressed="true">All <span></span></button>
+        <button type="button" data-submission-status="pending" aria-pressed="false">Pending <span></span></button>
+        <button type="button" data-submission-status="approved" aria-pressed="false">Approved <span></span></button>
+      </div>
+      <label class="submission-search">Search submissions<input type="search" data-submission-search placeholder="Player, parent, email or program"></label>
+    </div>
     <div class="submission-groups" data-registration-groups></div>
     <p class="admin-privacy">Registration inquiries can include information about minors. Keep this account private and delete records when they are no longer needed.</p>
   </main>
   <script src="supabase-config.js"></script>
   
-  <script type="module" src="js/admin.js?v=admin-role-check-1"></script>
+  <script type="module" src="js/admin.js?v=submission-workspace-1"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 <script id="admin-programs-navigation-script">
