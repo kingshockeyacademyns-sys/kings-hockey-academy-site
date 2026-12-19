@@ -517,6 +517,11 @@ const STAFF_RESPONSIBILITY_LABELS = {
   'tryouts.view': 'View tryouts', 'tryouts.manage': 'Manage tryouts'
 };
 
+function programHubInitials(name) {
+  return String(name || '').trim().split(/\s+/).slice(0, 2)
+    .map(part => Array.from(part)[0] || '').join('').toLocaleUpperCase() || 'K';
+}
+
 function renderMyTeams(staffMemberships, parentAssignments, childrenById) {
   const cards = new Map();
   const keyFor = (slug, ageGroup) => `${slug}|${ageGroup}`;
@@ -569,7 +574,7 @@ function renderMyTeams(staffMemberships, parentAssignments, childrenById) {
       <div class="program-hub-detail">${roles.length ? `<p><b>Staff role</b> ${escapeHtml(roles.join(', '))}</p>` : ''}${responsibilities.length ? `<p><b>Responsibilities</b> ${escapeHtml(responsibilities.join(' · '))}</p>` : ''}${players.length ? `<p><b>Players</b> ${escapeHtml(players.join(', '))}</p>` : ''}
       <a class="button button-gold" href="${href}">OPEN TEAM AREA <b>↗</b></a></div></details>`;
     }).join('');
-    return `<details class="program-hub-group" ${teamGroups.size === 1 ? 'open' : ''}><summary><span><strong>${escapeHtml(info.name)}</strong><small>${groups.length} age group${groups.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+    return `<details class="program-hub-group" ${teamGroups.size === 1 ? 'open' : ''}><summary><span class="program-hub-avatar team" aria-hidden="true">${escapeHtml(programHubInitials(info.name))}</span><span class="program-hub-name"><strong>${escapeHtml(info.name)}</strong><small>Team · ${groups.length} age group${groups.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
       <div class="program-hub-group-content">${rows}<a class="program-hub-link" href="${escapeHtml(info.page)}">Team information ↗</a></div></details>`;
   }).join('');
   return true;
@@ -700,7 +705,7 @@ async function loadApprovedPrograms(userId) {
       <div class="program-hub-detail"><p><b>Next session</b> ${nextSession}</p>${selectedIds ? `<p><b>Selected sessions</b> ${selectedIds.length}</p>` : ''}${location ? `<p><b>Location</b> ${escapeHtml(location)}</p>` : ''}
       <a class="program-hub-link" href="?view=registrations">View registrations ↗</a></div></details>`;
     }).join('');
-    return `<details class="program-hub-group" ${playerGroups.size === 1 ? 'open' : ''}><summary><span><strong>${escapeHtml(playerName)}</strong><small>${registrations.length} program${registrations.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+    return `<details class="program-hub-group" ${playerGroups.size === 1 ? 'open' : ''}><summary><span class="program-hub-avatar" aria-hidden="true">${escapeHtml(programHubInitials(playerName))}</span><span class="program-hub-name"><strong>${escapeHtml(playerName)}</strong><small>Player · ${registrations.length} program${registrations.length === 1 ? '' : 's'}</small></span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
       <div class="program-hub-group-content">${items}</div></details>`;
   }).join('');
 }

@@ -8,7 +8,7 @@
 .program-hub-group>summary::-webkit-details-marker,.program-hub-item>summary::-webkit-details-marker{display:none}
 .program-hub-group>summary:hover,.program-hub-item>summary:hover{background:#f6f2e8}
 .program-hub-group>summary:focus-visible,.program-hub-item>summary:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
-.program-hub-group>summary>span:first-child,.program-hub-item>summary>span:first-child{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+.program-hub-group>summary>.program-hub-name,.program-hub-item>summary>span:first-child{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
 .program-hub-group>summary strong{font:700 21px/1.15 var(--serif,Georgia,serif);color:#211d14}
 .program-hub-group>summary small,.program-hub-item>summary small{font:11px/1.4 var(--sans,Arial,sans-serif);color:#746f63}
 .program-hub-group[open]>summary .family-payment-chevron,.program-hub-item[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
@@ -25,4 +25,18 @@
   .program-hub-group>summary{padding:12px}
   .program-hub-group-content{padding:8px}
   .program-hub-item>summary{padding:10px;gap:8px}
+}
+
+/* Name directory */
+.program-hub-group>summary{padding:14px 16px;gap:13px}
+.program-hub-avatar{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:50%;background:#eee0b9;border:1px solid #d7bc75;color:#664b14;font:700 16px/1 var(--serif,Georgia,serif)}
+.program-hub-avatar.team{background:#29251b;border-color:#786035;color:#e7c474}
+.program-hub-name{min-width:0}
+.program-hub-group>summary .program-hub-name strong{font-size:22px;overflow-wrap:anywhere}
+.program-hub-group>summary .program-hub-name small{font-size:11px}
+.program-hub-item>summary{border-left:2px solid #c69a3c}
+@media(max-width:620px){
+  .program-hub-group>summary{padding:12px;gap:10px}
+  .program-hub-avatar{width:38px;height:38px;font-size:14px}
+  .program-hub-group>summary .program-hub-name strong{font-size:19px}
 }
