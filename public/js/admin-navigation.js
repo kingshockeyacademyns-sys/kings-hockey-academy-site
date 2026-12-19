@@ -26,12 +26,10 @@
         <div class="admin-program-submenu">${programLinks.map(([label, path, matchPage]) => `<a href="${url(path)}"${page === matchPage || (page === 'admin-tryout-editor.html' && matchPage === 'admin-tryouts.html') || (page === 'admin-waiver-editor.html' && matchPage === 'admin-waivers.html') || (page === 'admin-announcement-editor.html' && matchPage === 'admin-announcements.html') ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</div>
       </div>
       <div class="admin-team-dropdown" data-admin-team-dropdown>
-        <a class="admin-top-link${page === 'admin-teams.html' ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>
+        <a class="admin-top-link${['admin-teams.html', 'admin-team.html', 'admin-team-age-group.html', 'admin-team-roster.html', 'admin-team-staff.html', 'admin-team-schedule.html'].includes(page) ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>
         <button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button>
         <div class="admin-team-submenu"></div>
-      </div>
-      <a class="admin-top-link${page === 'admin-team-staff.html' ? ' is-current' : ''}" data-admin-nav="staff" href="${url('admin-team-staff.html')}">TEAM STAFF</a>
-      <a class="admin-top-link${page === 'admin-team-schedule.html' ? ' is-current' : ''}" data-admin-nav="schedules" href="${url('admin-team-schedule.html')}">TEAM SCHEDULES</a>`;
+      </div>`;
 
     const programRoot = actions.querySelector('[data-admin-program-dropdown]');
     const programButton = programRoot.querySelector('.admin-program-toggle');
@@ -53,7 +51,9 @@
     if (!menu) return;
     menu.classList.remove('admin-team-tree');
     menu.innerHTML = link('All Teams','admin-teams.html') +
-      teams.map(([slug,name])=>link(name,`admin-team.html?team=${slug}`)).join('');
+      teams.map(([slug,name])=>link(name,`admin-team.html?team=${slug}`)).join('') +
+      '<div aria-hidden="true" style="border-top:1px solid rgba(217,173,75,.3);margin:5px 12px"></div>' +
+      link('Team Staff','admin-team-staff.html') + link('Team Schedules','admin-team-schedule.html');
 
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
@@ -64,6 +64,7 @@
       const teamPage=['admin-team.html','admin-team-age-group.html','admin-team-roster.html','admin-team-schedule.html','admin-team-staff.html'].includes(file);
       if(teamPage&&team&&target.searchParams.get('team')===team)anchor.classList.add('active');
       if (target.pathname.split('/').pop() === file &&
+          (!['admin-team-staff.html','admin-team-schedule.html'].includes(file) || !team) &&
           (!target.searchParams.get('team') || target.searchParams.get('team') === team) &&
           (!target.searchParams.get('age') || target.searchParams.get('age').toUpperCase() === age)) {
         anchor.classList.add('active');
