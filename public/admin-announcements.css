@@ -17,7 +17,7 @@
 .announcement-help{font-size:12px;margin-top:18px}
 .announcement-back{display:inline-block;margin:0 0 14px;color:#805d17;font:700 12px Arial,sans-serif;text-decoration:underline;text-underline-offset:3px}
 .announcement-editor-panel{max-width:940px}
-.announcement-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:0 0 24px}
+.announcement-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:0 0 24px}
 .announcement-steps li{padding:10px 8px;border:1px solid #ded5c3;color:#625b4e;background:#f3eee3;font:700 12px/1.3 Arial,sans-serif;text-align:center}
 .announcement-steps li[aria-current=step]{background:#211d14;border-color:#211d14;color:#e7bd61}
 .announcement-editor-panel .account-campaign-form{display:block;padding:0;border:0;background:transparent}

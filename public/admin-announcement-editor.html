@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
   <link rel="stylesheet" href="admin-accounts.css?v=group4-accounts-2">
-<link rel="stylesheet" href="admin-announcements.css?v=workspace-1">
+<link rel="stylesheet" href="admin-announcements.css?v=workspace-2">
 </head>
 <body class="admin-page admin-announcements-page" data-admin-announcements>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
@@ -33,8 +33,8 @@
       <p>Prepare and review your email before sending.</p><p class="announcement-identity" data-account-admin-email></p></div></header>
     <div class="alert" data-account-feedback hidden role="status"></div>
     <section class="announcement-editor-panel">
-      <ol class="announcement-steps" aria-label="Email creation steps"><li data-announcement-indicator="0">1 · Audience</li><li data-announcement-indicator="1">2 · Message</li><li data-announcement-indicator="2">3 · Address</li><li data-announcement-indicator="3">4 · Review</li></ol>
-      <form class="account-campaign-form" data-account-campaign>
+      <ol class="announcement-steps" aria-label="Email creation steps"><li data-announcement-indicator="0">1 · Audience</li><li data-announcement-indicator="1">2 · Message</li><li data-announcement-indicator="2">3 · Review</li></ol>
+      <form class="account-campaign-form" data-account-campaign hidden>
         <section data-announcement-step="0"><h2>Message type and audience</h2>
           <label>Message type <b>*</b><select name="message_type" data-campaign-type><option value="program_update">Required notice for a registered program</option><option value="announcement">Optional academy news or new program announcement</option></select></label>
           <label data-campaign-program-wrap>Program <b>*</b><select name="program_id" data-campaign-program required><option value="">Loading programs…</option></select></label>
@@ -44,11 +44,7 @@
           <label>Email subject <b>*</b><input name="subject" maxlength="160" required placeholder="New winter skills camp dates"></label>
           <label>Message <b>*</b><textarea name="message" rows="9" maxlength="8000" required placeholder="Write the program update or announcement…"></textarea></label>
         </section>
-        <section data-announcement-step="2" hidden><h2>Academy mailing address</h2>
-          <p>This address is included in the email footer.</p>
-          <label>Mailing address <b>*</b><textarea name="mailing_address" rows="3" maxlength="300" required placeholder="Enter the academy mailing address"></textarea></label>
-        </section>
-        <section data-announcement-step="3" hidden><h2>Review and send</h2>
+        <section data-announcement-step="2" hidden><h2>Review and send</h2>
           <p class="announcement-audience"><strong data-review-count>—</strong> <span data-review-audience></span></p>
           <div class="account-campaign-preview"><span>EMAIL PREVIEW</span><strong data-campaign-preview-subject></strong><p data-campaign-preview-body></p><small data-campaign-preview-footer></small><p data-preview-address></p></div>
         </section>
@@ -62,6 +58,6 @@
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
   <script src="js/admin-navigation.js?v=4"></script>
-  <script type="module" src="js/admin-announcements.js?v=workspace-1"></script>
+  <script type="module" src="js/admin-announcements.js?v=workspace-2"></script>
 </body>
 </html>

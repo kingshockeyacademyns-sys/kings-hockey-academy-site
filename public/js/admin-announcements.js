@@ -11,6 +11,7 @@ const campaignProgram = document.querySelector('[data-campaign-program]');
 const campaignProgramWrap = document.querySelector('[data-campaign-program-wrap]');
 const audience = document.querySelector('[data-email-audience]');
 let accounts = [];
+let mailingAddress = '';
 
 const show = (box, text, kind = 'error') => {
   if (!box) return;
@@ -130,12 +131,12 @@ function showStep(index) {
     else indicator.removeAttribute('aria-current');
   });
   form.querySelector('[data-announcement-back]').hidden = step === 0;
-  form.querySelector('[data-announcement-next]').hidden = step === 3;
-  form.querySelector('[data-announcement-send]').hidden = step !== 3;
-  if (step === 3) {
+  form.querySelector('[data-announcement-next]').hidden = step === 2;
+  form.querySelector('[data-announcement-send]').hidden = step !== 2;
+  if (step === 2) {
     document.querySelector('[data-review-count]').textContent = audience.textContent;
     document.querySelector('[data-review-audience]').textContent = document.querySelector('[data-audience-label]').textContent;
-    document.querySelector('[data-preview-address]').textContent = form.elements.mailing_address.value.trim();
+    document.querySelector('[data-preview-address]').textContent = `Kings Hockey Academy · kingshockeyacademyns@gmail.com · ${mailingAddress}`;
   }
 }
 if (form) {
@@ -150,7 +151,7 @@ form.querySelector('[data-announcement-next]').addEventListener('click', () => {
     return;
   }
   show(feedback, '');
-  showStep(Math.min(3, step + 1));
+  showStep(Math.min(2, step + 1));
 });
 form.addEventListener('input', () => {
   document.querySelector('[data-campaign-preview-subject]').textContent = form.elements.subject.value.trim() || 'Your subject will appear here';
@@ -158,7 +159,7 @@ form.addEventListener('input', () => {
 });
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (step !== 3) return;
+  if (step !== 2 || !mailingAddress) return;
   const messageType = campaignType.value;
   const countText = audience.textContent;
   const count = Number(countText);
@@ -176,7 +177,7 @@ form.addEventListener('submit', async event => {
     const { data, error } = await client.functions.invoke('send-family-update', { body: {
       subject,
       message: form.elements.message.value.trim(),
-      mailing_address: form.elements.mailing_address.value.trim(),
+      mailing_address: mailingAddress,
       message_type: messageType,
       program_id: campaignProgram.value
     } });
@@ -222,9 +223,17 @@ async function initialize() {
   if (roleError || canManageFamilies !== true) { show(notice, 'This account is not approved for family account administration.'); return; }
   document.querySelector('[data-account-admin-email]').textContent = sessionData.session.user.email || '';
   if (form) {
+    const { data: address, error: addressError } = await client.rpc('kha_announcement_mailing_address');
+    if (addressError || typeof address !== 'string' || address.trim().length < 8) {
+      show(feedback, 'The academy mailing address could not be loaded. Please refresh or check the private settings.');
+      adminMain.hidden = false;
+      return;
+    }
+    mailingAddress = address.trim();
     await Promise.all([loadPrograms(), loadAccounts()]);
     updateCampaignMode();
     showStep(0);
+    form.hidden = false;
   } else if (new URLSearchParams(window.location.search).get('sent') === '1') {
     show(feedback, 'The announcement was accepted for delivery.', 'success');
   }
