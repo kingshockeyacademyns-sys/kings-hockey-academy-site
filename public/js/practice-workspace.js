@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=34';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=35';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -12,6 +12,31 @@ const clone = v => structuredClone(v);
 const ages = ['All ages','U9','U11','U13','U15','U18'];
 const teams = ['Academy / unassigned','Nova Scotia Kings','Nova Scotia Vipers','Quebec Predators','Montreal Sentinels'];
 const skills = ['General','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
+const stationLayouts={thirds:'Three zones',quarters:'Four quarters',six:'Six areas',halves:'Two halves',
+  leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'};
+function stationSurface(layout,slot) {
+  const [label,x,y,w,h,surface]=rinkLayouts[layout][slot];
+  return surface||(h===250?'quarter':'half');
+}
+function stationCompatible(diagram,layout,slot) {
+  if(!diagram)return false;
+  const surface=stationSurface(layout,slot);
+  return surface==='zoneHalf'?['zoneHalf','quarter'].includes(diagram.surface):
+    surface==='centerHalf'?diagram.surface==='centerHalf':diagram.surface===surface;
+}
+function planStationGroup(group,slots) {
+  if(!rinkLayouts[group.layout])return null;
+  const members=(group.assignments||[]).flatMap((a,slot)=>{
+    if(!a?.key||slot>=rinkLayouts[group.layout].length)return [];
+    const item=slots.find(s=>s.planKey===a?.key);
+    return item&&stationCompatible(item.diagram,group.layout,slot)?[{slot,item,flipX:!!a.flipX,flipY:!!a.flipY}]:[];
+  });
+  if(!members.length)return null;
+  const diagram=composeRink(group.layout,members.map(m=>({slot:m.slot,diagram:m.item.diagram,flipX:m.flipX,flipY:m.flipY})));
+  const numbered=key=>members.map((m,i)=>m.item[key]?'Drill '+(i+1)+': '+m.item.title+'\n'+m.item[key]:'').filter(Boolean).join('\n\n');
+  return {title:group.title||'Station group',diagram,minutes:members.reduce((n,m)=>n+Number(m.item.minutes||0),0),
+    setup:numbered('setup'),description:numbered('description'),notes:numbered('notes'),members};
+}
 const options = (values, selected) => values.map(v=>'<option'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
 const field = (label,name,value,attrs='') => '<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>';
 const select = (label,name,values,value) => '<label>'+label+'<select name="'+name+'">'+options(values,value)+'</select></label>';
@@ -107,6 +132,10 @@ function syncFields() {
 }
 function renderEditor() {
   const host=root.querySelector('[data-editor]');
+  if(!isDrill) {
+    draft.stationGroups||=[];
+    for(const slot of draft.slots||[]) slot.planKey||=crypto.randomUUID();
+  }
   host.hidden=false;
   const common=field('Title','title',draft.title,'required maxlength="160" placeholder="'+(isDrill?'Drill name':'Practice name')+'"');
   const fields=isDrill
@@ -117,7 +146,7 @@ function renderEditor() {
     '<form data-editor-form><div class="practice-fields">'+common+'<div class="practice-field-grid">'+fields+'</div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-template '+(draft.template?'checked':'')+'> Save as reusable template</label>':'')+'</div>'+
     (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3><button type="button" data-compose>Add saved drills to full rink</button></div><div class="practice-composer" data-composer hidden></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
-      :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><button type="button" data-pick>Add drill +</button></div><div class="practice-time" data-time></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
+      :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><div class="practice-actions"><button type="button" data-pick>Add drill +</button><button type="button" data-plan-combine>Combine plan drills</button></div></div><div class="practice-time" data-time></div><div data-plan-groups></div><div class="practice-composer" data-plan-composer hidden></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Save '+(isDrill?'drill':'practice')+'</button>'+
     '<button type="button" data-print-draft>Print / PDF</button>'+(isDrill?'<button type="button" data-svg>Download SVG</button><button type="button" data-png>Download PNG</button>':'')+
     (editing?'<button type="button" data-copy>Save as copy</button>':'')+'</div></form>'+
@@ -125,7 +154,7 @@ function renderEditor() {
       '<div><span>'+esc(new Date(v.at).toLocaleString('en-CA',{timeZone:'America/Halifax'}))+' · '+esc(v.title)+'</span><button type="button" data-version="'+i+'">Restore to draft</button></div>').join('')+'</details>':'');
   const form=host.querySelector('form');
   const updateField=e=>{
-    if(e.target.closest('[data-rink],[data-picker],[data-composer]')) return;
+    if(e.target.closest('[data-rink],[data-picker],[data-composer],[data-plan-composer]')) return;
     dirty=true;syncFields();
     if(!isDrill && e.target.name==='minutes') updateTime();
   };
@@ -147,6 +176,7 @@ function renderEditor() {
     host.querySelector('[data-png]').onclick=()=>{syncFields();downloadSvg(draft.diagram,draft.title,true);};
   } else {
     renderSlots();
+    host.querySelector('[data-plan-combine]').onclick=()=>openPlanComposer();
     host.querySelector('[data-pick]').onclick=()=>{
       const picker=host.querySelector('[data-picker]');picker.hidden=!picker.hidden;
       if(!picker.hidden) {renderPicker();picker.querySelector('input').focus();}
@@ -161,6 +191,75 @@ function renderEditor() {
     };
   }
 }
+function renderPlanGroups() {
+  const host=root.querySelector('[data-plan-groups]');if(!host||!draft)return;
+  host.innerHTML=(draft.stationGroups||[]).map((g,i)=>{
+    const combined=planStationGroup(g,draft.slots||[]);if(!combined)return '';
+    return '<article class="practice-slot"><div class="practice-heading"><div><p class="dashboard-kicker">Combined station block</p><h3>'+esc(combined.title)+'</h3></div>'+
+      '<div class="practice-actions"><button type="button" data-edit-group="'+i+'">Edit layout</button><button type="button" data-remove-group="'+i+'">Remove group</button></div></div>'+
+      '<div class="print-rink">'+rinkSvg(combined.diagram)+'</div><p>'+combined.members.length+' drills · '+combined.minutes+' min</p></article>';
+  }).join('');
+  host.querySelectorAll('[data-edit-group]').forEach(b=>b.onclick=()=>openPlanComposer(Number(b.dataset.editGroup)));
+  host.querySelectorAll('[data-remove-group]').forEach(b=>b.onclick=()=>{draft.stationGroups.splice(Number(b.dataset.removeGroup),1);root.querySelector('[data-plan-composer]').hidden=true;dirty=true;renderPlanGroups();});
+}
+function openPlanComposer(index=null) {
+  const panel=root.querySelector('[data-plan-composer]');if(!panel||!draft)return;
+  if(!draft.slots?.length){message('Add drills to the practice timeline first.',true);return;}
+  const existing=index===null?null:draft.stationGroups[index];
+  panel.hidden=false;
+  panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Training plan</p><h3>Combine plan drills</h3></div><button type="button" data-close-group>Close</button></div>'+
+    '<p>Choose drills from this timeline for each rink area. Their timing stays in the practice plan.</p>'+
+    '<label>Block name<input data-group-title maxlength="160" value="'+esc(existing?.title||'Station block')+'"></label>'+
+    '<label>Rink layout<select data-group-layout>'+Object.entries(stationLayouts).map(([k,v])=>'<option value="'+k+'" '+(k===(existing?.layout||'quarters')?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'+
+    '<div data-group-slots></div><div class="print-rink" data-group-preview></div><p role="status" data-group-status></p>'+
+    '<button type="button" class="dashboard-refresh" data-apply-group>Save station block</button>';
+  const layout=panel.querySelector('[data-group-layout]'),host=panel.querySelector('[data-group-slots]');
+  const read=()=>({title:panel.querySelector('[data-group-title]').value.trim()||'Station block',layout:layout.value,
+    assignments:[...host.querySelectorAll('[data-group-slot]')].map(row=>({key:row.querySelector('select').value,
+      flipX:row.querySelector('[data-gx]').checked,flipY:row.querySelector('[data-gy]').checked}))});
+  const preview=()=>{
+    const group=read(),keys=group.assignments.map(a=>a.key).filter(Boolean),duplicate=new Set(keys).size!==keys.length;
+    const combined=planStationGroup(group,draft.slots);
+    panel.querySelector('[data-group-preview]').innerHTML=combined?rinkSvg(combined.diagram):'';
+    panel.querySelector('[data-group-status]').textContent=duplicate?'Choose each timeline entry once.':combined?combined.members.length+' drills combined · '+combined.minutes+' min':'Choose drills to preview the full rink.';
+    panel.querySelector('[data-apply-group]').disabled=!combined||duplicate||combined.diagram.shapes.length>250;
+  };
+  const suggest=()=>{
+    const used=new Set((draft.stationGroups||[]).filter((_,i)=>i!==index).flatMap(g=>(g.assignments||[]).map(a=>a?.key).filter(Boolean)));
+    const centerOf=d=>{
+      const right=d.side==='right'||d.quarter?.includes('right');
+      const bottom=d.part==='bottom'||d.quarter?.includes('bottom');
+      return [(d.surface==='center'||d.surface==='centerHalf') ? 0.5 : right ? 0.75 : 0.25,
+        ['quarter','zoneHalf','centerHalf'].includes(d.surface) ? (bottom ? 0.75 : 0.25) : 0.5];
+    };
+    const pairs=rinkLayouts[layout.value].flatMap(([,x,y,w,h],slot)=>draft.slots
+      .filter(s=>!used.has(s.planKey)&&stationCompatible(s.diagram,layout.value,slot))
+      .map(s=>{const [sx,sy]=centerOf(s.diagram);return {slot,key:s.planKey,distance:Math.hypot(sx-(x+w/2)/1000,sy-(y+h/2)/500)};}));
+    const result=Array(rinkLayouts[layout.value].length).fill(null),taken=new Set();
+    for(const p of pairs.sort((a,b)=>a.distance-b.distance)) if(!result[p.slot]&&!taken.has(p.key)) {
+      result[p.slot]={key:p.key};taken.add(p.key);
+    }
+    return result;
+  };
+  const render=(saved)=> {
+    saved=saved||suggest();
+    host.innerHTML=rinkLayouts[layout.value].map(([label],slot)=>{
+      const a=saved?.[slot]||{},used=new Set((draft.stationGroups||[]).filter((_,i)=>i!==index).flatMap(g=>(g.assignments||[]).map(v=>v?.key).filter(Boolean)));
+      const choices=draft.slots.filter(s=>!used.has(s.planKey)&&stationCompatible(s.diagram,layout.value,slot));
+      return '<div class="practice-compose-slot" data-group-slot><label>'+esc(label)+'<select><option value="">Empty area</option>'+
+        choices.map(s=>'<option value="'+esc(s.planKey)+'" '+(s.planKey===a.key?'selected':'')+'>'+esc(s.title)+'</option>').join('')+'</select></label>'+
+        '<label><input type="checkbox" data-gx '+(a.flipX?'checked':'')+'> Flip left/right</label><label><input type="checkbox" data-gy '+(a.flipY?'checked':'')+'> Flip top/bottom</label></div>';
+    }).join('');preview();
+  };
+  layout.onchange=()=>render(null);host.onchange=preview;
+  panel.querySelector('[data-close-group]').onclick=()=>{panel.hidden=true;};
+  panel.querySelector('[data-apply-group]').onclick=()=>{
+    const group=read();group.assignments=group.assignments.map(a=>a.key?a:null);
+    if(index===null)draft.stationGroups.push(group);else draft.stationGroups[index]=group;
+    dirty=true;panel.hidden=true;renderPlanGroups();message('Station block added to the practice draft. Save the practice to keep it.');
+  };
+  render(existing?.assignments);panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 function openComposer() {
   const panel=root.querySelector('[data-composer]');if(!panel||!draft)return;
   syncFields();
@@ -170,7 +269,7 @@ function openComposer() {
   panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Full-ice diagram</p><h3>Combine saved drills</h3></div><button type="button" data-compose-close>Close</button></div>'+
     '<p>Choose a layout and a saved drill for each area. Drills are mirrored to match the rink markings when moved to the opposite side. Use the flip options to reverse them further.</p>'+
     '<p>In six-area layouts, quarter-rink drills retain their full size and may extend past the blue line. Use Half end zone for a drill confined to the end zone.</p>'+
-    '<label>Layout<select data-layout>'+Object.entries({quarters:'Four quarters',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    '<label>Layout<select data-layout>'+Object.entries({thirds:'Three zones',quarters:'Four quarters',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
     (current.surface==='full'&&current.shapes?.length?'<label class="practice-template-check"><input type="checkbox" data-keep-current checked> Keep current full-rink drawings</label>':'')+
     '<div data-compose-slots></div><div class="print-rink" data-compose-preview></div><p data-compose-status role="status"></p>'+
     '<button type="button" class="dashboard-refresh" data-compose-apply>Use combined diagram</button>';
@@ -200,7 +299,7 @@ function openComposer() {
       const sources=drills.filter(d=>!d.archived&&allowed.includes(d.content?.diagram?.surface));
       const currentMatches=allowed.includes(current.surface);
       const quarter=(y?'bottom':'top')+'-'+(x?'right':'left');
-      const currentSlot=currentMatches&&(surface==='centerHalf'?(current.surface==='center'||(current.part||'top')===(y?'bottom':'top')):
+      const currentSlot=currentMatches&&(surface==='center'?true:surface==='centerHalf'?(current.surface==='center'||(current.part||'top')===(y?'bottom':'top')):
         surface==='zoneHalf'?(current.surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left')&&(current.part||'top')===(y?'bottom':'top')):
         surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left'));
       return '<div class="practice-compose-slot" data-compose-slot><label>'+esc(label)+'<select data-source><option value="">Choose drill</option>'+
@@ -243,6 +342,7 @@ function updateTime() {
 function renderSlots() {
   const host=root.querySelector('[data-slots]');
   updateTime();
+  renderPlanGroups();
   const time=root.querySelector('[data-time]');
   host.innerHTML=draft.slots.length?draft.slots.map((s,i)=>
     '<article class="practice-slot"><div class="practice-heading"><div><small>Drill '+(i+1)+' · '+esc(s.skill)+'</small><h3>'+esc(s.title)+'</h3></div>'+
@@ -263,7 +363,11 @@ function renderSlots() {
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.up!==undefined) {const i=Number(b.dataset.up);[draft.slots[i-1],draft.slots[i]]=[draft.slots[i],draft.slots[i-1]];}
     else if(b.dataset.down!==undefined) {const i=Number(b.dataset.down);[draft.slots[i+1],draft.slots[i]]=[draft.slots[i],draft.slots[i+1]];}
-    else if(b.dataset.removeSlot!==undefined) draft.slots.splice(Number(b.dataset.removeSlot),1);
+    else if(b.dataset.removeSlot!==undefined) {
+      const [removed]=draft.slots.splice(Number(b.dataset.removeSlot),1);
+      for(const g of draft.stationGroups||[]) g.assignments=g.assignments.map(a=>a?.key===removed?.planKey?null:a);
+      draft.stationGroups=(draft.stationGroups||[]).filter(g=>g.assignments.some(Boolean));
+    }
     else return;
     dirty=true;renderSlots();
   };
@@ -280,7 +384,7 @@ function renderPicker() {
   host.onclick=e=>{
     const b=e.target.closest('[data-add]');if(!b)return;
     const d=drills.find(x=>x.id===b.dataset.add);if(!d||draft.slots.length>=40)return;
-    draft.slots.push({drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
+    draft.slots.push({planKey:crypto.randomUUID(),drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
     dirty=true;renderSlots();message('Drill added to the practice.');
   };
 }
@@ -325,6 +429,7 @@ function printItem(name,content,type) {
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Print / PDF</button><button type="button" data-cancel>Cancel</button></div></form>';
   document.body.appendChild(dialog);
   const form=dialog.querySelector('form'),zoneOptions=dialog.querySelector('[data-zone-options]');
+  if(type==='plan'&&content.stationGroups?.length) {form.elements.format.value='stations';zoneOptions.hidden=false;}
   form.elements.format.onchange=()=>{zoneOptions.hidden=form.elements.format.value!=='stations';};
   dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -350,9 +455,18 @@ async function renderPrintItem(name,content,type,options) {
   const ruled=()=>'<div class="print-rule-space">'+Array.from({length:3},()=>'<div></div>').join('')+'</div>';
   const writing=label=>options.writing?'<div class="print-writing"><span>'+label+'</span>'+ruled()+'</div>':'';
   let elapsed=0;
-  const items=type==='drill'?[{...content,title:name}]:(content.slots||[]).map(s=>{
+  let items=type==='drill'?[{...content,title:name}]:(content.slots||[]).map(s=>{
     const start=elapsed;elapsed+=Number(s.minutes)||0;return {...s,range:'Minutes '+start+'–'+elapsed};
   });
+  if(type==='plan'&&content.stationGroups?.length) {
+    const groups=content.stationGroups.map(g=>({...planStationGroup(g,items),layout:g.layout})).filter(g=>g.members?.length);
+    const byKey=new Map(groups.flatMap(g=>g.members.map(m=>[m.item.planKey,g]))),emitted=new Set();
+    items=items.flatMap(s=>{
+      const group=byKey.get(s.planKey);if(!group)return [s];
+      if(emitted.has(group))return [];
+      emitted.add(group);return [{...group,groupLayout:group.layout,range:'Combined station block'}];
+    });
+  }
   const compactCount=options.format==='two'?2:options.format==='three'?3:1;
   if(type==='drill'&&compactCount>1) {
     const blank={...(content.diagram||{surface:'full'}),shapes:[]};
@@ -388,6 +502,75 @@ async function renderPrintItem(name,content,type,options) {
   };
   const perPage=options.format==='two'?2:options.format==='three'?3:1;
   const pages=[];
+  if(type==='plan'&&options.format==='stations') {
+    const count=options.zones==='lanes'?3:Number(options.zones);
+    const layout=options.zones==='6'?'six':options.zones==='4'?'quarters':options.zones==='3'?'thirds':null;
+    const compatible=(d,slot)=>{
+      if(!d||!layout)return false;
+      if(layout==='six') return [2,3].includes(slot)?d.surface==='centerHalf':['quarter','zoneHalf'].includes(d.surface);
+      if(layout==='quarters') return d.surface==='quarter';
+      return slot===1?d.surface==='center':d.surface==='zone';
+    };
+    const preference=(d)=>{
+      if(d?.surface==='quarter') {
+        const q=d.quarter||'top-left';
+        if(layout==='six') return ({'top-left':0,'bottom-left':1,'top-right':4,'bottom-right':5})[q];
+        return ({'top-left':0,'top-right':1,'bottom-left':2,'bottom-right':3})[q];
+      }
+      if(d?.surface==='centerHalf')return d.part==='bottom'?3:2;
+      if(d?.surface==='zoneHalf')return (d.side==='right'?4:0)+(d.part==='bottom'?1:0);
+      if(d?.surface==='zone')return d.side==='right'?2:0;
+      if(d?.surface==='center')return 1;
+      return undefined;
+    };
+    const stationGrid=(assigned)=>'<div class="print-stations">'+Array.from({length:count},(_,slot)=>{
+      const a=assigned[slot],s=a?.item;
+      return '<section><h3>Station '+(slot+1)+(s?' · '+esc(s.title):'')+'</h3>'+
+        (s?'<p class="print-kicker">'+esc(s.range||'')+' · '+esc(s.minutes)+' min</p>':'')+
+        (s&&!a.placed?diagram(s.diagram):'')+
+        (s?notes('Setup',s.setup)+notes('Coaching points',s.description)+notes('Practice notes',s.notes):'')+
+        (options.writing?ruled():'')+'</section>';
+    }).join('')+'</div>';
+    for(let i=0;i<items.length;) {
+      const first=items[i],d=first.diagram;
+      if(first.groupLayout) {
+        const zone=({six:'6',quarters:'4',thirds:'3'})[first.groupLayout];
+        pages.push('<article class="print-drill"><p class="print-kicker">Combined station block · '+esc(first.minutes)+' min</p><h2>'+esc(first.title)+'</h2>'+
+          diagram(d,zone)+'<div class="print-stations">'+first.members.map((m,n)=>
+            '<section><h3>Station '+(n+1)+' · '+esc(m.item.title)+'</h3>'+
+            notes('Setup',m.item.setup)+notes('Coaching points',m.item.description)+notes('Practice notes',m.item.notes)+
+            (options.writing?ruled():'')+'</section>').join('')+'</div></article>');
+        i++;continue;
+      }
+      // A saved full-rink combination already has its own station positions.
+      if(d?.surface==='full'&&((d.shapes||[]).some(o=>o.type==='slotLabel')||splitStations(first.description)||splitStations(first.setup))) {
+        pages.push(article(first,i));i++;continue;
+      }
+      if(d?.surface==='full') {
+        const assigned=[{item:first,placed:true}];
+        pages.push(diagram(d,options.zones)+stationGrid(assigned));i++;continue;
+      }
+      const batch=[];
+      while(i<items.length&&batch.length<count&&!items[i].groupLayout&&items[i].diagram?.surface!=='full') batch.push(items[i++]);
+      const assigned=Array(count).fill(null),remaining=[];
+      for(const item of batch) {
+        const preferred=preference(item.diagram);
+        const slots=Array.from({length:count},(_,n)=>n).filter(n=>!assigned[n]&&compatible(item.diagram,n));
+        const slot=slots.includes(preferred)?preferred:slots[0];
+        if(slot===undefined)remaining.push(item);else assigned[slot]={item,placed:true};
+      }
+      for(const item of remaining) assigned[assigned.findIndex(a=>!a)]={item,placed:false};
+      const entries=assigned.flatMap((a,slot)=>a?.placed?[{slot,diagram:a.item.diagram}]:[]);
+      const combined=entries.length?composeRink(layout,entries):{surface:'full',shapes:[]};
+      combined.shapes=combined.shapes.filter(o=>o.type!=='slotLabel');
+      pages.push(diagram(combined,options.zones)+stationGrid(assigned));
+    }
+    if(!pages.length)pages.push('');
+    if(content.notes)pages[pages.length-1]+=notes('Practice notes',content.notes);
+    sheet.innerHTML=pages.map(body=>'<div class="print-page print-format-stations">'+header+body+footer+'</div>').join('');
+    await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+    window.print();return;
+  }
   const lineCost=s=>8+(options.writing?4:0)+[s.setup,s.description,s.notes].filter(Boolean).reduce((sum,value)=>
     sum+String(value).trim().split(/\n+/).reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/38)),0)+2,0);
   for(let i=0;i<items.length;) {

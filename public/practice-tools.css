@@ -50,6 +50,7 @@
 .practice-compose-slot > label:not(:first-child) { display:flex; align-items:center; gap:5px; }
 .practice-compose-slot input[type="checkbox"] { width:auto; }
 .practice-composer [data-compose-preview] svg { display:block; width:100%; height:auto; max-width:600px; }
+.practice-composer [data-group-preview] svg, .practice-slot .print-rink svg { display:block; width:100%; height:auto; max-width:600px; }
 .practice-slot .practice-heading { margin-bottom:8px; }
 .practice-slot .slot-minutes { width:85px; }
 .practice-slot-preview { margin:8px 0; color:#725116; font-size:12px; }

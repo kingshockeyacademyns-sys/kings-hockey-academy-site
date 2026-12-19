@@ -18,6 +18,7 @@ function viewBounds(d) {
   return {x:0,y:0,width:widths[d.surface],height:500};
 }
 export const rinkLayouts={
+  thirds:[['Left end',0,0,355,500,'zone'],['Center ice',250,0,500,500,'center'],['Right end',645,0,355,500,'zone']],
   six:[['Left end · top',0,0,355,250,'zoneHalf'],['Left end · bottom',0,250,355,250,'zoneHalf'],
     ['Center ice · top',355,0,290,250,'centerHalf'],['Center ice · bottom',355,250,290,250,'centerHalf'],
     ['Right end · top',645,0,355,250,'zoneHalf'],['Right end · bottom',645,250,355,250,'zoneHalf']],
@@ -58,6 +59,7 @@ export function composeRink(layout,entries,existing=null) {
     }
     if(!slot[5]&&source.surface==='half'&&tw===500&&th===500) flipX=flipX!==((b.x>=500)!==(tx>=500));
     if(slot[5]==='centerHalf'&&source.surface==='centerHalf') flipY=flipY!==((b.y>=250)!==(ty>=250));
+    if(slot[5]==='zone'&&source.surface==='zone') flipX=flipX!==((source.side==='right')!==(tx!==0));
     const scale=Math.min(tw/b.width,th/b.height),left=tx+(tw-b.width*scale)/2,top=ty+(th-b.height*scale)/2;
     const mapX=x=>left+(flipX?b.x+b.width-x:x-b.x)*scale;
     const mapY=y=>top+(flipY?b.y+b.height-y:y-b.y)*scale;
