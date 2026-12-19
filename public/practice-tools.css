@@ -117,6 +117,9 @@
 .rink-surface svg { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
 .rink-surface[data-rink-view="half"], .rink-surface[data-rink-view="center"] { width:min(100%, 620px, 65vh); margin-inline:auto; }
 .rink-surface[data-rink-view="zone"] { width:min(100%, 440px, 46.15vh); margin-inline:auto; }
+.rink-surface[data-rink-view="zoneHalf"], .rink-surface[data-rink-view="centerHalf"] { width:min(100%, 620px, 85vh); margin-inline:auto; }
+.rink-surface[data-orientation="vertical"][data-rink-view="zoneHalf"],
+.rink-surface[data-orientation="vertical"][data-rink-view="centerHalf"] { width:min(100%, 350px, 58vh); }
 .rink-surface[data-rink-view="quarter"] { width:min(100%, 1240px, 130vh); margin-inline:auto; }
 .rink-surface[data-orientation="vertical"][data-rink-view="full"],
 .rink-surface[data-orientation="vertical"][data-rink-view="quarter"] { width:min(100%, 310px, 32.5vh); margin-inline:auto; }

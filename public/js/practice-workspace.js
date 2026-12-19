@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber } from './practice-rink.js?v=28';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber } from './practice-rink.js?v=30';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -169,7 +169,7 @@ function openComposer() {
   const layout=current.surface==='half'?'halves':'quarters';
   panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Full-ice diagram</p><h3>Combine saved drills</h3></div><button type="button" data-compose-close>Close</button></div>'+
     '<p>Choose a layout and a saved drill for each area. Flip a drill to face the other end or side.</p>'+
-    '<label>Layout<select data-layout>'+Object.entries({quarters:'Four quarters',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    '<label>Layout<select data-layout>'+Object.entries({quarters:'Four quarters',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
     (current.surface==='full'&&current.shapes?.length?'<label class="practice-template-check"><input type="checkbox" data-keep-current checked> Keep current full-rink drawings</label>':'')+
     '<div data-compose-slots></div><div class="print-rink" data-compose-preview></div><p data-compose-status role="status"></p>'+
     '<button type="button" class="dashboard-refresh" data-compose-apply>Use combined diagram</button>';
@@ -193,13 +193,16 @@ function openComposer() {
   }
   function renderSlots() {
     const slots=rinkLayouts[layoutSelect.value];
-    slotHost.innerHTML=slots.map(([label,x,y,w,h],i)=>{
-      const surface=h===250?'quarter':'half';
-      const sources=drills.filter(d=>!d.archived&&d.content?.diagram?.surface===surface);
-      const currentMatches=current.surface===surface;
+    slotHost.innerHTML=slots.map(([label,x,y,w,h,areaType],i)=>{
+      const surface=areaType||(h===250?'quarter':'half');
+      const allowed=surface==='zoneHalf'?['zoneHalf','quarter']:surface==='centerHalf'?['centerHalf','center']:[surface];
+      const sources=drills.filter(d=>!d.archived&&allowed.includes(d.content?.diagram?.surface));
+      const currentMatches=allowed.includes(current.surface);
       const quarter=(y?'bottom':'top')+'-'+(x?'right':'left');
-      const currentSlot=currentMatches&&(surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left'));
-      return '<div class="practice-compose-slot" data-compose-slot><label>'+esc(label)+'<select data-source><option value="">Choose '+surface+' drill</option>'+
+      const currentSlot=currentMatches&&(surface==='centerHalf'?(current.surface==='center'||(current.part||'top')===(y?'bottom':'top')):
+        surface==='zoneHalf'?(current.surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left')&&(current.part||'top')===(y?'bottom':'top')):
+        surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left'));
+      return '<div class="practice-compose-slot" data-compose-slot><label>'+esc(label)+'<select data-source><option value="">Choose drill</option>'+
         (currentMatches?'<option value="current" '+(currentSlot?'selected':'')+'>Current draft</option>':'')+
         sources.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title)+'</option>').join('')+'</select></label>'+
         '<label><input type="checkbox" data-flip-x> Flip left/right</label><label><input type="checkbox" data-flip-y> Flip top/bottom</label></div>';
