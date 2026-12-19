@@ -6,7 +6,7 @@
   <title>Account Dashboard | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="parent-programs.css?v=3">
-  <link rel="stylesheet" href="family-dashboard.css?v=1">
+  <link rel="stylesheet" href="family-dashboard.css?v=2">
 </head>
 <body class="parent-account-page" data-parent-account-page>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
@@ -114,7 +114,7 @@
             </details>
           </section>
           <section data-family-view="account" class="family-account-hub">
-            <div class="family-hub-heading"><p class="eyebrow dark">YOUR HOUSEHOLD</p><h2>Family account</h2><p>Manage your contact details, saved players and preferences.</p></div>
+            <div class="family-dashboard-welcome family-page-welcome"><div><p class="family-dashboard-kicker">Your household</p><h2>Family <em>account.</em></h2><p>Manage your contact details, saved players and preferences.</p></div></div>
             <div class="family-profile-summary" data-parent-profile-summary><p>Loading parent details…</p></div>
             <form class="registration-form parent-account-form parent-contact-profile-form" data-parent-profile hidden>
               <div class="form-title"><span>PARENT / GUARDIAN DETAILS</span><span>USED ON REGISTRATIONS</span></div>
@@ -144,19 +144,19 @@
             </div>
             <fieldset class="parent-email-preferences"><legend>EMAIL PREFERENCES</legend><label><input type="checkbox" data-email-updates><span>Academy news and new program announcements</span></label><small>Optional. You can unsubscribe at any time. Important updates about your registrations will still be sent.</small></fieldset>
           </section>
-          <section data-family-view="registrations" hidden>
-            <div class="form-title"><span>PLAYER REGISTRATIONS</span><span>PROGRAM HISTORY</span></div>
-            <p class="registration-step-intro">See the programs each player is registered in, including programs that have finished. Programs removed by the academy are not shown here.</p>
+          <section data-family-view="registrations" class="family-portal-page" hidden>
+            <div class="family-dashboard-welcome family-page-welcome"><div><p class="family-dashboard-kicker">Program history</p><h2>Your <em>registrations.</em></h2><p>Review current and past player registrations.</p></div></div>
+            <p class="family-page-note">Programs removed by the academy are not shown here.</p>
             <div class="parent-registrations-list" data-parent-registrations><p>Loading registrations…</p></div>
           </section>
-          <section data-family-view="payments" style="min-width:0;max-width:100%;box-sizing:border-box" hidden>
-            <div class="form-title"><span>FAMILY PAYMENTS</span><span>REGISTRATION BALANCES</span></div>
-            <p class="registration-step-intro">View your payment history and report e-transfer, cash, or cheque payments. Reports stay pending until the academy confirms receipt. E-transfer: <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>.</p>
+          <section data-family-view="payments" class="family-portal-page" hidden>
+            <div class="family-dashboard-welcome family-page-welcome"><div><p class="family-dashboard-kicker">Registration balances</p><h2>Family <em>payments.</em></h2><p>Review balances, invoices and payment history.</p></div></div>
+            <p class="family-page-note">Report e-transfer, cash or cheque payments below. Reports remain pending until the academy confirms receipt. E-transfer: <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>.</p>
             <div class="alert" data-parent-payment-message hidden role="status"></div>
             <div data-parent-payment-list style="min-width:0;max-width:100%;box-sizing:border-box"><p>Loading payment records…</p></div>
           </section>
-          <section data-family-view="teams" hidden>
-            <div class="program-hub-heading"><p class="eyebrow dark">FAMILY SCHEDULE</p><h2>My programs</h2><p>Upcoming sessions and program details, organized by player.</p></div>
+          <section data-family-view="teams" class="family-portal-page" hidden>
+            <div class="family-dashboard-welcome family-page-welcome"><div><p class="family-dashboard-kicker">Family schedule</p><h2>My <em>programs.</em></h2><p>Upcoming sessions and program details, organized by player.</p></div></div>
             <div class="program-hub-list" data-parent-programs><p>Loading your programs…</p></div>
             <section data-parent-my-teams-section hidden>
               <div class="program-hub-heading"><p class="eyebrow dark">TEAM ACCESS</p><h2>My teams</h2><p>Team access organized by player or staff member.</p></div>

@@ -1,27 +1,27 @@
-/* Signed-in dashboard only. Other account pages retain their existing layout. */
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) > main > .page-hero {
+/* Signed-in family portal. Sign-in and account setup retain their existing layout. */
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) > main > .page-hero {
   display:none;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-main {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-main {
   padding:28px 0 48px;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-layout {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-layout {
   display:block;
   max-width:1120px;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .registration-aside {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .registration-aside {
   display:none;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-panel {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-panel {
   background:transparent;
   border:0;
   box-shadow:none;
   padding:0;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-profile-heading {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-profile-heading {
   margin:0 0 12px;
 }
-body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .family-portal-nav {
+body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .family-portal-nav {
   margin-bottom:18px;
 }
 .family-dashboard { color:#211e16; }
@@ -139,11 +139,75 @@ body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-a
 .family-dashboard-admin[open] summary::after { content:'⌃'; }
 .family-dashboard-admin .family-dashboard-grid { padding:0 12px 12px; }
 @media(max-width:650px) {
-  body.family-dashboard-active:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-main {
+  body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hidden])) .parent-account-main {
     padding:16px 0 30px;
   }
   .family-dashboard-welcome { align-items:flex-start; flex-direction:column; gap:10px; }
   .family-dashboard-grid { grid-template-columns:1fr; }
   .family-dashboard-link { padding:12px; gap:10px; }
   .family-dashboard-icon { flex-basis:36px; width:36px; height:36px; }
+}
+/* Account pages share the dashboard's header, spacing and full-width workspace. */
+.family-page-welcome { margin:0 0 20px; }
+.family-page-welcome p:last-child {
+  margin:0;
+  color:#e2dac8;
+  font:400 14px/1.6 Inter,Arial,sans-serif;
+}
+.family-page-note {
+  margin:0 0 18px;
+  padding:12px 15px;
+  border-left:3px solid #b98724;
+  background:#eee7d7;
+  color:#514a3d;
+  font:400 13px/1.6 Inter,Arial,sans-serif;
+  overflow-wrap:anywhere;
+}
+.family-page-note a { color:#795412; }
+.family-portal-page, .family-account-hub { min-width:0; }
+.family-account-hub .parent-contact-profile-form,
+.family-account-hub .child-profile-form,
+.family-account-hub .parent-child-card [data-child-edit] {
+  max-width:800px;
+  box-sizing:border-box;
+}
+.family-account-hub .family-profile-summary,
+.family-account-hub .parent-child-card,
+.family-account-hub .parent-email-preferences,
+.family-portal-page .family-registration-group,
+.family-portal-page .family-payment-player,
+.family-portal-page .program-hub-group {
+  border-color:#dcd4c2;
+  background:#faf8f2;
+}
+.family-account-hub .parent-saved-players {
+  margin-top:24px;
+  padding-top:18px;
+  border-top:1px solid #dcd4c2;
+}
+.family-account-hub .family-hub-section-heading h2,
+.family-portal-page .program-hub-group>summary strong,
+.family-portal-page .family-registration-group>summary strong,
+.family-portal-page .family-payment-player>summary strong {
+  font-family:'Barlow Condensed',Arial,Helvetica,sans-serif;
+}
+.family-portal-page .family-payment-filter select {
+  min-height:40px;
+  border-color:#cbbd9e;
+}
+.family-portal-page .family-registration-group,
+.family-portal-page .family-payment-player,
+.family-portal-page .program-hub-group {
+  border-left:3px solid #b98724;
+}
+.family-portal-page .program-hub-heading { margin-top:24px; }
+.family-portal-page .family-payment-overview>div {
+  background:#faf8f2;
+  border-color:#dcd4c2;
+  border-top-color:#b98724;
+}
+@media(max-width:650px) {
+  .family-page-welcome { margin-bottom:14px; }
+  .family-page-note { padding:10px 12px; font-size:12px; }
+  .family-account-hub .parent-saved-players { margin-top:18px; padding-top:14px; }
 }
