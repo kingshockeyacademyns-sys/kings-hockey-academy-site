@@ -8,7 +8,7 @@
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
     const page = location.pathname.split('/').pop();
-    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-waivers.html', 'admin-announcements.html', 'admin-payments.html', 'admin-accounts.html'];
+    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-waivers.html', 'admin-waiver-editor.html', 'admin-announcements.html', 'admin-payments.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
@@ -24,7 +24,7 @@
       <div class="admin-program-dropdown" data-admin-program-dropdown>
         <a data-admin-nav="programs" href="${url('admin-program-dashboard.html')}" class="admin-top-link admin-program-link${activeProgramPage ? ' is-current' : ''}" ${page === 'admin-program-dashboard.html' ? 'aria-current="page"' : ''}>PROGRAMS</a>
         <button class="admin-program-toggle" type="button" aria-label="Show Programs subpages" aria-expanded="false">⌄</button>
-        <div class="admin-program-submenu">${programLinks.map(([label, path, matchPage]) => `<a href="${url(path)}"${page === matchPage || (page === 'admin-tryout-editor.html' && matchPage === 'admin-tryouts.html') ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</div>
+        <div class="admin-program-submenu">${programLinks.map(([label, path, matchPage]) => `<a href="${url(path)}"${page === matchPage || (page === 'admin-tryout-editor.html' && matchPage === 'admin-tryouts.html') || (page === 'admin-waiver-editor.html' && matchPage === 'admin-waivers.html') ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</div>
       </div>
       <div class="admin-team-dropdown" data-admin-team-dropdown>
         <a class="admin-top-link${page === 'admin-teams.html' ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>

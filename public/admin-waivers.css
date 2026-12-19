@@ -1,0 +1,54 @@
+.admin-waivers-page .waiver-workspace{max-width:none;margin:0;padding:32px max(6%,calc((100% - 1160px)/2)) 64px}
+.waiver-workspace [hidden]{display:none!important}
+.waiver-workspace-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:24px 26px;background:linear-gradient(115deg,#171611,#32291a);border-top:3px solid #d9ad4b;color:#fffdf7;margin-bottom:28px}
+.waiver-workspace-header .eyebrow{margin:0 0 6px;color:#dfbc6a}
+.waiver-workspace-header h1{margin:0;color:#fffdf7;font:700 clamp(34px,5vw,58px)/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.waiver-workspace-header h1 em{color:#dfb653;font-style:normal}
+.waiver-workspace-header p:not(.eyebrow){margin:7px 0 0;color:#e1d9c9;font-size:14px}
+.waiver-workspace-header .waiver-identity{font-size:11px!important;color:#c1b69e!important;overflow-wrap:anywhere}
+.waiver-library-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.waiver-library-heading .eyebrow{margin:0 0 4px;color:#866420}
+.waiver-library-heading h2,.waiver-editor-panel h2{margin:0;color:#211d14;font:700 32px/1.1 'Barlow Condensed','Arial Narrow',sans-serif}
+.waiver-library-heading>p,.waiver-help{margin:0;color:#746f63;font-size:12px}
+.waiver-controls{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin:16px 0}
+.waiver-status-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.waiver-status-tabs button,.waiver-card-actions button,.waiver-edit-link{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px/1.3 var(--sans,Arial,sans-serif);cursor:pointer;text-decoration:none}
+.waiver-status-tabs button[aria-pressed=true]{background:#211d14;color:#e7bd61;border-color:#211d14}
+.waiver-status-tabs button span{font-size:10px;padding:3px 6px;background:#e9dfc9;color:#59491f}
+.waiver-status-tabs button[aria-pressed=true] span{background:#41351d;color:#e7bd61}
+.waiver-controls label,.waiver-editor-panel label{display:grid;gap:6px;color:#625b4e;font:700 12px var(--sans,Arial,sans-serif)}
+.waiver-controls input,.waiver-editor-panel input:not([type=checkbox]),.waiver-editor-panel textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid #d8ceba;background:#fffefa;color:#211d14;font:400 14px/1.5 var(--sans,Arial,sans-serif)}
+.waiver-library{display:grid;gap:12px}
+.waiver-library-card{display:flex;justify-content:space-between;align-items:start;gap:14px;flex-wrap:wrap;padding:18px 20px;background:#fffefa;border:1px solid #ded5c3;border-left:3px solid #bd9134}
+.waiver-library-card>div:first-child{flex:1;min-width:min(240px,100%)}
+.waiver-library-card h3{margin:8px 0;font:700 25px/1.1 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14;overflow-wrap:anywhere}
+.waiver-badge{display:inline-block;padding:5px 8px;font:700 10px var(--sans,Arial,sans-serif)}
+.waiver-badge.active{background:#f4e8c9;color:#76551a;border:1px solid #d9bd7b}
+.waiver-badge.inactive{background:#e9e3d9;color:#655e50}
+.waiver-wording summary,.waiver-back{cursor:pointer;color:#805d17;font:700 12px var(--sans,Arial,sans-serif)}
+.waiver-wording p,.waiver-preview p{white-space:pre-wrap;overflow-wrap:anywhere;color:#625b4e;font:13px/1.6 var(--sans,Arial,sans-serif)}
+.waiver-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.waiver-edit-link{background:#d9ad4b;color:#21170a;border-color:#bf9536}
+.waiver-help{margin-top:18px;line-height:1.5}
+.waiver-empty,.waiver-editor-panel{padding:20px;background:#fffefa;border:1px solid #ded5c3;color:#625b4e}
+.waiver-back{display:inline-block;margin:0 0 14px;text-decoration:underline;text-underline-offset:3px}
+.waiver-editor-panel{max-width:940px;padding:clamp(16px,3vw,30px)}
+.waiver-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;margin:0 0 22px;padding:0}
+.waiver-steps li{padding:10px;background:#f0ebdf;color:#625b4e;font:700 12px var(--sans,Arial,sans-serif)}
+.waiver-steps li[aria-current=step]{background:#211d14;color:#e7bd61}
+.waiver-steps li.complete{background:#f4e8c9;color:#76551a}
+.waiver-editor-panel form section>p{font-size:13px;color:#746f63}
+.waiver-editor-panel textarea{resize:vertical}
+.waiver-preview{padding:14px;background:#f5f0e4;border:1px solid #ded5c3;margin:12px 0}
+.waiver-preview h3{margin:0;color:#211d14}
+.waiver-editor-panel .waiver-visibility{display:flex;align-items:center;gap:8px}
+.waiver-visibility input{width:auto;accent-color:#ad812c}
+.waiver-editor-actions{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
+.waiver-editor-actions button:not(.button){padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;cursor:pointer}
+.waiver-workspace :is(button,a,summary,input,textarea):focus-visible{outline:2px solid #9d7521;outline-offset:3px}
+@media(max-width:620px){
+ .admin-waivers-page .waiver-workspace{padding:20px 4% 42px}
+ .waiver-workspace-header{padding:18px}
+ .waiver-workspace-header .button,.waiver-controls label{width:100%}
+ .waiver-library-card{padding:14px}
+}
