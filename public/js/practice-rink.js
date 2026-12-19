@@ -195,29 +195,36 @@ function lineMarkup(o,c) {
   s+='<path d="'+path(points)+'" fill="none" stroke="transparent" stroke-width="18" pointer-events="stroke"/>';
   return s;
 }
-function shapeMarkup(o) {
+function shapeMarkup(o,vertical=false) {
   const c=colors.includes(o.color)?o.color:colors[0], t=o.type;
-  if(lineTypes.includes(t)) return lineMarkup(o,c);
+  if(lineTypes.includes(t)) {
+    const weight=Number(o.strokeWidth)||2.5;
+    return lineMarkup(o,c).replace(/stroke-width="([\d.]+)"/g,(m,n)=>Number(n)===18?m:'stroke-width="'+(Number(n)*weight/2.5).toFixed(2)+'"');
+  }
   const label=symbolsFor[t]||symbols[t];
+  const textRotation=vertical?' transform="rotate(-90)"':'';
   if(label) return circle(0,0,16,c)+
-    '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="white">'+label+'</text>';
+    '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(15*(Number(o.labelScale)||1))+'" font-weight="bold" fill="white">'+label+'</text>';
   if(t==='cone') return '<path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/>';
   if(t==='puck') return circle(0,0,5,c);
   if(t==='net') return netArtwork();
-  if(t==='text') return '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
+  if(t==='text') return '<text'+textRotation+' x="0" y="5" text-anchor="middle" font-family="Arial" font-size="'+(18*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
   return '';
 }
-function shapeLayer(d,selected='',interactive=false) {
+function shapeLayer(d,selected=new Set(),interactive=false) {
   return d.shapes.map(o=>{
-    const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+')';
-    return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o)+
-      (selected===o.id?'<circle r="23" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
+    const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
+    return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
+      (selected.has(o.id)?'<circle r="23" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
 }
-export function rinkSvg(input,selected='',interactive=false) {
-  const d=normalize(input),{x,y,width,height}=viewBounds(d),id='rink-clip-'+(++svgSequence);
-  return '<svg xmlns="'+ns+'" width="'+width+'" height="'+height+'" viewBox="'+x+' '+y+' '+width+' '+height+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'>'+ice(id,d.surface==='full'||d.surface==='center')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
+export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) {
+  const d=normalize(input),base=viewBounds(d),{x,y,width,height}=camera||base,id='rink-clip-'+(++svgSequence);
+  const vertical=d.orientation==='vertical',w=vertical?height:width,h=vertical?width:height;
+  const box=vertical?'0 0 '+w+' '+h:x+' '+y+' '+w+' '+h;
+  const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
+  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,d.surface==='full'||d.surface==='center')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
 
 function toolIcon(t) {
@@ -240,10 +247,23 @@ function toolIcon(t) {
 }
 export function mountRink(host,initial,onChange) {
   let d=normalize(initial),tool='select',selected='',color=colors[0],mode='freehand',puck=false,stop=false;
+  let selection=new Set(),zoom=1,panX=0,panY=0,snap=false,multi=false;
+  function selectOnly(id=''){selected=id;selection=new Set(id?[id]:[]);}
+  function cameraBounds() {
+    const b=viewBounds(d),width=b.width/zoom,height=b.height/zoom;
+    return {x:clamp(b.x+(b.width-width)/2+panX,b.x,b.x+b.width-width),y:clamp(b.y+(b.height-height)/2+panY,b.y,b.y+b.height-height),width,height};
+  }
+  function resetCamera(){zoom=1;panX=0;panY=0;}
   let undo=[],redo=[],gesture=null,netRotation=0,netScale=1,netAdjusting=false;
   const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
+    '<div class="rink-view-controls"><label>Orientation<select data-orientation><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>'+
+    '<button type="button" data-zoom="out" aria-label="Zoom out">−</button><output data-zoom-value>100%</output><button type="button" data-zoom="in" aria-label="Zoom in">+</button>'+
+    '<button type="button" data-pan>Pan</button><button type="button" data-reset-view>Reset zoom</button><button type="button" data-full-view>Show full rink</button><label class="rink-snap"><input type="checkbox" data-snap> Snap to markings</label></div>'+
+    '<div class="rink-edit-controls"><button type="button" data-multi aria-pressed="false">Multi-select</button><button type="button" data-action="all">Select visible</button><button type="button" data-action="duplicate">Duplicate</button>'+
+    '<button type="button" data-action="rotate">Rotate 90°</button><button type="button" data-action="mirror">Mirror drill</button>'+
+    '<button type="button" data-action="back">Send to back</button><button type="button" data-action="front">Bring to front</button><button type="button" data-action="delete">Delete selection</button></div>'+
     '<div class="rink-net-controls" data-net-controls hidden><div class="net-direction-group"><span>Net direction</span><div class="net-directions" role="group" aria-label="Net direction">'+
       netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
     '</div></div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
@@ -258,6 +278,8 @@ export function mountRink(host,initial,onChange) {
     '<p class="rink-help" data-help></p><div class="rink-inspector" data-inspector hidden>'+
     '<label data-general-transform>Rotation<input type="number" data-rotation min="-360" max="360" step="15"></label>'+
     '<label data-general-transform>Size<input type="number" data-scale min=".4" max="3" step=".1"></label>'+
+    '<label data-stroke-label>Line thickness<select data-stroke><option value="1.5">Thin</option><option value="2.5">Standard</option><option value="4">Bold</option></select></label>'+
+    '<label data-label-size>Label size<select data-label-scale><option value="0.8">Small</option><option value="1">Standard</option><option value="1.4">Large</option></select></label>'+
     '<label data-text-label>Text<input data-text maxlength="60"></label><button type="button" data-remove>Remove selected</button></div>';
   const surface=host.querySelector('[data-surface-host]'),q=s=>host.querySelector(s);
   const get=id=>d.shapes.find(o=>o.id===id);
@@ -265,7 +287,13 @@ export function mountRink(host,initial,onChange) {
   function changed(){onChange(copy(d));}
   function render() {
     surface.dataset.rinkView=d.surface;
-    surface.innerHTML=rinkSvg(d,selected,true);
+    surface.dataset.orientation=d.orientation||'horizontal';
+    surface.innerHTML=rinkSvg(d,selection,true,cameraBounds());
+    q('[data-orientation]').value=d.orientation||'horizontal';q('[data-zoom-value]').textContent=Math.round(zoom*100)+'%';
+    q('[data-pan]').setAttribute('aria-pressed',String(tool==='pan'));
+    q('[data-multi]').setAttribute('aria-pressed',String(multi));
+    q('[data-action="all"]').disabled=!d.shapes.length;
+    host.querySelectorAll('[data-action]:not([data-action="all"]):not([data-action="mirror"])').forEach(b=>b.disabled=!selection.size);
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
     q('[data-side-control]').hidden=!['half','zone'].includes(d.surface);q('[data-side]').value=d.side;
     q('[data-quarter-control]').hidden=d.surface!=='quarter';q('[data-quarter]').value=d.quarter;
@@ -291,35 +319,73 @@ export function mountRink(host,initial,onChange) {
     if(o) {
       q('[data-rotation]').value=o.rotation||0;q('[data-scale]').value=o.scale||1;
       q('[data-text-label]').hidden=o.type!=='text';q('[data-text]').value=o.text||'';
+      q('[data-stroke-label]').hidden=!lineTypes.includes(o.type);q('[data-stroke]').value=String(o.strokeWidth||2.5);
+      q('[data-label-size]').hidden=!(o.type==='text'||symbolsFor[o.type]);q('[data-label-scale]').value=String(o.labelScale||1);
     }
-      q('[data-help]').textContent=tool==='select'?'Select and drag an object to move it.':
+      q('[data-help]').textContent=tool==='pan'?'Drag to pan when zoomed in.':tool==='select'?'Select and drag an object. Hold Shift to select several.':
       lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+(tool==='lateral'&&stop?' to stop.':'.'):'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
   }
   function paint() {
     const layer=surface.querySelector('[data-rink-shapes]');
-    if(layer) layer.innerHTML=shapeLayer(d,selected,true);
+    if(layer) layer.innerHTML=shapeLayer(d,selection,true);
   }
   function point(e) {
-    const svg=surface.querySelector('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    const {x,y,width,height}=viewBounds(d);
-    return [clamp(p.x,x,x+width),clamp(p.y,y,y+height)];
+    const world=surface.querySelector('[data-rink-world]'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(world.getScreenCTM().inverse());
+    const {x,y,width,height}=cameraBounds();
+    const nearest=(v,marks)=>{const m=marks.reduce((a,b)=>Math.abs(v-a)<Math.abs(v-b)?a:b);return snap&&Math.abs(v-m)<8?m:v;};
+    return [clamp(nearest(p.x,[75,175,355,500,645,825,925]),x,x+width),clamp(nearest(p.y,[130,250,370]),y,y+height)];
+  }
+  function action(name) {
+    const members=d.shapes.filter(o=>selection.has(o.id));
+    if(name==='all') {
+      tool='select';
+      const b=viewBounds(d);
+      const visible=d.shapes.filter(o=>o.x>=b.x&&o.x<=b.x+b.width&&o.y>=b.y&&o.y<=b.y+b.height);
+      selection=new Set(visible.map(o=>o.id));selected=visible.at(-1)?.id||'';render();return;
+    }
+    if(name!=='mirror'&&!members.length)return;
+    if(name==='duplicate'&&d.shapes.length+members.length>250)return;
+    tool='select';
+    snapshot();
+    if(name==='delete') {d.shapes=d.shapes.filter(o=>!selection.has(o.id));selectOnly();}
+    else if(name==='duplicate') {
+      const copies=members.map(o=>({...copy(o),id:crypto.randomUUID(),x:clamp(o.x+18,0,1000),y:clamp(o.y+18,0,500)}));
+      d.shapes.push(...copies);selection=new Set(copies.map(o=>o.id));selected=copies.at(-1).id;
+    } else if(name==='rotate') {
+      const cx=members.reduce((n,o)=>n+o.x,0)/members.length,cy=members.reduce((n,o)=>n+o.y,0)/members.length;
+      for(const o of members) {const x=o.x-cx,y=o.y-cy;o.x=clamp(cx-y,0,1000);o.y=clamp(cy+x,0,500);o.rotation=((o.rotation||0)+90)%360;}
+    } else if(name==='mirror') {
+      for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.type!=='text'&&!symbolsFor[o.type])o.flipped=!o.flipped;}
+      if(['half','zone'].includes(d.surface)) d.side=d.side==='right'?'left':'right';
+      if(d.surface==='quarter') d.quarter=d.quarter.replace(/left|right/g,s=>s==='left'?'right':'left');
+      resetCamera();
+    } else if(name==='front'||name==='back') {
+      const rest=d.shapes.filter(o=>!selection.has(o.id));d.shapes=name==='front'?[...rest,...members]:[...members,...rest];
+    }
+    render();changed();
   }
   host.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.netDirection!==undefined) {
+    if(b.dataset.action) {action(b.dataset.action);}
+    else if(b.hasAttribute('data-multi')) {multi=!multi;tool='select';render();}
+    else if(b.dataset.zoom) {zoom=clamp(zoom*(b.dataset.zoom==='in'?1.5:1/1.5),1,4);panX=0;panY=0;render();}
+    else if(b.hasAttribute('data-reset-view')) {resetCamera();if(tool==='pan')tool='select';render();}
+    else if(b.hasAttribute('data-full-view')) {snapshot();d.surface='full';resetCamera();selectOnly();tool='select';render();changed();}
+    else if(b.hasAttribute('data-pan')) {tool=tool==='pan'?'select':'pan';selectOnly();render();}
+    else if(b.dataset.netDirection!==undefined) {
       netRotation=Number(b.dataset.netDirection);
       const o=get(selected);if(o?.type==='net'){snapshot();o.rotation=netRotation;changed();}
       render();
     } else if(b.dataset.tool) {
       const chosen=b.dataset.tool;
-      tool=chosen==='lateralStop'?'lateral':chosen;selected='';
+      tool=chosen==='lateralStop'?'lateral':chosen;selectOnly();
       if(['f1','f','g'].includes(tool)) color=colors[1];
       else if(['d1','d'].includes(tool)) color=colors[2];
       else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
       mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
-    } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selected='';render();changed();}
-    else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selected='';render();changed();}
-    else if(b.hasAttribute('data-remove') && get(selected)) {snapshot();d.shapes=d.shapes.filter(o=>o.id!==selected);selected='';render();changed();}
+    } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selectOnly();resetCamera();render();changed();}
+    else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selectOnly();resetCamera();render();changed();}
+    else if(b.hasAttribute('data-remove') && get(selected)) {action('delete');}
   });
   host.addEventListener('input',e=>{
     const el=e.target;
@@ -334,13 +400,16 @@ export function mountRink(host,initial,onChange) {
   });
   host.addEventListener('change',e=>{
     const el=e.target,o=get(selected);
-    if(el.matches('[data-net-rotation],[data-net-scale]')) {netAdjusting=false;}
+    if(el.matches('[data-snap]')) {snap=el.checked;}
+    else if(el.matches('[data-net-rotation],[data-net-scale]')) {netAdjusting=false;}
     else if(el.matches('[data-surface]')) {
-      snapshot();d.surface=el.value;selected='';render();changed();
+      snapshot();d.surface=el.value;selectOnly();resetCamera();render();changed();
+    } else if(el.matches('[data-orientation]')) {
+      snapshot();d.orientation=el.value;resetCamera();render();changed();
     } else if(el.matches('[data-side]')) {
-      snapshot();d.side=el.value;selected='';render();changed();
+      snapshot();d.side=el.value;selectOnly();resetCamera();render();changed();
     } else if(el.matches('[data-quarter]')) {
-      snapshot();d.quarter=el.value;selected='';render();changed();
+      snapshot();d.quarter=el.value;selectOnly();resetCamera();render();changed();
     } else if(el.matches('[data-color]')) {
       color=el.value;if(o){snapshot();o.color=color;render();changed();}
     } else if(el.matches('[data-mode],[data-variant]')) {
@@ -348,19 +417,32 @@ export function mountRink(host,initial,onChange) {
       const variant=q('[data-variant]').value;
       puck=variant==='puck'||variant==='puck-stop';stop=variant==='stop'||variant==='puck-stop';
       if(o && lineTypes.includes(o.type)) {snapshot();Object.assign(o,{mode,puck,stop});render();changed();}
-    } else if(o && el.matches('[data-rotation],[data-scale],[data-text]')) {
+    } else if(o && el.matches('[data-rotation],[data-scale],[data-text],[data-stroke],[data-label-scale]')) {
       snapshot();
       if(el.matches('[data-rotation]')) o.rotation=clamp(Number(el.value)||0,-360,360);
       if(el.matches('[data-scale]')) o.scale=clamp(Number(el.value)||1,.4,3);
       if(el.matches('[data-text]')) o.text=el.value.slice(0,60);
+      if(el.matches('[data-stroke]')) o.strokeWidth=Number(el.value);
+      if(el.matches('[data-label-scale]')) o.labelScale=Number(el.value);
       render();changed();
     }
   });
   surface.addEventListener('pointerdown',e=>{
     if(gesture||e.button!==0)return;
+    if(tool==='pan') {
+      const inverse=surface.querySelector('[data-rink-world]').getScreenCTM().inverse();
+      const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(inverse);
+      gesture={pan:true,inverse,start:p,panX,panY};e.preventDefault();surface.setPointerCapture(e.pointerId);return;
+    }
     const [x,y]=point(e);
     if(tool==='select') {
-      selected=e.target.closest('[data-shape]')?.dataset.shape||'';
+      const id=e.target.closest('[data-shape]')?.dataset.shape||'';
+      if(!id) {selectOnly();render();return;}
+      if(multi||e.shiftKey||e.ctrlKey||e.metaKey) {
+        if(selection.has(id)) {selection.delete(id);selected=[...selection].at(-1)||'';render();return;}
+        selection.add(id);selected=id;
+      } else if(!selection.has(id)) selectOnly(id);
+      else selected=id;
       const o=get(selected);if(!o){render();return;}
       color=o.color||colors[0];
       if(o.type==='net') {
@@ -369,19 +451,28 @@ export function mountRink(host,initial,onChange) {
         netScale=Number(o.scale)||1;
       }
       if(lineTypes.includes(o.type)) {mode=o.mode||'straight';puck=!!o.puck;stop=!!o.stop;}
-      gesture={before:copy(d),x,y,ox:o.x,oy:o.y,move:true};
+      gesture={before:copy(d),x,y,origins:d.shapes.filter(s=>selection.has(s.id)).map(s=>({id:s.id,x:s.x,y:s.y})),move:true};
     } else {
       if(d.shapes.length>=250)return;
       gesture={before:copy(d),x,y,move:false};
-      selected=crypto.randomUUID();
+      selectOnly(crypto.randomUUID());
       d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
   });
   surface.addEventListener('pointermove',e=>{
     if(!gesture)return;
+    if(gesture.pan) {
+      const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(gesture.inverse);
+      panX=gesture.panX+gesture.start.x-p.x;panY=gesture.panY+gesture.start.y-p.y;
+      const b=viewBounds(d),c=cameraBounds();panX=c.x-(b.x+(b.width-c.width)/2);panY=c.y-(b.y+(b.height-c.height)/2);render();return;
+    }
     const [x,y]=point(e),o=get(selected);if(!o)return;
-    if(gesture.move) {const b=viewBounds(d);o.x=clamp(gesture.ox+x-gesture.x,b.x,b.x+b.width);o.y=clamp(gesture.oy+y-gesture.y,b.y,b.y+b.height);}
+    if(gesture.move) {
+      const dx=clamp(x-gesture.x,-Math.min(...gesture.origins.map(s=>s.x)),1000-Math.max(...gesture.origins.map(s=>s.x)));
+      const dy=clamp(y-gesture.y,-Math.min(...gesture.origins.map(s=>s.y)),500-Math.max(...gesture.origins.map(s=>s.y)));
+      for(const origin of gesture.origins) {const s=get(origin.id);s.x=origin.x+dx;s.y=origin.y+dy;}
+    }
     else if(lineTypes.includes(tool) && mode==='freehand') {
       if(o.points.length<500) o.points.push([x-o.x,y-o.y]);
       else o.points[o.points.length-1]=[x-o.x,y-o.y];
@@ -390,6 +481,7 @@ export function mountRink(host,initial,onChange) {
   });
   function finish(cancel) {
     if(!gesture)return;
+    if(gesture.pan) {gesture=null;return;}
     const before=gesture.before;gesture=null;
     if(cancel) d=before;
     else if(JSON.stringify(before)!==JSON.stringify(d)) {undo.push(before);if(undo.length>100)undo.shift();redo=[];changed();}
