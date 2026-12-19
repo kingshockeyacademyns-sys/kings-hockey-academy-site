@@ -1,4 +1,5 @@
-import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=family-registrations-1';
+import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=session-recovery-1';
+import { paymentRequest } from './payment-request.js?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
 
@@ -714,9 +715,9 @@ async function loadRegistrations(userId) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';
     return;
   }
-  const { data: paymentData, error: tryoutError } = await client.functions.invoke('manage-registration-payments', {
-    body: { action: 'parent_list' }
-  });
+  let paymentData, tryoutError;
+  try { paymentData = await paymentRequest(client, { action: 'parent_list' }); }
+  catch (error) { tryoutError = error; }
   const paymentRecords = paymentData?.registrations || [];
   const tryouts = paymentRecords.filter(r => r.source_type === 'tryout' && r.registration_status === 'active');
   const sessionDates = new Map();

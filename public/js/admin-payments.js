@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountPayments } from './financial-payments.js?v=admin-workspace-2';
+import { mountPayments } from './financial-payments.js?v=session-recovery-1';
 const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY
   ?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
 const $=s=>document.querySelector(s);

@@ -1,18 +1,10 @@
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import { paymentRequest as invoke, showPaymentSignIn } from './payment-request.js?v=1';
 const money=v=>v===null?'Awaiting amount':new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(v||0)/100);
 const method=v=>({etransfer:'E-transfer',cash:'Cash',cheque:'Cheque'}[v]||v);
 const today=()=>new Date().toISOString().slice(0,10);
 const title=r=>r.source_type==='tryout'?(r.tryout?.title||'Tryout'):(r.program?.title||r.program_type||'Program');
 
-async function invoke(client,body) {
-  const {data,error}=await client.functions.invoke('manage-registration-payments',{body});
-  if(error||data?.error){
-    let detail=data?.error;
-    if(!detail&&error?.context){try{detail=(await error.context.clone().json()).error;}catch{}}
-    throw new Error(detail||error?.message||'Payment request failed.');
-  }
-  return data;
-}
 function paymentForm(index,admin) {
   return '<form class="account-campaign-form" data-payment-form="'+index+'"><div class="form-row">'+
     '<label>Amount (CAD)<input name="amount" type="number" min="0.01" step="0.01" required></label>'+
@@ -260,6 +252,10 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     renderAdminGroups();
   }
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
+  const reportError=error=>{
+    if(error.code==='PAYMENT_SIGN_IN_REQUIRED')showPaymentSignIn(box,client);
+    else message(error.message);
+  };
   async function load(){
     rememberFamilyState();
     if(admin&&!business)rememberAdmin();
@@ -299,7 +295,10 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
       }
       onLoad(rows);
       message('');
-    }catch(error){root.textContent='Payments could not be loaded.';message(error.message);}
+    }catch(error){
+      root.textContent='Payments could not be loaded.';
+      reportError(error);
+    }
   }
   root.addEventListener('change',event=>{
     if(admin||!event.target.matches('[data-payment-season]'))return;
@@ -324,7 +323,7 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
         amount_cents:amount,method:form.elements.method.value,payment_date:form.elements.date.value,
         reference:form.elements.reference.value.trim(),admin_note:form.elements.note?.value.trim()||''});
       await load();message(admin?'Payment recorded.':'Payment reported for verification.','success');
-    }catch(error){button.disabled=false;message(error.message);}
+    }catch(error){button.disabled=false;reportError(error);}
   });
   root.addEventListener('click',async event=>{
     const filter=event.target.closest('[data-admin-family-filter]');
@@ -345,7 +344,7 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
         await invoke(client,{action:'review_report',source_type:row.source_type,payment_id:b.dataset.payment,decision:b.dataset.review,admin_note:note});
       }
       await load();message('Payment records updated.','success');
-    }catch(error){b.disabled=false;message(error.message);}
+    }catch(error){b.disabled=false;reportError(error);}
   });
   return load;
 }
