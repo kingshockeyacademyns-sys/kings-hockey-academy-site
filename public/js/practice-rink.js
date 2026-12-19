@@ -69,8 +69,9 @@ const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:
 const symbolsFor = {f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C'};
 for(const [prefix,role] of [['f','Forward'],['d','Defence']]) {
   for(let n=1;n<=5;n++) {symbolsFor[prefix+n]=prefix.toUpperCase()+n;names[prefix+n]=role+' '+n;}
+  symbolsFor[prefix+'x']='X';names[prefix+'x']=role+' X';
 }
-const numberedPlayer = t => /^[fd][1-5]$/.test(t);
+const numberedPlayer = t => /^[fd][1-5x]$/.test(t);
 names.puckGroup='Puck group';
 const equipment=['cone','borderH','borderV','triangle','bar','stickLeft','stickRight','tire'];
 Object.assign(names,{borderH:'Border horizontal',borderV:'Border vertical',triangle:'Triangle',bar:'Bar',stickLeft:'Hockey stick left',stickRight:'Hockey stick right',tire:'Tire'});
@@ -311,6 +312,7 @@ function toolIcon(t) {
   if(t==='net') return '<svg viewBox="0 0 32 28" aria-hidden="true"><g transform="translate(16 14) scale(.48)">'+netArtwork()+'</g></svg>';
   const players={f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
   for(const prefix of ['f','d']) for(let n=1;n<=5;n++) players[prefix+n]=[prefix.toUpperCase()+n,prefix==='f'?'#287f99':'#b71928'];
+  for(const prefix of ['f','d']) players[prefix+'x']=['X',prefix==='f'?'#287f99':'#b71928'];
   const icons={
     select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
     cone:'<path d="M16 2 8 24h16z" fill="#ed6535"/><path d="M6 25h20" stroke="#ed6535" stroke-width="3"/>',
@@ -340,7 +342,7 @@ export function mountRink(host,initial,onChange) {
   const toolButton=t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>';
   const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
     '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
-    [1,2,3,4,5].map(n=>toolButton(p+n)).join('')+'</div></details></div>';
+    [...[1,2,3,4,5].map(n=>p+n),p+'x'].map(toolButton).join('')+'</div></details></div>';
   const equipmentGroup=()=>'<div class="rink-player-group" data-equipment-group>'+toolButton('cone')+
     '<details><summary aria-label="Choose equipment">▾</summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
