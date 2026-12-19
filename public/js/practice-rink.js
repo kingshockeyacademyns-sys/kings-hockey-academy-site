@@ -260,7 +260,7 @@ export function mountRink(host,initial,onChange) {
     return {x:clamp(b.x+(b.width-width)/2+panX,b.x,b.x+b.width-width),y:clamp(b.y+(b.height-height)/2+panY,b.y,b.y+b.height-height),width,height};
   }
   function resetCamera(){zoom=1;panX=0;panY=0;}
-  let undo=[],redo=[],gesture=null,netRotation=0,netScale=0.7,netAdjusting=false;
+  let undo=[],redo=[],gesture=null,netRotation=0,netScale=1.6,netAdjusting=false;
   const playerChoices={f:'f1',d:'d1'};
   const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   const toolButton=t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>';
@@ -398,7 +398,7 @@ export function mountRink(host,initial,onChange) {
         host.querySelector('[data-player-group="'+chosen[0]+'"] details').open=false;
       }
       tool=chosen==='lateralStop'?'lateral':chosen;selectOnly();
-      if(tool==='net') netScale=0.7;
+      if(tool==='net') netScale=1.6;
       if(tool[0]==='f'&&numberedPlayer(tool)||['f','g'].includes(tool)) color=colors[1];
       else if(tool[0]==='d'&&numberedPlayer(tool)||tool==='d') color=colors[2];
       else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
