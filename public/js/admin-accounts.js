@@ -27,9 +27,10 @@ const playerSearchResults = document.querySelector('[data-player-search-results]
 const selectedPlayerPanel = document.querySelector('[data-selected-player]');
 const registrationRequestForm = document.querySelector('[data-admin-registration-request]');
 const registrationRequestsList = document.querySelector('[data-registration-requests]');
-const allowedViews = new Set(['all', 'age-groups', 'add-player']);
+const allowedViews = new Set(['all', 'invite', 'age-groups', 'add-player']);
 const selectedView = new URLSearchParams(window.location.search).get('view');
 const accountView = allowedViews.has(selectedView) ? selectedView : 'all';
+document.querySelector('[data-account-create]').hidden = accountView !== 'all';
 document.querySelectorAll('[data-account-view]').forEach(section => { section.hidden = section.dataset.accountView !== accountView; });
 document.querySelectorAll('[data-account-view-link]').forEach(link => {
   if (link.dataset.accountViewLink === accountView) link.setAttribute('aria-current', 'page');
@@ -52,6 +53,7 @@ let teamPlayerSearchTimer = null;
 let teamMatchingPlayers = [];
 let selectedRosterPlayer = null;
 let adminUser = null;
+let accountFilter = 'all';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText = value => value ? new Date(value).toLocaleDateString() : 'Never';
 const teamNames = { 'nova-scotia-kings': 'Nova Scotia Kings', 'nova-scotia-vipers': 'Nova Scotia Vipers', 'quebec-predators': 'Quebec Predators', 'montreal-sentinels': 'Montreal Sentinels' };
@@ -64,32 +66,54 @@ function show(box, text, kind = 'error') {
   box.hidden = !text;
 }
 
+function accountStatus(account) {
+  return account.is_admin ? 'admin' : account.disabled ? 'disabled' : account.email_confirmed ? 'active' : 'unconfirmed';
+}
 function renderAccounts() {
   const term = String(search?.value || '').trim().toLowerCase();
-  const visible = accounts.filter(account => account.email.toLowerCase().includes(term));
-  const eligible = accounts.filter(account => account.news_opt_in && account.email_confirmed && !account.disabled && !account.is_admin);
-  document.querySelector('[data-account-total]').textContent = `${visible.length} of ${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
-  const statCards = document.querySelectorAll('[data-account-stats] article strong');
-  if (statCards.length === 3) {
-    statCards[0].textContent = String(accounts.length);
-    statCards[1].textContent = String(accounts.filter(a => !a.disabled && !a.is_admin && a.email_confirmed).length);
-    statCards[2].textContent = String(eligible.length);
-  }
+  const labels = {admin:'Administrator', disabled:'Disabled', active:'Active', unconfirmed:'Email unconfirmed'};
+  const counts = {all:accounts.length, admin:0, disabled:0, active:0, unconfirmed:0};
+  accounts.forEach(account => { counts[accountStatus(account)]++; });
+  document.querySelectorAll('[data-account-filter]').forEach(button => {
+    const key = button.dataset.accountFilter;
+    button.setAttribute('aria-pressed', String(key === accountFilter));
+    button.textContent = ({all:'All', active:'Active', unconfirmed:'Unconfirmed', disabled:'Disabled', admin:'Admins'})[key] + ' (' + counts[key] + ')';
+  });
+  const visible = accounts.filter(account => {
+    const p = account.parent_profile || {};
+    const text = [account.email, p.first_name, p.last_name].filter(Boolean).join(' ').toLowerCase();
+    return text.includes(term) && (accountFilter === 'all' || accountStatus(account) === accountFilter);
+  }).sort((a,b) => {
+    const name = item => [item.parent_profile?.last_name,item.parent_profile?.first_name,item.email].filter(Boolean).join(' ');
+    return name(a).localeCompare(name(b));
+  });
+  document.querySelector('[data-account-total]').textContent = visible.length + ' of ' + accounts.length + ' accounts';
+  const open = new Set([...list.querySelectorAll('details[data-family-account][open]')].map(el => el.dataset.familyAccount));
   list.innerHTML = visible.length ? visible.map(account => {
-    const status = account.is_admin ? 'ADMINISTRATOR' : account.disabled ? 'DISABLED' : account.email_confirmed ? 'ACTIVE' : 'EMAIL NOT CONFIRMED';
-    const roleButton = account.is_admin
-      ? (account.id === adminUser?.id
-          ? '<span class="account-protected-label">Your admin role</span>'
-          : `<button type="button" class="account-action-button" data-admin-role="revoke" data-account-id="${esc(account.id)}">Revoke admin</button>`)
-      : `<button type="button" class="account-action-button" data-admin-role="grant" data-account-id="${esc(account.id)}">Grant admin</button>`;
-    const accountButtons = account.is_admin
-      ? roleButton
-      : `${roleButton}<button type="button" class="account-action-button" data-account-status="${account.disabled ? 'enable' : 'disable'}" data-account-id="${esc(account.id)}">${account.disabled ? 'Enable' : 'Disable'}</button><button type="button" class="account-delete-button" data-account-delete="${esc(account.id)}" data-account-email="${esc(account.email)}">Delete</button>`;
-    const actionButtons = accountButtons;
-    const profile = account.parent_profile;
-    const contact = profile ? `<strong>${esc(profile.first_name)} ${esc(profile.last_name)}</strong><small>${esc(profile.phone)}<br>${esc([profile.street_number, profile.postal_code, profile.province].filter(Boolean).join(', '))}</small><details><summary>More details</summary><small>${profile.second_guardian_first ? `Second parent: ${esc([profile.second_guardian_first, profile.second_guardian_last].filter(Boolean).join(' '))}<br>${esc(profile.second_guardian_email)} · ${esc(profile.second_guardian_phone)}<br>${esc([profile.second_guardian_street_number, profile.second_guardian_postal_code, profile.second_guardian_province].filter(Boolean).join(', '))}<br>` : ''}Emergency contact: ${esc(profile.emergency_name)} (${esc(profile.emergency_relationship)})<br>${esc(profile.emergency_phone)}</small></details>` : '<span class="account-status is-disabled">Details missing</span>';
-    return `<tr><td><strong>${esc(account.email || 'No email')}</strong>${account.id === adminUser?.id ? '<small>Signed in account</small>' : ''}</td><td>${contact}</td><td><span class="account-status ${account.disabled ? 'is-disabled' : account.is_admin ? 'is-admin' : ''}">${status}</span></td><td>${account.child_count} saved</td><td>${account.news_opt_in ? 'Opted in' : 'Not opted in'}</td><td>${esc(dateText(account.created_at))}</td><td>${esc(dateText(account.last_sign_in_at))}</td><td><div class="account-row-actions">${actionButtons}</div></td></tr>`;
-  }).join('') : `<tr><td colspan="8">${accounts.length ? 'No accounts match that email.' : 'No accounts found.'}</td></tr>`;
+    const p = account.parent_profile || {};
+    const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || account.email || 'Family account';
+    const status = accountStatus(account);
+    const own = account.id === adminUser?.id;
+    const role = account.is_admin
+      ? (own ? '<span>Your admin role</span>' : '<button type="button" data-admin-role="revoke" data-account-id="' + esc(account.id) + '">Revoke admin</button>')
+      : '<button type="button" data-admin-role="grant" data-account-id="' + esc(account.id) + '">Grant admin</button>';
+    const actions = role + (account.is_admin ? '' :
+      '<button type="button" data-account-status="' + (account.disabled ? 'enable' : 'disable') + '" data-account-id="' + esc(account.id) + '">' + (account.disabled ? 'Enable' : 'Disable') + '</button>' +
+      '<button type="button" class="account-delete-button" data-account-delete="' + esc(account.id) + '" data-account-email="' + esc(account.email) + '">Delete</button>');
+    const contact = p.first_name || p.phone ? '<div><strong>Contact details</strong><p>' +
+      [p.phone, p.street_number, p.postal_code, p.province].filter(Boolean).map(esc).join(' · ') + '</p></div>' +
+      (p.second_guardian_first ? '<div><strong>Second parent</strong><p>' +
+        [[p.second_guardian_first,p.second_guardian_last].filter(Boolean).join(' '),p.second_guardian_email,p.second_guardian_phone,p.second_guardian_street_number,p.second_guardian_postal_code,p.second_guardian_province].filter(Boolean).map(esc).join(' · ') + '</p></div>' : '') +
+      '<div><strong>Emergency contact</strong><p>' + [p.emergency_name,p.emergency_relationship,p.emergency_phone].filter(Boolean).map(esc).join(' · ') + '</p></div>'
+      : '<div><strong>Parent details</strong><p>Details missing.</p></div>';
+    return '<details class="family-directory-card" data-family-account="' + esc(account.id) + '"' + (open.has(String(account.id)) ? ' open' : '') + '>' +
+      '<summary><span class="family-directory-name"><strong>' + esc(name) + '</strong><small>' + esc(account.email) + (own ? ' · Signed in' : '') + '</small></span>' +
+      '<span class="family-directory-players">' + esc(account.child_count ?? 0) + ' saved player(s)</span>' +
+      '<span class="family-directory-status ' + status + '">' + labels[status] + '</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>' +
+      '<div class="family-directory-content">' + contact + '<div><strong>Account information</strong><p>Created ' + esc(dateText(account.created_at)) +
+      ' · Last sign-in ' + esc(dateText(account.last_sign_in_at)) + ' · News ' + (account.news_opt_in ? 'opted in' : 'not opted in') + '</p></div>' +
+      '<div class="family-directory-actions">' + actions + '</div></div></details>';
+  }).join('') : '<p class="family-directory-empty">' + (accounts.length ? 'No families match this view.' : 'No accounts found.') + '</p>';
   list.querySelectorAll('[data-admin-role]').forEach(button => button.addEventListener('click', changeAdminRole));
   list.querySelectorAll('[data-account-status]').forEach(button => button.addEventListener('click', changeStatus));
   list.querySelectorAll('[data-account-delete]').forEach(button => button.addEventListener('click', removeAccount));
@@ -109,15 +133,14 @@ async function accountAction(payload) {
 }
 
 async function loadAccounts() {
-  list.innerHTML = '<tr><td colspan="8">Loading family accounts…</td></tr>';
+  list.textContent = 'Loading family accounts…';
   try {
     const data = await accountAction({ action: 'list' });
     accounts = data.users || [];
     renderAccounts();
-    await loadTeamAccess();
-    show(feedback, '');
+    if (accountView === 'age-groups') await loadTeamAccess();
   } catch (error) {
-    list.innerHTML = '<tr><td colspan="8">Family account details could not be loaded.</td></tr>';
+    list.textContent = 'Family account details could not be loaded.';
     show(feedback, error.message);
   }
 }
@@ -605,6 +628,10 @@ programSelect?.addEventListener('change', updateProgramSummary);
 campaignType?.addEventListener('change', updateCampaignMode);
 campaignProgram?.addEventListener('change', () => { void refreshCampaignAudience(); });
 search?.addEventListener('input', renderAccounts);
+document.querySelectorAll('[data-account-filter]').forEach(button => button.addEventListener('click', () => {
+  accountFilter = button.dataset.accountFilter;
+  renderAccounts();
+}));
 document.querySelector('[data-account-refresh]')?.addEventListener('click', () => { void loadAccounts(); });
 document.querySelector('[data-team-access-refresh]')?.addEventListener('click', () => { void loadTeamAccess(); });
 document.querySelector('[data-registration-requests-refresh]')?.addEventListener('click', () => { void loadRegistrationRequests(); });
@@ -629,8 +656,9 @@ async function initialize() {
   adminUser = sessionData.session.user;
   adminMain.hidden = false;
   document.querySelector('[data-account-admin-email]').textContent = adminUser.email || '';
-  await Promise.all([loadAccounts(), loadRegistrationOptions()]);
-  if (accountView === 'add-player') await loadRegistrationRequests();
+  if (accountView === 'all') await loadAccounts();
+  if (accountView === 'age-groups') await loadTeamAccess();
+  if (accountView === 'add-player') await Promise.all([loadRegistrationOptions(), loadRegistrationRequests()]);
   updateCampaignMode();
   client.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') window.location.replace('parent-account.html'); });
 }

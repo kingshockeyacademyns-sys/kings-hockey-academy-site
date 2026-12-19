@@ -1,0 +1,55 @@
+.admin-family-accounts-page .family-accounts-workspace{max-width:none;margin:0;padding:32px max(6%,calc((100% - 1160px)/2)) 64px}
+.family-accounts-workspace[hidden],.family-accounts-workspace [hidden]{display:none!important}
+.family-accounts-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:24px 26px;background:linear-gradient(115deg,#171611,#32291a);border-top:3px solid #d9ad4b;color:#fffdf7;margin-bottom:18px}
+.family-accounts-header .eyebrow{margin:0 0 6px;color:#dfbc6a}
+.family-accounts-header h1{margin:0;color:#fffdf7;font:700 clamp(34px,5vw,58px)/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.family-accounts-header h1 em{color:#dfb653;font-style:normal}
+.family-accounts-header p:not(.eyebrow){margin:7px 0 0;color:#e1d9c9;font-size:14px}
+.family-accounts-header .family-accounts-identity{font-size:11px!important;color:#c1b69e!important;overflow-wrap:anywhere}
+.family-accounts-workspace .account-subnav,.family-account-filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.family-accounts-workspace .account-subnav a,.family-account-filters button{display:inline-flex;align-items:center;min-height:42px;padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px/1.3 Arial,sans-serif;text-decoration:none;cursor:pointer}
+.family-accounts-workspace .account-subnav a[aria-current=page],.family-account-filters button[aria-pressed=true]{background:#211d14;border-color:#211d14;color:#e7bd61}
+.family-accounts-workspace .account-admin-section{margin:14px 0 0;padding:clamp(16px,2.5vw,26px);background:#fffefa;border:1px solid #ded5c3}
+.family-accounts-workspace .account-admin-section-heading{align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.family-accounts-workspace .account-admin-section-heading .eyebrow{color:#866420;margin:0 0 4px}
+.family-accounts-workspace .account-admin-section-heading h2,.family-accounts-workspace .account-admin-section-heading h3{color:#211d14;font:700 32px/1.1 'Barlow Condensed','Arial Narrow',sans-serif}
+.family-accounts-workspace .account-search{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:14px 0 10px}
+.family-accounts-workspace .account-search label{width:auto;flex:1;min-width:min(230px,100%);font:700 12px/1.4 Arial,sans-serif;color:#625b4e}
+.family-accounts-workspace .account-search input{box-sizing:border-box;width:100%;min-height:44px;margin-top:5px;padding:10px 12px;font:15px Arial,sans-serif;border:1px solid #d8ceba;background:#fffefa}
+.family-accounts-workspace [data-account-total]{font:12px Arial,sans-serif;color:#746f63;padding-bottom:10px}
+.family-account-filters{margin:0 0 14px}
+.family-account-directory{display:grid;gap:9px}
+.family-directory-card{border:1px solid #ded5c3;border-left:3px solid #bd9134;background:#fffefa}
+.family-directory-card>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px 18px}
+.family-directory-card>summary::-webkit-details-marker{display:none}
+.family-directory-card>summary:hover{background:#f6f2e8}
+.family-directory-card>summary:focus-visible,.family-account-filters button:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
+.family-directory-name{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.family-directory-name strong{font:700 23px/1.15 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14}
+.family-directory-name small,.family-directory-players{font:12px/1.4 Arial,sans-serif;color:#625b4e}
+.family-directory-status{padding:5px 8px;background:#eee9dd;color:#594d37;font:700 11px/1.3 Arial,sans-serif}
+.family-directory-status.active{background:#e2eddf;color:#315d35}
+.family-directory-status.disabled,.family-directory-status.unconfirmed{background:#f3e5d5;color:#794b23}
+.family-directory-status.admin{background:#e8dfc6;color:#654817}
+.family-directory-card[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.family-directory-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 18px;background:#f6f2e8;border-top:1px solid #ded5c3}
+.family-directory-content>div{overflow-wrap:anywhere}
+.family-directory-content strong{font:700 12px Arial,sans-serif;color:#625b4e}
+.family-directory-content p{margin:4px 0;color:#393326;font:14px/1.5 Arial,sans-serif}
+.family-directory-actions{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.family-directory-actions button{min-height:38px;padding:8px 12px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px Arial,sans-serif;cursor:pointer}
+.family-directory-actions .account-delete-button{color:#8a3028}
+.family-directory-empty,.family-accounts-workspace .account-admin-note,.family-accounts-workspace .admin-privacy{color:#625b4e;font:13px/1.5 Arial,sans-serif}
+.family-accounts-workspace .account-table-wrap{max-width:100%;overflow:auto}
+.family-accounts-workspace .account-table th,.family-accounts-workspace .account-table td{font-size:12px}
+.family-accounts-workspace .account-table th{font-size:10px}
+.family-accounts-workspace .account-invite-form{margin-top:16px}
+.family-accounts-workspace .account-invite-form label{font:700 12px Arial,sans-serif}
+@media(max-width:620px){
+  .admin-family-accounts-page .family-accounts-workspace{padding:18px 4% 40px}
+  .family-accounts-header{padding:18px}
+  .family-directory-card>summary{padding:10px;gap:7px;flex-wrap:wrap}
+  .family-directory-name{flex-basis:60%}
+  .family-directory-content{grid-template-columns:1fr;padding:12px}
+  .family-accounts-workspace .account-subnav a,.family-account-filters button{padding:8px 10px;font-size:11px}
+}
