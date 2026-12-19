@@ -477,7 +477,7 @@ export function mountRink(host,initial,onChange) {
       gesture={before:copy(d),x,y,move:false};
       selectOnly(crypto.randomUUID());
       const isPlayer=Boolean(symbolsFor[tool]);
-      const symbolSize=['cone','puck','text'].includes(tool)||isPlayer ? 0.7 : 1;
+      const symbolSize=['cone','puck','text'].includes(tool)||isPlayer||lineTypes.includes(tool) ? 0.7 : 1;
       d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:symbolSize,labelScale:isPlayer?0.8:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
@@ -496,9 +496,12 @@ export function mountRink(host,initial,onChange) {
       for(const origin of gesture.origins) {const s=get(origin.id);s.x=origin.x+dx;s.y=origin.y+dy;}
     }
     else if(lineTypes.includes(tool) && mode==='freehand') {
-      if(o.points.length<500) o.points.push([x-o.x,y-o.y]);
-      else o.points[o.points.length-1]=[x-o.x,y-o.y];
-    } else if(lineTypes.includes(tool)||tool==='highlight') o.points=[[0,0],[x-o.x,y-o.y]];
+      const scale=Number(o.scale)||1,point=[(x-o.x)/scale,(y-o.y)/scale];
+      if(o.points.length<500) o.points.push(point);
+      else o.points[o.points.length-1]=point;
+    } else if(lineTypes.includes(tool)||tool==='highlight') {
+      const scale=Number(o.scale)||1;o.points=[[0,0],[(x-o.x)/scale,(y-o.y)/scale]];
+    }
     paint();
   });
   function finish(cancel) {
