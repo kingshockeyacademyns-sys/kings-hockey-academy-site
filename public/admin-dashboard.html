@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="admin-dashboard.css?v=admin-dashboard-overview-1">
+  <link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
 </head>
 <body class="admin-page admin-overview-page" data-admin-page="dashboard">
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
@@ -26,27 +26,31 @@
       <button class="admin-logout" data-admin-logout type="button">Sign out</button>
     </div>
   </header>
-  <main class="admin-main admin-overview-main">
-    <section class="admin-overview-hero"><div><p class="eyebrow red">KINGS HOCKEY ACADEMY · ADMINISTRATION</p><h1>ADMIN<br><em>DASHBOARD.</em></h1><p class="admin-overview-welcome">Welcome back, <strong data-admin-email>administrator</strong>.</p><p class="admin-overview-intro">Your central hub for registrations, programs, family accounts and team operations.</p></div><div class="admin-overview-hero-mark" aria-hidden="true"><span>K</span><small>EST. KHA</small></div></section>
-    <div class="alert error admin-message" data-admin-overview-error hidden role="status"></div>
-    <section class="admin-overview-stats" aria-label="Academy overview">
-      <article class="admin-overview-stat"><span>REGISTRATION SUBMISSIONS</span><strong data-overview-registrations>—</strong><a href="admin-submissions.html">View submissions ↗</a></article>
-      <article class="admin-overview-stat"><span>OPEN PROGRAMS</span><strong data-overview-open-programs>—</strong><a href="admin-programs.html">Manage programs ↗</a></article>
-      <article class="admin-overview-stat"><span>ALL PROGRAMS</span><strong data-overview-all-programs>—</strong><a href="admin-programs.html">Programs &amp; forms ↗</a></article>
-      <article class="admin-overview-stat"><span>ACTIVE WAIVERS</span><strong data-overview-waivers>—</strong><a href="admin-waivers.html">Manage waivers ↗</a></article>
-    </section>
-    <section class="admin-overview-section" aria-labelledby="admin-quick-actions-title"><div class="admin-overview-section-heading"><div><p class="eyebrow red">WORKSPACE</p><h2 id="admin-quick-actions-title">QUICK ACTIONS</h2></div><span>Choose an area to manage</span></div>
-      <div class="admin-overview-actions">
-        <a class="admin-overview-action" href="admin-program-dashboard.html"><span class="admin-action-number">01</span><span><strong>Programs</strong><small>Open the program dashboard to manage programs, submissions, waivers and parent accounts.</small></span><b aria-hidden="true">↗</b></a>
-        <a class="admin-overview-action" href="admin-teams.html"><span class="admin-action-number">02</span><span><strong>Teams</strong><small>Manage academy teams, age groups and team information.</small></span><b aria-hidden="true">↗</b></a>
-        <a class="admin-overview-action" href="admin-team-staff.html"><span class="admin-action-number">03</span><span><strong>Team Staff</strong><small>Manage staff access and team assignments.</small></span><b aria-hidden="true">↗</b></a>
-        <a class="admin-overview-action" href="admin-team-schedule.html"><span class="admin-action-number">04</span><span><strong>Team Schedules</strong><small>Review and update team schedule information.</small></span><b aria-hidden="true">↗</b></a>
+  <main class="admin-main dashboard-workspace" data-dashboard hidden>
+    <section class="dashboard-banner">
+      <div>
+        <p class="dashboard-kicker">Kings Hockey Academy · Administration</p>
+        <h1>Admin <em>Dashboard.</em></h1>
+        <p>Welcome back, <strong data-admin-email></strong>. Manage your academy from one place.</p>
       </div>
-    </section><section class="admin-overview-section admin-recent-section" aria-labelledby="admin-recent-title"><div class="admin-overview-section-heading"><div><p class="eyebrow red">LATEST ACTIVITY</p><h2 id="admin-recent-title">RECENT REGISTRATIONS</h2></div><a class="admin-overview-text-link" href="admin-submissions.html">ALL SUBMISSIONS ↗</a></div><div class="admin-recent-list" data-overview-recent><p class="admin-overview-loading">Loading recent registrations…</p></div></section>
-    <p class="admin-privacy">Administrator access is restricted. Registration information may include personal details about minors.</p>
+      <button type="button" class="dashboard-refresh" data-dashboard-refresh>Refresh <span aria-hidden="true">↻</span></button>
+    </section>
+    <section class="dashboard-section" data-dashboard-overview hidden aria-labelledby="dashboard-overview-title">
+      <div class="dashboard-heading"><div><p class="dashboard-kicker">At a glance</p><h2 id="dashboard-overview-title">Academy overview</h2></div></div>
+      <div class="dashboard-metrics" data-dashboard-metrics></div>
+    </section>
+    <section class="dashboard-section" aria-labelledby="dashboard-workspace-title">
+      <div class="dashboard-heading"><div><p class="dashboard-kicker">Workspace</p><h2 id="dashboard-workspace-title">Manage your academy</h2></div></div>
+      <div class="dashboard-groups" data-dashboard-groups></div>
+    </section>
+    <section class="dashboard-section" data-dashboard-activity hidden aria-labelledby="dashboard-activity-title">
+      <div class="dashboard-heading"><div><p class="dashboard-kicker">Latest activity</p><h2 id="dashboard-activity-title">Recent registrations</h2></div><a class="dashboard-text-link" href="admin-submissions.html">All submissions ↗</a></div>
+      <div class="dashboard-activity-list" data-dashboard-recent aria-live="polite"></div>
+    </section>
+    <p class="dashboard-privacy">Administrator access is restricted. Registration information may include personal details about minors.</p>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin.js?v=admin-dashboard-overview-1"></script>
+  <script type="module" src="js/admin-dashboard.js?v=workspace-2"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
   <script>(function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();</script>
