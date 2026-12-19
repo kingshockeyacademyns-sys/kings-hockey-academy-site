@@ -1,0 +1,28 @@
+.program-hub-heading{margin:8px 0 16px;border-bottom:1px solid #ded7c7;padding-bottom:14px}
+.program-hub-heading .eyebrow{margin:0 0 5px;color:#91691f}
+.program-hub-heading h2{margin:0;font:700 clamp(25px,3vw,34px)/1.1 var(--serif,Georgia,serif);color:#211d14}
+.program-hub-heading>p:last-child{margin:6px 0 0;color:#625b4e;font:13px/1.6 var(--sans,Arial,sans-serif)}
+.program-hub-list{display:grid;gap:10px;margin:0 0 24px;min-width:0}
+.program-hub-group,.program-hub-item{border:1px solid #ded7c7;background:#fffefa;min-width:0}
+.program-hub-group>summary,.program-hub-item>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px 16px}
+.program-hub-group>summary::-webkit-details-marker,.program-hub-item>summary::-webkit-details-marker{display:none}
+.program-hub-group>summary:hover,.program-hub-item>summary:hover{background:#f6f2e8}
+.program-hub-group>summary:focus-visible,.program-hub-item>summary:focus-visible{outline:2px solid #9a7026;outline-offset:2px}
+.program-hub-group>summary>span:first-child,.program-hub-item>summary>span:first-child{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+.program-hub-group>summary strong{font:700 21px/1.15 var(--serif,Georgia,serif);color:#211d14}
+.program-hub-group>summary small,.program-hub-item>summary small{font:11px/1.4 var(--sans,Arial,sans-serif);color:#746f63}
+.program-hub-group[open]>summary .family-payment-chevron,.program-hub-item[open]>summary .family-payment-chevron{transform:rotate(225deg);margin-top:4px}
+.program-hub-group-content{background:#f8f6ef;padding:10px 12px 12px;border-top:1px solid #e2dccd;display:grid;gap:8px}
+.program-hub-item>summary{padding:11px 12px}
+.program-hub-item>summary strong{font:700 17px/1.2 var(--serif,Georgia,serif);color:#211d14}
+.program-hub-tag{font:700 10px var(--sans,Arial,sans-serif);color:#765719;background:#f1e6cb;padding:5px 8px}
+.program-hub-detail{padding:10px 12px 14px;border-top:1px solid #e2dccd;color:#625b4e;font:13px/1.5 var(--sans,Arial,sans-serif)}
+.program-hub-detail p{margin:4px 0 8px;overflow-wrap:anywhere}
+.program-hub-detail p b{display:block;color:#40392e;font-size:11px}
+.program-hub-detail .button{margin-top:6px;text-decoration:none}
+.program-hub-link{justify-self:start;color:#805d17;font:700 11px/1.5 var(--sans,Arial,sans-serif);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:620px){
+  .program-hub-group>summary{padding:12px}
+  .program-hub-group-content{padding:8px}
+  .program-hub-item>summary{padding:10px;gap:8px}
+}
