@@ -147,7 +147,13 @@
   body, .practice-print-sheet { background:white !important; color:black !important; }
   .practice-print-sheet { display:block !important; font:12pt/1.4 Arial,sans-serif; }
   .practice-print-sheet article { break-inside:avoid; border-top:1px solid #aaa; padding-top:8px; }
-  .practice-print-sheet header { border-bottom:2px solid #333; margin-bottom:14px; }
+  .practice-print-sheet .print-header { display:flex; align-items:center; gap:16px; border-bottom:2px solid #aa812d; margin:0 0 16px; padding:0 0 12px; }
+  .practice-print-sheet .print-header > div { flex:1; min-width:0; }
+  .practice-print-sheet .print-header h1, .practice-print-sheet .print-header p { margin:3px 0; }
+  .practice-print-sheet .print-academy-logo { width:76px; height:76px; object-fit:contain; }
+  .practice-print-sheet .print-team-logo { width:62px; height:62px; object-fit:contain; }
+  .practice-print-sheet .print-notes { white-space:pre-line; }
+  .practice-print-sheet .print-footer { border-top:1px solid #aaa; margin-top:16px; padding-top:6px; font-size:9pt; color:#555; }
   .practice-print-sheet .print-kicker { font-size:9pt; font-weight:bold; text-transform:uppercase; color:#555; }
   .practice-print-sheet .print-rink { max-width:600px; }
   .practice-print-sheet svg { width:100%; max-height:250px; }

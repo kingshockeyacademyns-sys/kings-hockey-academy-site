@@ -243,14 +243,19 @@ async function saveDraft(asCopy) {
   } catch(e) {message(e?.code==='40001'?'This item changed. Reload before saving again.':'Could not save. Check the details and try again.',true);}
   finally {saving=false;}
 }
-function printItem(name,content,type) {
+async function printItem(name,content,type) {
   const sheet=document.querySelector('[data-print-sheet]')||document.body.appendChild(document.createElement('section'));
   sheet.dataset.printSheet='';sheet.className='practice-print-sheet';
   const diagram=d=>d?'<div class="print-rink">'+rinkSvg(d)+'</div>':'';
+  const teamLogos={'Nova Scotia Kings':'nova-scotia-kings.png','Nova Scotia Vipers':'nova-scotia-vipers.png','Quebec Predators':'quebec-predators-transparent.png','Montreal Sentinels':'montreal-sentinels-transparent.png'};
+  const teamLogo=type==='plan'?teamLogos[content.team]:null;
   let elapsed=0;
-  sheet.innerHTML='<header><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date,content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p></header>'+
-    (type==='drill'?diagram(content.diagram)+'<p>'+esc(content.description)+'</p>':
-      (content.slots||[]).map((s,i)=>{const start=elapsed;elapsed+=Number(s.minutes)||0;return '<article><p class="print-kicker">Minutes '+start+'–'+elapsed+'</p><h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>'+diagram(s.diagram)+'<p>'+esc(s.description)+'</p><p>'+esc(s.notes)+'</p></article>';}).join('')+'<p>'+esc(content.notes)+'</p>');
+  sheet.innerHTML='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date,content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p></div>'+
+    (teamLogo?'<img class="print-team-logo" src="assets/'+teamLogo+'" alt="'+esc(content.team)+'">':'')+'</header>'+
+    (type==='drill'?diagram(content.diagram)+'<p class="print-notes">'+esc(content.description)+'</p>':
+      (content.slots||[]).map((s,i)=>{const start=elapsed;elapsed+=Number(s.minutes)||0;return '<article><p class="print-kicker">Minutes '+start+'–'+elapsed+'</p><h2>'+(i+1)+'. '+esc(s.title)+' · '+esc(s.minutes)+' min</h2>'+diagram(s.diagram)+'<p class="print-notes">'+esc(s.description)+'</p><p class="print-notes">'+esc(s.notes)+'</p></article>';}).join('')+'<p class="print-notes">'+esc(content.notes)+'</p>')+
+    '<footer class="print-footer">Kings Hockey Academy · kingshockeyacademy.ca</footer>';
+  await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
   window.print();
 }
 function downloadSvg(diagram,name,png) {
