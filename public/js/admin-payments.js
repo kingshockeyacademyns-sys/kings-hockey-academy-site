@@ -1,24 +1,20 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountPayments } from './financial-payments.js?v=refund-management-1';
+import { mountPayments, fetchAllAdminPayments } from './financial-payments.js?v=payment-pages-1';
 const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY
   ?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
 const $=s=>document.querySelector(s);
 const box=$('[data-payment-message]');
 const money=v=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(v||0)/100);
-let rows=[];
-function stats(data){
-  rows=data;
-  const total=key=>data.filter(r=>r.payment_status!=='cancelled').reduce((n,r)=>n+Number(r[key]||0),0);
-  $('[data-stat-due]').textContent=money(total('amount_due_cents'));
-  $('[data-stat-confirmed]').textContent=money(total('confirmed_cents'));
-  const confirmed=data.reduce((n,r)=>n+Number(r.confirmed_cents||0),0);
-  const refunded=data.reduce((n,r)=>n+Number(r.refund?.amount_cents||0)+(r.refunds||[]).reduce((a,f)=>a+Number(f.amount_cents||0),0),0);
+function stats(data,totals){
+  $('[data-stat-due]').textContent=money(totals.amount_due_cents);
+  const confirmed=Number(totals.confirmed_cents||0);
+  const refunded=Number(totals.refunded_cents||0);
   $('[data-stat-confirmed]').textContent=money(confirmed);
   $('[data-stat-refunded]').textContent=money(refunded);
   $('[data-stat-net]').textContent=money(confirmed-refunded);
-  $('[data-stat-balance]').textContent=money(total('balance_cents'));
+  $('[data-stat-balance]').textContent=money(totals.balance_cents);
   const reports=$('[data-stat-reports]');
-  if(reports) reports.textContent=String(data.reduce((n,r)=>n+r.payments.filter(p=>p.status==='reported').length,0));
+  if(reports) reports.textContent=String(totals.reports||0);
 }
 async function start(){
   const main=$('.account-admin-main');
@@ -42,7 +38,10 @@ async function start(){
   $('[data-payment-admin-email]').textContent=session.user.email||'';
   const load=mountPayments(client,$('[data-payment-list]'),$('[data-payment-feedback]'),true,stats);
   $('[data-payment-refresh]').onclick=load;
-  $('[data-payment-export]').onclick=()=>{
+  $('[data-payment-export]').onclick=async()=>{
+    const button=$('[data-payment-export]');button.disabled=true;
+    try{
+    const rows=await fetchAllAdminPayments(client);
     const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
     const lines=[['Family','Email','Source','Title','Player','Amount due CAD','Confirmed CAD','Refunded CAD','Net received CAD','Outstanding CAD','Awaiting verification CAD','Status'],
       ...rows.map(r=>[r.guardian_name,r.email,r.source_type,r.tryout?.title||r.program?.title||r.program_type,r.player_first+' '+r.player_last,
@@ -52,6 +51,8 @@ async function start(){
         r.balance_cents===null?'':r.balance_cents/100,r.reported_cents/100,r.payment_status])];
     const url=URL.createObjectURL(new Blob(['\uFEFF',lines.map(line=>line.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='kha-payment-ledger.csv';a.click();URL.revokeObjectURL(url);
+    }catch(error){box.textContent=error.message||'The full ledger could not be exported.';box.hidden=false;}
+    finally{button.disabled=false;}
   };
   document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-logout]')){await client.auth.signOut();location.replace('parent-account.html');}});
   await load();

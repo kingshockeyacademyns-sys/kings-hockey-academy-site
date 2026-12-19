@@ -256,11 +256,28 @@ async function printInvoice(client,id,message) {
     win.document.close();win.focus();
   }catch(error){win.close();message(error.message);}
 }
+export async function fetchAdminPaymentPage(client,page=1,search='',filter='all',size=10) {
+  const {data,error}=await client.rpc('kha_admin_payment_page',{
+    p_page:page,p_size:size,p_search:search,p_filter:filter
+  });
+  if(error)throw error;
+  return data;
+}
+export async function fetchAllAdminPayments(client) {
+  const first=await fetchAdminPaymentPage(client,1,'','all',50);
+  const rows=[...(first.registrations||[])];
+  for(let page=2;page<=first.pages;page++){
+    const next=await fetchAdminPaymentPage(client,page,'','all',50);
+    rows.push(...(next.registrations||[]));
+  }
+  return rows;
+}
 export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   if(!root||!box)return async()=>{};
   let rows=[],metadata=new Map(),selection=null;
   const business=admin&&new URLSearchParams(window.location.search).get('view')==='business';
   let adminQuery='',adminFilter='all';
+  let adminPage=1,adminMeta=null,adminRequest=0,searchTimer;
   const adminOpen=new Set();
   const openPlayers=new Set();
   let openPayment=null;
@@ -282,23 +299,55 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   }
   function renderAdminGroups(){
     const groups=root.querySelector('[data-admin-family-groups]');
-    if(groups)groups.innerHTML=adminFamilyGroups(rows,adminQuery,adminFilter,adminOpen);
+    if(groups)groups.innerHTML=adminFamilyGroups(rows,'','all',adminOpen);
+  }
+  function adminPager(){
+    if(!adminMeta)return '';
+    const {page,pages,family_count:count,page_size:size}=adminMeta;
+    const start=count?(page-1)*size+1:0,end=Math.min(page*size,count);
+    return '<nav class="admin-payment-pagination" aria-label="Payment pages">'+
+      '<span>Families '+start+'–'+end+' of '+count+' · Page '+page+' of '+pages+'</span>'+
+      '<div><button type="button" data-payment-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>Previous</button>'+
+      '<button type="button" data-payment-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>Next</button></div></nav>';
   }
   function renderAdmin(){
-    if(business){root.innerHTML=businessLedger(rows);return;}
-    const counts=adminFamilyCounts(rows);
+    if(business){root.innerHTML=adminPager()+businessLedger(rows)+adminPager();return;}
+    const activeSearch=document.activeElement?.matches('[data-admin-family-search]');
+    const cursor=activeSearch?document.activeElement.selectionStart:null;
+    const counts=adminMeta?.counts||adminFamilyCounts(rows);
     root.innerHTML='<div class="admin-payment-filters"><label>Search families, players or programs'+
       '<input type="search" data-admin-family-search placeholder="Search" value="'+esc(adminQuery)+'"></label>'+
       '</div><div class="admin-payment-filter-tabs" aria-label="Filter families">'+[['all','All families'],['review','Review pending'],['outstanding','Outstanding'],['paid','Paid']].map(([v,l])=>
-        '<button type="button" data-admin-family-filter="'+v+'" aria-pressed="'+(v===adminFilter)+'">'+l+' <span>'+counts[v]+'</span></button>').join('')+'</div><div data-admin-family-groups></div>';
+        '<button type="button" data-admin-family-filter="'+v+'" aria-pressed="'+(v===adminFilter)+'">'+l+' <span>'+counts[v]+'</span></button>').join('')+'</div>'+
+      adminPager()+'<div data-admin-family-groups></div>'+adminPager();
     renderAdminGroups();
+    if(activeSearch){
+      const input=root.querySelector('[data-admin-family-search]');
+      input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);
+    }
   }
   const message=(text,kind='error')=>{box.textContent=text;box.className='alert '+kind;box.hidden=!text;};
   const reportError=error=>{
     if(error.code==='PAYMENT_SIGN_IN_REQUIRED')showPaymentSignIn(box,client);
     else message(error.message);
   };
+  async function loadAdminPage(){
+    rememberAdmin();
+    const request=++adminRequest;
+    if(!adminMeta)root.textContent='Loading payments…';
+    try{
+      const result=await fetchAdminPaymentPage(client,adminPage,adminQuery,adminFilter);
+      if(request!==adminRequest)return;
+      adminMeta=result;adminPage=result.page;rows=result.registrations||[];
+      renderAdmin();onLoad(rows,result.totals);message('');
+    }catch(error){
+      if(request!==adminRequest)return;
+      if(!adminMeta)root.textContent='Payments could not be loaded.';
+      reportError(error);
+    }
+  }
   async function load(){
+    if(admin)return loadAdminPage();
     rememberFamilyState();
     if(admin&&!business)rememberAdmin();
     root.textContent='Loading payments…';
@@ -371,7 +420,8 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
   });
   root.addEventListener('input',event=>{
     if(!admin||business||!event.target.matches('[data-admin-family-search]'))return;
-    rememberAdmin();adminQuery=event.target.value;renderAdminGroups();
+    rememberAdmin();adminQuery=event.target.value.slice(0,200);adminPage=1;
+    ++adminRequest;clearTimeout(searchTimer);searchTimer=setTimeout(loadAdminPage,250);
   });
   root.addEventListener('submit',async event=>{
     const refund=event.target.closest('[data-refund-form]');
@@ -421,11 +471,17 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     }catch(error){button.disabled=false;reportError(error);}
   });
   root.addEventListener('click',async event=>{
+    const pageButton=event.target.closest('[data-payment-page]');
+    if(admin&&pageButton){
+      rememberAdmin();adminPage=Number(pageButton.dataset.paymentPage);adminOpen.clear();
+      await loadAdminPage();
+      root.querySelector('.admin-payment-pagination')?.scrollIntoView({block:'nearest'});
+      return;
+    }
     const filter=event.target.closest('[data-admin-family-filter]');
     if(admin&&!business&&filter){
-      rememberAdmin();adminFilter=filter.dataset.adminFamilyFilter;
-      root.querySelectorAll('[data-admin-family-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===filter)));
-      renderAdminGroups();return;
+      rememberAdmin();adminFilter=filter.dataset.adminFamilyFilter;adminPage=1;adminOpen.clear();
+      clearTimeout(searchTimer);await loadAdminPage();return;
     }
     const receipt=event.target.closest('[data-refund-receipt]');
     if(receipt){
