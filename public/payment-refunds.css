@@ -1,0 +1,36 @@
+.payment-refund-form {
+  margin-top: 18px;
+  border: 1px solid #d8c9a7;
+  padding: 12px 15px;
+  background: #fffefa;
+}
+.payment-refund-form summary {
+  cursor: pointer;
+  color: #76540f;
+  font-weight: 700;
+}
+.payment-refund-form form,
+.payment-refund-form form > label {
+  display: grid;
+  gap: 8px;
+}
+.payment-refund-form form { margin-top: 14px; gap: 14px; }
+.payment-refund-form .form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.payment-refund-form input:not([type=checkbox]),
+.payment-refund-form select,
+.payment-refund-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d8d0bf;
+  background: white;
+  color: #211d14;
+}
+.payment-refund-form input[type=checkbox] { width: auto; }
+.payment-refund-form .button { justify-self: start; }
+@media (max-width: 600px) {
+  .payment-refund-form .form-row { grid-template-columns: 1fr; }
+}

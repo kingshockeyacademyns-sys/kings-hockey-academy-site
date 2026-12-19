@@ -1,4 +1,4 @@
-import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=session-recovery-1';
+import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=refunds-1';
 import { paymentRequest } from './payment-request.js?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';

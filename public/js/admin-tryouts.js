@@ -219,7 +219,7 @@ async function showSubmissions(t) {
     (s.registration_status==='active'?'<button type="button" data-cancel-registration="'+esc(s.id)+'">Cancel registration</button>':'')+'</article>').join(''):'No submissions yet.';
   root.querySelectorAll('[data-cancel-registration]').forEach(b=>b.onclick=async()=>{
     const reason=prompt('Enter the reason for cancelling this registration.');if(!reason?.trim())return;
-    const reference=prompt('If a full refund has already been returned, enter its reference. Leave blank if no payment was received.');
+    const reference=prompt('Enter the reference for any remaining refund already returned. Leave blank if the full amount was already refunded or no payment was received.');
     if(reference===null||!confirm('Cancel this registration and retain its financial history?'))return;
     const {error}=await client.rpc('kha_cancel_tryout_registration',{p_id:b.dataset.cancelRegistration,p_reason:reason.trim(),p_refund_reference:reference.trim()||null});
     if(error)notice(error.message);else{notice('Registration cancelled.');await showSubmissions(t);}

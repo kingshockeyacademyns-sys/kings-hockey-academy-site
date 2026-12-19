@@ -14,6 +14,21 @@ function paymentForm(index,admin) {
     (admin?'<label>Admin note<textarea name="note" maxlength="1000"></textarea></label>':'')+
     '<button class="button button-gold" type="submit">'+(admin?'Record confirmed payment':'Report payment')+'</button></form>';
 }
+function refundedAmount(row) {
+  return Number(row.refund?.amount_cents||0)+(row.refunds||[]).reduce((sum,r)=>sum+Number(r.amount_cents||0),0);
+}
+function refundForm(index,available) {
+  return '<details class="payment-refund-form"><summary>Record refund</summary>'+
+    '<p>Record money already returned to the family. This does not transfer money or cancel the registration.</p>'+
+    '<form data-refund-form="'+index+'"><div class="form-row">'+
+    '<label>Refund amount (CAD)<input name="amount" type="number" min="0.01" step="0.01" max="'+(available/100).toFixed(2)+'" value="'+(available/100).toFixed(2)+'" required></label>'+
+    '<label>Method<select name="method"><option value="etransfer">E-transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label>'+
+    '<label>Refund date<input name="date" type="date" max="'+today()+'" value="'+today()+'" required></label>'+
+    '<label>Reference<input name="reference" minlength="3" maxlength="160" required></label></div>'+
+    '<label>Reason<textarea name="reason" minlength="3" maxlength="1000" required></textarea></label>'+
+    '<label><input type="checkbox" name="returned" required> I confirm this money has already been returned.</label>'+
+    '<button class="button button-gold" type="submit">Record refund</button></form></details>';
+}
 function card(r,index,admin,compact=false) {
   const history=compact&&r.payments.length?'<ul class="family-payment-history">'+r.payments.map(p=>
     '<li><div><strong>'+money(p.amount_cents)+'</strong><span>'+esc(p.status==='reported'?'Awaiting verification':p.status)+'</span></div>'+
@@ -27,10 +42,15 @@ function card(r,index,admin,compact=false) {
   return (compact?'<section class="family-payment-content">':'<section class="account-admin-section"><p class="eyebrow red">'+esc(r.source_type==='tryout'?'TRYOUT':'PROGRAM')+'</p><h2>'+esc(title(r))+'</h2>'+
     '<p>Player: '+esc(r.player_first+' '+r.player_last)+(admin?' · '+esc(r.guardian_name||r.email):'')+'</p>')+
     (r.payment_status==='cancelled'?'<p>Registration cancelled.</p>':'')+
-    (r.refund?'<p>Full refund recorded: '+money(r.refund.amount_cents)+' · '+esc(r.refund.reference)+'</p>':'')+
+    (refundedAmount(r)>0?'<h3>Refund history</h3><p>Total refunded: '+money(refundedAmount(r))+'</p><ul class="family-payment-history">'+
+      (r.refund?'<li>'+money(r.refund.amount_cents)+' · '+esc(r.refund.reference)+'</li>':'')+
+      (r.refunds||[]).map(f=>'<li><strong>'+money(f.amount_cents)+'</strong> · '+esc(method(f.method))+' · '+esc(f.refund_date)+
+        '<small>'+esc(f.reference)+(admin?' · '+esc(f.reason):'')+'</small></li>').join('')+'</ul>':'')+
     '<div class="account-stats">'+[['Amount due',r.amount_due_cents],['Confirmed',r.confirmed_cents],['Outstanding',r.balance_cents],['Awaiting verification',r.reported_cents]].map(([label,value])=>'<article><strong>'+money(value)+'</strong><span>'+label+'</span></article>').join('')+'</div>'+
     (r.invoice?'<p>Invoice '+esc(r.invoice.invoice_number)+'</p>':'')+invoice+
-    '<h3>Payment history</h3>'+history+reviews+(r.available_to_report_cents>0?paymentForm(index,admin):'')+'</section>';
+    '<h3>Payment history</h3>'+history+reviews+(r.available_to_report_cents>0?paymentForm(index,admin):'')+
+    (admin&&r.refunds_available&&r.payment_status!=='cancelled'&&r.confirmed_cents>refundedAmount(r)
+      ?refundForm(index,r.confirmed_cents-refundedAmount(r)):'')+'</section>';
 }
 function familyCard(r,index) {
   const status=({paid:'Paid',partial:'Part paid',unpaid:'Outstanding',amount_to_confirm:'Amount to confirm',cancelled:'Cancelled'})[r.payment_status]||'Payment details';
@@ -189,10 +209,10 @@ function adminFamilyGroups(rows,query='',filter='all',openKeys=new Set()) {
 function businessLedger(rows) {
   if(!rows.length)return '<p>No payment records available.</p>';
   return '<div class="admin-business-table-wrap"><table class="admin-business-table"><thead><tr>'+
-    ['Family','Player','Registration','Amount due','Confirmed','Outstanding','Awaiting verification','Status'].map(h=>'<th>'+h+'</th>').join('')+
+    ['Family','Player','Registration','Amount due','Confirmed','Refunded','Outstanding','Awaiting verification','Status'].map(h=>'<th>'+h+'</th>').join('')+
     '</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.guardian_name||r.email||'Unlinked family')+'</td><td>'+
     esc([r.player_first,r.player_last].filter(Boolean).join(' '))+'</td><td>'+esc(title(r))+'</td>'+
-    [r.amount_due_cents,r.confirmed_cents,r.balance_cents,r.reported_cents].map(v=>'<td>'+money(v)+'</td>').join('')+
+    [r.amount_due_cents,r.confirmed_cents,refundedAmount(r),r.balance_cents,r.reported_cents].map(v=>'<td>'+money(v)+'</td>').join('')+
     '<td>'+esc(r.payment_status)+'</td></tr>').join('')+'</tbody></table></div>';
 }
 async function printInvoice(client,id,message) {
@@ -263,6 +283,15 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     try{
       rows=((await invoke(client,{action:admin?'admin_list':'parent_list'})).registrations||[])
         .filter(r=>r.source_type!=='tryout'||Number(r.amount_due_cents)>0);
+      const {data:refunds,error:refundError}=await client.rpc('kha_refund_history',{
+        p_program_ids:rows.filter(r=>r.source_type==='program').map(r=>r.source_id),
+        p_tryout_ids:rows.filter(r=>r.source_type==='tryout').map(r=>r.source_id)
+      });
+      if(refundError&&refundError.code!=='PGRST202')throw refundError;
+      rows.forEach(r=>{
+        r.refunds=(refunds||[]).filter(f=>f.source_type===r.source_type&&String(f.source_id)===String(r.source_id));
+        r.refunds_available=!refundError;
+      });
       if(admin)renderAdmin();
       else {
         metadata=new Map();
@@ -313,6 +342,28 @@ export function mountPayments(client,root,box,admin=false,onLoad=()=>{}) {
     rememberAdmin();adminQuery=event.target.value;renderAdminGroups();
   });
   root.addEventListener('submit',async event=>{
+    const refund=event.target.closest('[data-refund-form]');
+    if(admin&&refund){
+      event.preventDefault();
+      const row=rows[Number(refund.dataset.refundForm)];
+      const amount=Math.round(Number(refund.elements.amount.value)*100);
+      if(!Number.isSafeInteger(amount)||amount<1||amount>row.confirmed_cents-refundedAmount(row)||!refund.elements.returned.checked){
+        message('Enter an amount within the remaining refundable balance.');return;
+      }
+      const button=refund.querySelector('button');button.disabled=true;
+      refund.dataset.requestId ||= crypto.randomUUID();
+      try{
+        const {error}=await client.rpc('kha_record_refund',{
+          p_kind:row.source_type,p_source_id:String(row.source_id),p_amount:amount,
+          p_method:refund.elements.method.value,p_date:refund.elements.date.value,
+          p_reference:refund.elements.reference.value.trim(),p_reason:refund.elements.reason.value.trim(),
+          p_request_id:refund.dataset.requestId
+        });
+        if(error)throw error;
+        await load();message('Refund recorded. Original payment and invoice retained.','success');
+      }catch(error){button.disabled=false;message(error.message||'Refund could not be recorded.');}
+      return;
+    }
     const form=event.target.closest('[data-payment-form]');if(!form)return;
     event.preventDefault();const row=rows[Number(form.dataset.paymentForm)];
     const amount=Math.round(Number(form.elements.amount.value)*100);
