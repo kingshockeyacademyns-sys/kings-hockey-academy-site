@@ -94,6 +94,12 @@ function sampled(points) {
 }
 const path = pts => pts.map((p,i)=>(i?'L':'M')+Number(p[0]).toFixed(1)+' '+Number(p[1]).toFixed(1)).join(' ');
 const stroke = (d,c,w=2.5,extra='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>';
+function netArtwork() {
+  return '<g fill="white" stroke="#df151b" stroke-width="1.6" stroke-linejoin="round">'+
+    '<path d="M-13 -24 H0 Q13 -24 13 -11 V11 Q13 24 0 24 H-13 Z"/>'+
+    '<path d="M-13 -24 Q-2 -23 -2 -12 V12 Q-2 23 -13 24 M-2 0 H13" fill="none"/></g>';
+}
+const netDirections = [[0,'Left'],[45,'Upper left'],[90,'Up'],[135,'Upper right'],[180,'Right'],[-135,'Lower right'],[-90,'Down'],[-45,'Lower left']];
 function lineMarkup(o,c) {
   let points=o.points||[];
   if(o.mode==='straight' || ['pass','shot'].includes(o.type) && o.mode!=='freehand') points=[[0,0],points[points.length-1]||[0,0]];
@@ -150,7 +156,7 @@ function shapeMarkup(o) {
     '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="white">'+label+'</text>';
   if(t==='cone') return '<path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/>';
   if(t==='puck') return circle(0,0,5,c);
-  if(t==='net') return '<rect x="-18" y="-12" width="36" height="24" rx="3" fill="white" stroke="'+c+'" stroke-width="3"/>'+stroke('M-9 -12 V12 M0 -12 V12 M9 -12 V12 M-18 0 H18',c,1);
+  if(t==='net') return netArtwork();
   if(t==='text') return '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
   return '';
@@ -167,6 +173,7 @@ export function rinkSvg(input,selected='',interactive=false) {
 
 function toolIcon(t) {
   if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
+  if(t==='net') return '<svg viewBox="0 0 32 28" aria-hidden="true"><g transform="translate(16 14) scale(.48)">'+netArtwork()+'</g></svg>';
   const players={f1:['F1','#287f99'],d1:['D1','#b71928'],f:['F','#287f99'],d:['D','#b71928'],g:['G','#20364d'],c:['C','#222222']};
   const icons={
     select:'<path d="M16 2v24 M4 14h24 M12 6l4-4 4 4 M12 22l4 4 4-4 M8 10l-4 4 4 4 M24 10l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -182,18 +189,22 @@ function toolIcon(t) {
 }
 export function mountRink(host,initial,onChange) {
   let d=normalize(initial),tool='select',selected='',color=colors[0],mode='freehand',puck=false,stop=false;
-  let undo=[],redo=[],gesture=null;
+  let undo=[],redo=[],gesture=null,netRotation=0,netScale=1,netAdjusting=false;
   const tools=['select',...lineTypes,'f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
     '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>').join('')+'</div>'+
+    '<div class="rink-net-controls" data-net-controls hidden><div class="net-directions" role="group" aria-label="Net direction">'+
+      netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
+    '</div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
+    '<label>Size <output data-net-size></output><input type="range" data-net-scale min=".4" max="3" step=".1"></label></div>'+
     '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
-    '<label>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
+    '<label data-color-control>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
     '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
     '<label data-line-option>Line style<select data-variant></select></label>'+
     '<button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button></div>'+
     '<p class="rink-help" data-help></p><div class="rink-inspector" data-inspector hidden>'+
-    '<label>Rotation<input type="number" data-rotation min="-360" max="360" step="15"></label>'+
-    '<label>Size<input type="number" data-scale min=".4" max="3" step=".1"></label>'+
+    '<label data-general-transform>Rotation<input type="number" data-rotation min="-360" max="360" step="15"></label>'+
+    '<label data-general-transform>Size<input type="number" data-scale min=".4" max="3" step=".1"></label>'+
     '<label data-text-label>Text<input data-text maxlength="60"></label><button type="button" data-remove>Remove selected</button></div>';
   const surface=host.querySelector('[data-surface-host]'),q=s=>host.querySelector(s);
   const get=id=>d.shapes.find(o=>o.id===id);
@@ -204,6 +215,13 @@ export function mountRink(host,initial,onChange) {
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
     q('[data-mode]').value=mode;
     const o=get(selected);
+    const netActive=tool==='net'||o?.type==='net';
+    q('[data-net-controls]').hidden=!netActive;
+    q('[data-color-control]').hidden=netActive;
+    host.querySelectorAll('[data-general-transform]').forEach(el=>el.hidden=o?.type==='net');
+    q('[data-net-rotation]').value=netRotation;q('[data-net-scale]').value=netScale;
+    q('[data-net-angle]').textContent=netRotation+'°';q('[data-net-size]').textContent=Math.round(netScale*100)+'%';
+    host.querySelectorAll('[data-net-direction]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.netDirection)===netRotation)));
     host.querySelectorAll('[data-line-option]').forEach(el=>el.hidden=!(lineTypes.includes(tool)||o&&lineTypes.includes(o.type)));
     const activeType=o&&lineTypes.includes(o.type)?o.type:tool;
     const variants=[['plain','Standard'],['stop','With stop']];
@@ -217,7 +235,7 @@ export function mountRink(host,initial,onChange) {
       q('[data-rotation]').value=o.rotation||0;q('[data-scale]').value=o.scale||1;
       q('[data-text-label]').hidden=o.type!=='text';q('[data-text]').value=o.text||'';
     }
-    q('[data-help]').textContent=tool==='select'?'Select and drag an object to move it.':
+      q('[data-help]').textContent=tool==='select'?'Select and drag an object to move it.':
       lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+'.':'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
   }
   function paint() {
@@ -233,7 +251,11 @@ export function mountRink(host,initial,onChange) {
   }
   host.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.tool) {
+    if(b.dataset.netDirection!==undefined) {
+      netRotation=Number(b.dataset.netDirection);
+      const o=get(selected);if(o?.type==='net'){snapshot();o.rotation=netRotation;changed();}
+      render();
+    } else if(b.dataset.tool) {
       tool=b.dataset.tool;selected='';
       if(['f1','f','g'].includes(tool)) color=colors[1];
       else if(['d1','d'].includes(tool)) color=colors[2];
@@ -243,9 +265,21 @@ export function mountRink(host,initial,onChange) {
     else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selected='';render();changed();}
     else if(b.hasAttribute('data-remove') && get(selected)) {snapshot();d.shapes=d.shapes.filter(o=>o.id!==selected);selected='';render();changed();}
   });
+  host.addEventListener('input',e=>{
+    const el=e.target;
+    if(!el.matches('[data-net-rotation],[data-net-scale]'))return;
+    netRotation=Number(q('[data-net-rotation]').value);netScale=Number(q('[data-net-scale]').value);
+    const o=get(selected);
+    if(o?.type==='net') {
+      if(!netAdjusting){snapshot();netAdjusting=true;}
+      o.rotation=netRotation;o.scale=netScale;changed();
+    }
+    render();
+  });
   host.addEventListener('change',e=>{
     const el=e.target,o=get(selected);
-    if(el.matches('[data-surface]')) {
+    if(el.matches('[data-net-rotation],[data-net-scale]')) {netAdjusting=false;}
+    else if(el.matches('[data-surface]')) {
       snapshot();d.surface=el.value;selected='';render();changed();
     } else if(el.matches('[data-color]')) {
       color=el.value;if(o){snapshot();o.color=color;render();changed();}
@@ -269,13 +303,18 @@ export function mountRink(host,initial,onChange) {
       selected=e.target.closest('[data-shape]')?.dataset.shape||'';
       const o=get(selected);if(!o){render();return;}
       color=o.color||colors[0];
+      if(o.type==='net') {
+        netRotation=((Number(o.rotation)||0)%360+360)%360;
+        if(netRotation>180) netRotation-=360;
+        netScale=Number(o.scale)||1;
+      }
       if(lineTypes.includes(o.type)) {mode=o.mode||'straight';puck=!!o.puck;stop=!!o.stop;}
       gesture={before:copy(d),x,y,ox:o.x,oy:o.y,move:true};
     } else {
       if(d.shapes.length>=250)return;
       gesture={before:copy(d),x,y,move:false};
       selected=crypto.randomUUID();
-      d.shapes.push({id:selected,type:tool,x,y,color,rotation:0,scale:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
+      d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
   });

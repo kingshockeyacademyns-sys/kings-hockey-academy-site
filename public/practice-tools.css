@@ -66,6 +66,14 @@
 .rink-tools button:hover::after, .rink-tools button:focus-visible::after { opacity:1; visibility:visible; }
 .rink-tools button:first-child::after { left:0; transform:none; }
 .rink-tools button[data-tool="f1"], .rink-tools button[data-tool="cone"] { margin-left:5px; }
+.rink-net-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:10px; border:1px solid var(--line); background:#eee9de; }
+.net-directions { display:flex; flex-wrap:wrap; gap:3px; }
+.practice-workspace .net-directions button { width:34px; height:34px; min-height:0; padding:2px; display:grid; place-items:center; }
+.net-directions svg { width:26px; height:26px; }
+.practice-workspace .net-directions button[aria-pressed="true"] { background:#e0c88e; border-color:#987329; }
+.rink-net-controls label { flex:1 1 135px; max-width:240px; grid-template-columns:1fr auto; align-items:center; }
+.rink-net-controls input[type="range"] { grid-column:1 / -1; padding:0; border:0; background:transparent; accent-color:#927022; }
+.rink-net-controls output { font-weight:400; }
 .practice-workspace .rink-tools button[aria-pressed="true"],
 .practice-workspace .rink-tools button[aria-pressed="true"]:hover { background:#29251b; color:#f4ce73; border-color:#29251b; }
 .rink-help { margin:0; color:#655b49; font-size:12px; }
