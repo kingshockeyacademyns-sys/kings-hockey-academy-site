@@ -3,6 +3,58 @@
 -- Linked financial history is erased. This does not refund real money.
 begin;
 
+-- Allow only the explicitly selected rows during a master-admin test purge.
+-- All normal financial and submission protections remain in place.
+create table if not exists private.kha_test_purge_scope (
+  transaction_id bigint not null,
+  table_name text not null,
+  row_id text not null,
+  primary key (transaction_id, table_name, row_id)
+);
+alter table private.kha_test_purge_scope enable row level security;
+revoke all on private.kha_test_purge_scope from public, anon, authenticated, service_role;
+
+create or replace function private.kha_test_purge_allowed(p_table text, p_id text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce(private.is_kha_master_admin(), false) and exists (
+    select 1 from private.kha_test_purge_scope
+    where transaction_id = txid_current() and table_name = p_table and row_id = p_id
+  );
+$$;
+revoke all on function private.kha_test_purge_allowed(text,text) from public, anon;
+grant execute on function private.kha_test_purge_allowed(text,text) to authenticated, service_role;
+
+-- Patch the existing live guards only at their DELETE rejection.
+-- Abort if the expected definitions differ from the inspected versions.
+do $patch$
+declare
+  r record;
+  v_def text;
+  v_pos integer;
+  v_needle text;
+begin
+  for r in select * from (values
+    ('private.kha_protect_invoice()'::regprocedure, 'Issued financial history must be retained'),
+    ('private.kha_guard_payment()'::regprocedure, 'Payment history must be retained'),
+    ('private.kha_protect_tryout_submission()'::regprocedure, 'Tryout submissions must be retained')
+  ) as f(fn, message) loop
+    v_def := pg_get_functiondef(r.fn);
+    v_needle := 'raise exception ' || quote_literal(r.message);
+    v_pos := strpos(lower(v_def), lower(v_needle));
+    if v_pos = 0 or strpos(lower(substr(v_def, v_pos + length(v_needle))), lower(v_needle)) > 0 then
+      raise exception 'Unexpected protection function definition for %', r.fn;
+    end if;
+    v_def := overlay(v_def placing
+      'if private.kha_test_purge_allowed(tg_table_name, old.id::text) then return old; end if; ' ||
+      substr(v_def, v_pos, length(v_needle))
+      from v_pos for length(v_needle));
+    execute v_def;
+  end loop;
+end;
+$patch$;
+
+
 create or replace function public.kha_purge_test_library_entry(
   p_kind text, p_id uuid, p_confirmation text default null, p_execute boolean default false
 ) returns jsonb
@@ -89,6 +141,14 @@ begin
     raise exception 'Type the exact confirmation to delete';
   end if;
 
+  -- The live guards allow only these rows in this transaction.
+  insert into private.kha_test_purge_scope(transaction_id, table_name, row_id)
+    select txid_current(), 'invoices', x::text from unnest(v_invoices) x
+    union all select txid_current(), 'invoice_items', id::text from public.invoice_items where invoice_id = any(v_invoices)
+    union all select txid_current(), 'registration_payments', x::text from unnest(v_reg_payments) x
+    union all select txid_current(), 'tryout_payments', x::text from unnest(v_try_payments) x
+    union all select txid_current(), 'tryout_submissions', x::text from unnest(v_subs) x;
+
   delete from public.payment_audit_log where invoice_id = any(v_invoices)
     or registration_payment_id = any(v_reg_payments) or tryout_payment_id = any(v_try_payments);
   delete from public.invoice_items where invoice_id = any(v_invoices);
@@ -110,6 +170,7 @@ begin
     delete from public.tryout_sessions where tryout_id = p_id;
     delete from public.tryout_opportunities where id = p_id;
   end if;
+  delete from private.kha_test_purge_scope where transaction_id = txid_current();
   -- Keep a minimal record of the administrative action without family details.
   insert into public.payment_audit_log(actor_user_id, event_type, event_details)
     values (auth.uid(), 'test_library_purged', (v_result - 'title') ||
