@@ -24,7 +24,15 @@ for(const [prefix,role] of [['f','Forward'],['d','Defence']]) {
 }
 const numberedPlayer = t => /^[fd][1-5]$/.test(t);
 names.puckGroup='Puck group';
+const equipment=['cone','borderH','borderV','triangle','bar','stickLeft','stickRight','tire'];
+Object.assign(names,{borderH:'Border horizontal',borderV:'Border vertical',triangle:'Triangle',bar:'Bar',stickLeft:'Hockey stick left',stickRight:'Hockey stick right',tire:'Tire'});
 const puckCluster=[[-6,-4],[0,-6],[6,-3],[-7,3],[0,1],[6,5],[-1,8]];
+function equipmentArt(t,c) {
+  const paths={borderH:'M-32 0 H32',borderV:'M0 -32 V32',triangle:'M-18 -12 L0 -3 L18 -12 M0 -3 V13 L7 20',bar:'M-20 0 H20',stickLeft:'M-17 -19 L4 13 H18',stickRight:'M17 -19 L-4 13 H-18'};
+  if(t==='tire') return '<path d="M0 -17 A17 17 0 1 1 0 17 A17 17 0 1 1 0 -17 M0 -6 A6 6 0 1 0 0 6 A6 6 0 1 0 0 -6" fill="'+c+'" fill-rule="evenodd"/>';
+  if(!paths[t]) return '';
+  return stroke(paths[t],c,t.startsWith('stick')?4:3)+(t==='bar'?circle(-20,0,5,c)+circle(20,0,5,c):'');
+}
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = v => structuredClone(v);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -214,6 +222,11 @@ function shapeMarkup(o,vertical=false) {
   if(t==='cone') return '<g transform="scale(.55)"><path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/></g><circle r="14" fill="transparent"/>';
   if(t==='puck') return circle(0,0,2.5,c)+'<circle r="9" fill="transparent"/>';
   if(t==='puckGroup') return puckCluster.map(([x,y])=>circle(x,y,2.5,c)).join('')+'<circle r="13" fill="transparent"/>';
+  if(equipment.includes(t)&&t!=='cone') {
+    const border=t==='borderH'||t==='borderV',length=border?clamp(Number(o.length)||64,8,1000)/64:1;
+    const stretch=t==='borderH'?length+' 1':'1 '+length;
+    return '<g transform="scale('+(border?stretch:'1 1')+')">'+equipmentArt(t,c)+(border?'<path d="'+(t==='borderH'?'M-32 0 H32':'M0 -32 V32')+'" stroke="transparent" stroke-width="16" fill="none"/>':'<circle r="23" fill="transparent"/>')+'</g>';
+  }
   if(t==='net') return '<g transform="scale(.55)">'+netArtwork()+'</g><circle r="17" fill="transparent"/>';
   if(t==='text') return '<text'+textRotation+' x="0" y="4" text-anchor="middle" font-family="Arial" font-size="'+(12*(Number(o.labelScale)||1))+'" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
@@ -222,7 +235,7 @@ function shapeMarkup(o,vertical=false) {
 function shapeLayer(d,selected=new Set(),interactive=false) {
   return d.shapes.map(o=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+') scale('+(o.flipped?-1:1)+' 1)';
-    const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:23;
+    const selectionRadius=o.type==='puck'?8:o.type==='puckGroup'?15:o.type==='net'?17:o.type==='cone'||symbolsFor[o.type]?14:equipment.includes(o.type)?27:23;
     return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o,d.orientation==='vertical')+
       (selected.has(o.id)?'<circle r="'+selectionRadius+'" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
@@ -236,6 +249,7 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
 }
 
 function toolIcon(t) {
+  if(equipment.includes(t)&&t!=='cone') return '<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(24 24) scale(.62)">'+equipmentArt(t,'currentColor')+'</g></svg>';
   if(t==='lateralStop') return '<svg viewBox="0 0 90 36" aria-hidden="true"><g transform="translate(8 18)">'+
     lineMarkup({type:'lateral',points:[[0,0],[56,0]],stop:true},'currentColor')+'</g></svg>';
   if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 36" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'currentColor').replace(/^/,'<g transform="translate(8 20)">')+'</g></svg>';
@@ -266,13 +280,16 @@ export function mountRink(host,initial,onChange) {
   function resetCamera(){zoom=1;panX=0;panY=0;}
   let undo=[],redo=[],gesture=null,netRotation=0,netScale=1.6,netAdjusting=false;
   const playerChoices={f:'f1',d:'d1'};
+  let equipmentChoice='cone';
   const tools=['select','move','forward','backward','lateral','lateralStop','pass','shot','f1','d1','f','d','g','c','cone','puck','puckGroup','net','text','highlight'];
   const toolButton=t=>'<button type="button" data-tool="'+t+'" aria-label="'+names[t]+'" data-label="'+names[t]+'">'+toolIcon(t)+'</button>';
   const playerGroup=p=>'<div class="rink-player-group" data-player-group="'+p+'">'+toolButton(p+'1')+
     '<details><summary aria-label="Choose '+(p==='f'?'forward':'defence')+' number">▾</summary><div class="rink-player-options">'+
     [1,2,3,4,5].map(n=>toolButton(p+n)).join('')+'</div></details></div>';
+  const equipmentGroup=()=>'<div class="rink-player-group" data-equipment-group>'+toolButton('cone')+
+    '<details><summary aria-label="Choose equipment">▾</summary><div class="rink-player-options">'+equipment.map(toolButton).join('')+'</div></details></div>';
   host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
-    '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>t==='f1'?playerGroup('f'):t==='d1'?playerGroup('d'):toolButton(t)).join('')+'</div>'+
+    '<div class="rink-tools" role="group" aria-label="Drawing tools">'+tools.map(t=>t==='f1'?playerGroup('f'):t==='d1'?playerGroup('d'):t==='cone'?equipmentGroup():toolButton(t)).join('')+'</div>'+
     '<div class="rink-view-controls"><label>Orientation<select data-orientation><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>'+
     '<button type="button" data-zoom="out" aria-label="Zoom out">−</button><output data-zoom-value>100%</output><button type="button" data-zoom="in" aria-label="Zoom in">+</button>'+
     '<button type="button" data-pan>Pan</button><button type="button" data-reset-view>Reset zoom</button><button type="button" data-full-view>Show full rink</button><label class="rink-snap"><input type="checkbox" data-snap> Snap to markings</label></div>'+
@@ -332,6 +349,8 @@ export function mountRink(host,initial,onChange) {
       const group=q('[data-player-group="'+prefix+'"]'),main=group.firstElementChild,t=playerChoices[prefix];
       main.dataset.tool=t;main.dataset.label=names[t];main.setAttribute('aria-label',names[t]);main.innerHTML=toolIcon(t);
     }
+    const equipmentMain=q('[data-equipment-group]').firstElementChild;
+    equipmentMain.dataset.tool=equipmentChoice;equipmentMain.dataset.label=names[equipmentChoice];equipmentMain.setAttribute('aria-label',names[equipmentChoice]);equipmentMain.innerHTML=toolIcon(equipmentChoice);
     host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===activeTool)));
     q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
     q('[data-inspector]').hidden=!o;
@@ -397,6 +416,7 @@ export function mountRink(host,initial,onChange) {
       render();
     } else if(b.dataset.tool) {
       const chosen=b.dataset.tool;
+      if(equipment.includes(chosen)) {equipmentChoice=chosen;q('[data-equipment-group] details').open=false;}
       if(numberedPlayer(chosen)) {
         playerChoices[chosen[0]]=chosen;
         host.querySelector('[data-player-group="'+chosen[0]+'"] details').open=false;
@@ -405,7 +425,7 @@ export function mountRink(host,initial,onChange) {
       if(tool==='net') netScale=1.6;
       if(tool[0]==='f'&&numberedPlayer(tool)||['f','g'].includes(tool)) color=colors[1];
       else if(tool[0]==='d'&&numberedPlayer(tool)||tool==='d') color=colors[2];
-      else if(tool==='c'||lineTypes.includes(tool)||['puck','puckGroup'].includes(tool)) color=colors[0];
+      else if(tool==='c'||lineTypes.includes(tool)||equipment.includes(tool)||['puck','puckGroup'].includes(tool)) color=colors[0];
       mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
     } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selectOnly();resetCamera();render();changed();}
     else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selectOnly();resetCamera();render();changed();}
@@ -481,7 +501,7 @@ export function mountRink(host,initial,onChange) {
       gesture={before:copy(d),x,y,move:false};
       selectOnly(crypto.randomUUID());
       const isPlayer=Boolean(symbolsFor[tool]);
-      const symbolSize=['cone','puck','puckGroup','text'].includes(tool)||isPlayer||lineTypes.includes(tool) ? 0.7 : 1;
+      const symbolSize=equipment.includes(tool)||['puck','puckGroup','text'].includes(tool)||isPlayer||lineTypes.includes(tool) ? 0.7 : 1;
       d.shapes.push({id:selected,type:tool,x,y,color:tool==='net'?'#b71928':color,rotation:tool==='net'?netRotation:0,scale:tool==='net'?netScale:symbolSize,labelScale:isPlayer?0.8:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
@@ -499,7 +519,13 @@ export function mountRink(host,initial,onChange) {
       const dy=clamp(y-gesture.y,-Math.min(...gesture.origins.map(s=>s.y)),500-Math.max(...gesture.origins.map(s=>s.y)));
       for(const origin of gesture.origins) {const s=get(origin.id);s.x=origin.x+dx;s.y=origin.y+dy;}
     }
-    else if(lineTypes.includes(tool) && mode==='freehand') {
+    else if(tool==='borderH'||tool==='borderV') {
+      const horizontal=tool==='borderH',delta=horizontal?x-gesture.x:y-gesture.y;
+      if(Math.abs(delta)>3) {
+        o.length=clamp(Math.abs(delta)/(Number(o.scale)||1),8,1000);
+        o.x=horizontal?(gesture.x+x)/2:gesture.x;o.y=horizontal?gesture.y:(gesture.y+y)/2;
+      }
+    } else if(lineTypes.includes(tool) && mode==='freehand') {
       const scale=Number(o.scale)||1,point=[(x-o.x)/scale,(y-o.y)/scale];
       if(o.points.length<500) o.points.push(point);
       else o.points[o.points.length-1]=point;
