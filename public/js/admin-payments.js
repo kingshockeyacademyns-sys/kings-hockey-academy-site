@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountPayments } from './financial-payments.js?v=refunds-1';
+import { mountPayments } from './financial-payments.js?v=refund-management-1';
 const client=window.KHA_SUPABASE_URL&&window.KHA_SUPABASE_PUBLISHABLE_KEY
   ?createClient(window.KHA_SUPABASE_URL,window.KHA_SUPABASE_PUBLISHABLE_KEY):null;
 const $=s=>document.querySelector(s);
@@ -11,6 +11,11 @@ function stats(data){
   const total=key=>data.filter(r=>r.payment_status!=='cancelled').reduce((n,r)=>n+Number(r[key]||0),0);
   $('[data-stat-due]').textContent=money(total('amount_due_cents'));
   $('[data-stat-confirmed]').textContent=money(total('confirmed_cents'));
+  const confirmed=data.reduce((n,r)=>n+Number(r.confirmed_cents||0),0);
+  const refunded=data.reduce((n,r)=>n+Number(r.refund?.amount_cents||0)+(r.refunds||[]).reduce((a,f)=>a+Number(f.amount_cents||0),0),0);
+  $('[data-stat-confirmed]').textContent=money(confirmed);
+  $('[data-stat-refunded]').textContent=money(refunded);
+  $('[data-stat-net]').textContent=money(confirmed-refunded);
   $('[data-stat-balance]').textContent=money(total('balance_cents'));
   const reports=$('[data-stat-reports]');
   if(reports) reports.textContent=String(data.reduce((n,r)=>n+r.payments.filter(p=>p.status==='reported').length,0));
@@ -39,10 +44,11 @@ async function start(){
   $('[data-payment-refresh]').onclick=load;
   $('[data-payment-export]').onclick=()=>{
     const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-    const lines=[['Family','Email','Source','Title','Player','Amount due CAD','Confirmed CAD','Refunded CAD','Outstanding CAD','Awaiting verification CAD','Status'],
+    const lines=[['Family','Email','Source','Title','Player','Amount due CAD','Confirmed CAD','Refunded CAD','Net received CAD','Outstanding CAD','Awaiting verification CAD','Status'],
       ...rows.map(r=>[r.guardian_name,r.email,r.source_type,r.tryout?.title||r.program?.title||r.program_type,r.player_first+' '+r.player_last,
         r.amount_due_cents===null?'':r.amount_due_cents/100,r.confirmed_cents/100,
         (Number(r.refund?.amount_cents||0)+(r.refunds||[]).reduce((n,f)=>n+Number(f.amount_cents||0),0))/100,
+        (Number(r.confirmed_cents||0)-Number(r.refund?.amount_cents||0)-(r.refunds||[]).reduce((n,f)=>n+Number(f.amount_cents||0),0))/100,
         r.balance_cents===null?'':r.balance_cents/100,r.reported_cents/100,r.payment_status])];
     const url=URL.createObjectURL(new Blob(['\uFEFF',lines.map(line=>line.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='kha-payment-ledger.csv';a.click();URL.revokeObjectURL(url);

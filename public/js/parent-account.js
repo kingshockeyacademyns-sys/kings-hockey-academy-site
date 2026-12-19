@@ -1,4 +1,4 @@
-import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=refunds-1';
+import { mountPayments, seasonForDate, currentSeason, seasonLabel } from './financial-payments.js?v=refund-management-1';
 import { paymentRequest } from './payment-request.js?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate, ageGroupMessage } from './age-groups.js';
@@ -272,7 +272,7 @@ function registrationEntry(row, type) {
   let title, status, facts, actions;
   if (type === 'program') {
     title = program?.title || row.program_type || 'Program';
-    status = row.admin_approved ? 'Approved' : 'Pending admin approval';
+    status = row.registration_cancelled ? 'Cancelled' : row.admin_approved ? 'Approved' : 'Pending admin approval';
     const selected = Array.isArray(row.selected_session_ids) ? row.selected_session_ids : null;
     const start = program?.program_start_date ? 'Starts ' + new Date(program.program_start_date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
     const count = selected ? selected.length + ' selected session' + (selected.length === 1 ? '' : 's') : program?.session_count ? program.session_count + ' sessions' : '';
@@ -283,7 +283,7 @@ function registrationEntry(row, type) {
       ? 'Single sessions available' + (sessionPrice ? ' · ' + sessionPrice + ' per session' : ' · Contact the academy for the per-session price') : '';
     facts = [program?.season, program?.dates, start, program?.session_schedule, count, availability, program?.location, program?.age_groups, program?.fee].filter(Boolean);
     actions = (paymentRecordsForRegistration.has(String(row.id)) ? '<a class="parent-cancel-button" href="?view=payments&amp;payment=program-' + encodeURIComponent(row.id) + '">VIEW PAYMENT DETAILS</a>' : '') +
-      '<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="' + escapeHtml(row.id) + '">DELETE REGISTRATION</button>';
+      (!row.registration_cancelled ? '<button class="parent-cancel-button parent-registration-delete" style="color:#9b3027" type="button" data-registration-delete="' + escapeHtml(row.id) + '">DELETE REGISTRATION</button>' : '');
   } else {
     title = row.tryout?.title || 'Tryout';
     status = row.registration_status === 'cancelled' ? 'Cancelled' : 'Registered';
@@ -643,6 +643,14 @@ async function loadApprovedPrograms(userId) {
     programList.innerHTML = '<p class="parent-empty-state">Your programs could not be loaded. Please refresh and try again.</p>';
     return;
   }
+
+  const {data:cancelled,error:cancelError}=await client.rpc('kha_program_cancellation_history',{p_ids:(registrations||[]).map(r=>r.id)});
+  if(cancelError&&cancelError.code!=='PGRST202') {
+    programList.innerHTML = '<p class="parent-empty-state">Your programs could not be loaded. Please refresh and try again.</p>';
+    return;
+  }
+  const cancelledIds=new Set((cancelled||[]).map(r=>String(r.registration_id)));
+  if(registrations) registrations.splice(0,registrations.length,...registrations.filter(r=>!cancelledIds.has(String(r.id))));
   if (!registrations?.length) {
     programList.innerHTML = '<p class="parent-empty-state">Your programs will appear here when a registration is ready.</p>';
     return;
@@ -719,7 +727,7 @@ async function loadRegistrations(userId) {
   try { paymentData = await paymentRequest(client, { action: 'parent_list' }); }
   catch (error) { tryoutError = error; }
   const paymentRecords = paymentData?.registrations || [];
-  const tryouts = paymentRecords.filter(r => r.source_type === 'tryout' && r.registration_status === 'active');
+  const tryouts = paymentRecords.filter(r => r.source_type === 'tryout' && ['active','cancelled'].includes(r.registration_status));
   const sessionDates = new Map();
   const missingStart = (data || []).filter(r => {
     const program = Array.isArray(r.program) ? r.program[0] : r.program;
@@ -734,6 +742,13 @@ async function loadRegistrations(userId) {
       sessionDates.set(String(registration.id), session.session_date);
     }));
   }
+  const {data:cancelled,error:cancelError}=await client.rpc('kha_program_cancellation_history',{p_ids:(data||[]).map(r=>r.id)});
+  if(cancelError&&cancelError.code!=='PGRST202') {
+    registrationsList.innerHTML='<p class="parent-empty-state">Registration history could not be loaded. Please refresh.</p>';
+    return;
+  }
+  const cancelledIds=new Set((cancelled||[]).map(r=>String(r.registration_id)));
+  (data||[]).forEach(r=>{r.registration_cancelled=cancelledIds.has(String(r.id));});
   renderRegistrations(data || [], userId, tryouts, paymentRecords, sessionDates);
   if (tryoutError || paymentData?.error) {
     registrationsList.insertAdjacentHTML('beforeend', '<p class="parent-empty-state">Tryout registrations could not be loaded. Please refresh to try again.</p>');

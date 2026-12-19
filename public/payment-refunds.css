@@ -34,3 +34,10 @@
 @media (max-width: 600px) {
   .payment-refund-form .form-row { grid-template-columns: 1fr; }
 }
+
+.payment-refund-form .refund-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.family-payment-history [data-refund-receipt] { margin-top: 8px; }
