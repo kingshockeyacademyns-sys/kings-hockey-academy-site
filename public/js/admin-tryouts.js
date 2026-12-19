@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=2';
+import { createRegistrationReplacement } from './registration-replacement.js?v=1';
 
 const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
   ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -215,8 +216,25 @@ async function showSubmissions(t) {
   $('[data-submissions-title]').textContent=t.title+' · Submissions';root.textContent='Loading…';panel.scrollIntoView({behavior:'smooth'});
   const {data,error}=await client.from('tryout_submissions').select('*').eq('tryout_id',t.id).order('created_at',{ascending:false});
   if(error){root.textContent=error.message;return;}
+  const cancelledIds=(data||[]).filter(s=>s.registration_status==='cancelled').map(s=>s.id);
+  const replacements=new Map();
+  for(let offset=0;offset<cancelledIds.length;offset+=500){
+    const result=await client.rpc('kha_tryout_replacement_states',{p_ids:cancelledIds.slice(offset,offset+500)});
+    if(result.error){root.textContent='Cancellation status could not be verified.';return;}
+    (result.data||[]).forEach(r=>replacements.set(r.original_id,r.replacement_id));
+  }
   root.innerHTML=data?.length?data.map(s=>'<article class="tryout-submission"><strong>'+esc(s.player_first+' '+s.player_last)+'</strong><p>'+esc(s.age_group)+' · '+esc(s.guardian_name)+' · '+esc(s.email)+'</p><p>Fee at registration: '+money(s.fee_snapshot_cents)+' · '+esc(s.registration_status)+'</p><details><summary>Registration details</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details>'+
-    (s.registration_status==='active'?'<button type="button" data-cancel-registration="'+esc(s.id)+'">Cancel registration</button>':'')+'</article>').join(''):'No submissions yet.';
+    (s.registration_status==='active'?'<button type="button" data-cancel-registration="'+esc(s.id)+'">Cancel registration</button>':
+      replacements.has(s.id)?'<p>Replacement created</p>':'<button type="button" data-replacement="'+esc(s.id)+'">Create replacement registration</button>')+'</article>').join(''):'No submissions yet.';
+  root.querySelectorAll('[data-replacement]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    try{
+      if(await createRegistrationReplacement(client,'tryout',b.dataset.replacement)){
+        notice('Replacement created. The original remains cancelled.');await showSubmissions(t);
+      }
+    }catch(error){notice(error.message||'The replacement could not be created.');}
+    finally{b.disabled=false;}
+  });
   root.querySelectorAll('[data-cancel-registration]').forEach(b=>b.onclick=async()=>{
     const reason=prompt('Enter the reason for cancelling this registration.');if(!reason?.trim())return;
     const reference=prompt('Enter the reference for any remaining refund already returned. Leave blank if the full amount was already refunded or no payment was received.');

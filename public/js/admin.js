@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate } from './age-groups.js';
-import { renderSubmissionWorkspace } from './submission-workspace.js?v=1';
+import { renderSubmissionWorkspace } from './submission-workspace.js?v=2';
 import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=2';
 
 const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY && !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
@@ -83,6 +83,17 @@ async function loadRows() {
     setMessage('This account is not approved to see registrations. Contact the site administrator.');
     return;
   }
+  const cancellations = new Map();
+  const ids = (data || []).map(row => row.id);
+  for (let offset = 0; offset < ids.length; offset += 500) {
+    const result = await client.rpc('kha_program_cancellation_states', { p_ids: ids.slice(offset, offset + 500) });
+    if (result.error) {
+      setMessage('Cancellation status could not be verified. Registration actions are unavailable.');
+      return;
+    }
+    (result.data || []).forEach(row => cancellations.set(String(row.registration_id), row));
+  }
+  (data || []).forEach(row => { row.cancellation = cancellations.get(String(row.id)) || null; });
 
   const selectedIds = [...new Set((data || []).flatMap(row => Array.isArray(row.selected_session_ids) ? row.selected_session_ids : []))];
   let sessionDetails = new Map();

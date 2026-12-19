@@ -277,6 +277,7 @@
 .admin-submissions-page .submission-person-name strong{font:700 17px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;color:#211d14}
 .admin-submissions-page .submission-status.approved{background:#e2ecdd;color:#345733}
 .admin-submissions-page .submission-status.pending{background:#f2e5c7;color:#76551a}
+.admin-submissions-page .submission-status.cancelled{background:#f3dfd9;color:#803c2e}
 .admin-submissions-page .submission-person-detail{border-top:1px solid #e2dccd;padding:12px 15px}
 .admin-submissions-page .submission-person-detail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
 .admin-submissions-page .submission-person-detail dt{color:#746f63;font-size:10px;font-weight:700}

@@ -1,3 +1,4 @@
+import { createRegistrationReplacement } from './registration-replacement.js?v=1';
 let statusFilter = 'all';
 let searchTerm = '';
 
@@ -16,7 +17,9 @@ export function renderSubmissionWorkspace({ data, sessionDetails, client, setMes
   };
   const count = document.querySelector('[data-registration-count]');
   if (count) count.textContent = `${data.length} submission${data.length === 1 ? '' : 's'} received`;
-  const counts = { all: data.length, pending: data.filter(row => !row.admin_approved).length, approved: data.filter(row => row.admin_approved).length };
+  const status = row => row.cancellation ? 'cancelled' : row.admin_approved ? 'approved' : 'pending';
+  const counts = { all: data.length, pending: data.filter(row => status(row) === 'pending').length,
+    approved: data.filter(row => status(row) === 'approved').length, cancelled: data.filter(row => status(row) === 'cancelled').length };
   tabs.forEach(tab => {
     const badge = tab.querySelector('span');
     if (badge) badge.textContent = counts[tab.dataset.submissionStatus];
@@ -26,7 +29,7 @@ export function renderSubmissionWorkspace({ data, sessionDetails, client, setMes
     const openPrograms = new Set([...root.querySelectorAll('[data-submission-program][open]')].map(el => el.dataset.submissionProgram));
     const openRows = new Set([...root.querySelectorAll('[data-submission-row][open]')].map(el => el.dataset.submissionRow));
     const query = searchTerm.toLowerCase();
-    const filtered = data.filter(row => (statusFilter === 'all' || (statusFilter === 'approved') === Boolean(row.admin_approved)) &&
+    const filtered = data.filter(row => (statusFilter === 'all' || statusFilter === status(row)) &&
       (!query || [playerName(row), guardianName(row), row.email, title(row)].join(' ').toLowerCase().includes(query)));
     tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.submissionStatus === statusFilter)));
     const groups = new Map();
@@ -47,13 +50,16 @@ export function renderSubmissionWorkspace({ data, sessionDetails, client, setMes
       const name = playerName(row);
       return `<details class="submission-person" data-submission-row="${esc(row.id)}" ${!reset && openRows.has(String(row.id)) ? 'open' : ''}>
         <summary><span class="submission-avatar" aria-hidden="true">${esc(initials(name))}</span><span class="submission-person-name"><strong>${esc(name)}</strong><small>${esc(age || '—')} · ${esc(guardianName(row))}</small></span>
-          <span class="submission-status ${row.admin_approved ? 'approved' : 'pending'}">${row.admin_approved ? 'Approved' : 'Pending'}</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
+          <span class="submission-status ${status(row)}">${status(row)[0].toUpperCase() + status(row).slice(1)}</span><i class="family-payment-chevron" aria-hidden="true"></i></summary>
         <div class="submission-person-detail">
           <dl><div><dt>Received</dt><dd>${esc(received(row.created_at))}</dd></div><div><dt>Date of birth</dt><dd>${esc(row.date_of_birth || row.birth_year || '—')}</dd></div>
           <div><dt>Age group</dt><dd>${esc(age || '—')} · July 31 cutoff</dd></div><div><dt>Parent / guardian</dt><dd>${esc(guardianName(row))}</dd></div>
           <div><dt>Contact email</dt><dd>${row.email ? `<a href="mailto:${esc(row.email)}">${esc(row.email)}</a>` : '—'}</dd></div><div><dt>Sessions</dt><dd>${esc(sessionText)}</dd></div></dl>
-          <div class="submission-person-actions"><button type="button" data-registration-approval="${esc(row.id)}" data-next-approved="${row.admin_approved ? 'false' : 'true'}">${row.admin_approved ? 'Remove approval' : 'Approve for My Programs'}</button>
-          <button type="button" class="submission-delete" data-delete="${esc(row.id)}">Delete</button></div>
+          ${row.cancellation ? '<p>Cancelled ' + esc(received(row.cancellation.cancelled_at)) + ' · ' + esc(row.cancellation.reason) + '</p>' : ''}
+          <div class="submission-person-actions">${row.cancellation
+            ? (row.cancellation.replacement_id ? '<span>Replacement created</span>' : '<button type="button" data-replacement="' + esc(row.id) + '">Create replacement registration</button>')
+            : '<button type="button" data-registration-approval="' + esc(row.id) + '" data-next-approved="' + (row.admin_approved ? 'false' : 'true') + '">' + (row.admin_approved ? 'Remove approval' : 'Approve for My Programs') + '</button>' +
+              '<button type="button" class="submission-delete" data-delete="' + esc(row.id) + '">Delete</button>'}</div>
         </div></details>`;
     };
     root.innerHTML = [...groups.values()].sort((a,b) => a.season.localeCompare(b.season) || a.title.localeCompare(b.title)).map(group =>
@@ -77,6 +83,16 @@ export function renderSubmissionWorkspace({ data, sessionDetails, client, setMes
       if (error) { setMessage('This inquiry could not be deleted.'); button.disabled = false; return; }
       await reload();
       setMessage('Registration inquiry deleted.');
+    });
+    root.querySelectorAll('[data-replacement]').forEach(button => button.onclick = async () => {
+      button.disabled = true;
+      try {
+        if (await createRegistrationReplacement(client, 'program', button.dataset.replacement)) {
+          await reload();
+          setMessage('Replacement created. The original remains cancelled.');
+        }
+      } catch (error) { setMessage(error.message || 'The replacement could not be created.'); }
+      finally { button.disabled = false; }
     });
   }
   if (search) {
