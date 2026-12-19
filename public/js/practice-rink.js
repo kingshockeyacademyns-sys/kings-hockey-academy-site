@@ -1,3 +1,4 @@
+import { rinkWatermark } from './practice-watermark.js?v=1';
 const ns = 'http://www.w3.org/2000/svg';
 const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20364d'];
 const widths = {full:1000, half:500, zone:355};
@@ -33,12 +34,15 @@ function normalize(input) {
   return d;
 }
 
-function ice(id) {
+function ice(id,showWatermark) {
   const red='#c58b9d', blue='#a0adb7';
   let s='<defs><clipPath id="'+id+'"><rect x="5" y="5" width="990" height="490" rx="125"/></clipPath></defs>';
   s+='<g clip-path="url(#'+id+')"><rect width="1000" height="500" fill="#fafafa"/>';
   s+='<path d="M355 5V495 M645 5V495" stroke="'+blue+'" stroke-width="6"/><path d="M500 5V495" stroke="'+red+'" stroke-width="7"/>';
-  s+=circle(500,250,76,'#fafafa',red,2)+circle(500,250,5,blue);
+  s+=circle(500,250,76,'#fafafa',red,2);
+  s+=showWatermark
+    ? '<image href="'+rinkWatermark+'" x="444" y="194" width="112" height="112" opacity=".24" pointer-events="none"/>'
+    : circle(500,250,5,blue);
   for(const x of [175,825]) {
     const goal=x<500?75:925;
     s+='<path d="M'+goal+' 0V500" stroke="'+red+'" stroke-width="2"/>';
@@ -161,14 +165,16 @@ function shapeMarkup(o) {
   if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
   return '';
 }
-export function rinkSvg(input,selected='',interactive=false) {
-  const d=normalize(input),width=widths[d.surface],id='rink-clip-'+(++svgSequence);
-  const shapes=d.shapes.map(o=>{
+function shapeLayer(d,selected='',interactive=false) {
+  return d.shapes.map(o=>{
     const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+')';
     return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o)+
       (selected===o.id?'<circle r="23" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
-  return '<svg xmlns="'+ns+'" width="'+width+'" height="500" viewBox="0 0 '+width+' 500" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" tabindex="0"':'')+'>'+ice(id)+shapes+'</svg>';
+}
+export function rinkSvg(input,selected='',interactive=false) {
+  const d=normalize(input),width=widths[d.surface],id='rink-clip-'+(++svgSequence);
+  return '<svg xmlns="'+ns+'" width="'+width+'" height="500" viewBox="0 0 '+width+' 500" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" tabindex="0"':'')+'>'+ice(id,d.surface==='full')+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></svg>';
 }
 
 function toolIcon(t) {
@@ -239,11 +245,8 @@ export function mountRink(host,initial,onChange) {
       lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+'.':'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
   }
   function paint() {
-    const svg=surface.querySelector('svg');
-    if(svg) {
-      const parsed=new DOMParser().parseFromString(rinkSvg(d,selected,true),'image/svg+xml').documentElement;
-      svg.innerHTML=parsed.innerHTML;
-    }
+    const layer=surface.querySelector('[data-rink-shapes]');
+    if(layer) layer.innerHTML=shapeLayer(d,selected,true);
   }
   function point(e) {
     const svg=surface.querySelector('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
