@@ -106,17 +106,21 @@ function netArtwork() {
 const netDirections = [[0,'Left'],[45,'Upper left'],[90,'Up'],[135,'Upper right'],[180,'Right'],[-135,'Lower right'],[-90,'Down'],[-45,'Lower left']];
 function forwardWave(route,len) {
   const body=len-Math.min(12,len*.24);
-  const halves=Math.max(1,Math.round(body/10));
+  const cycles=Math.max(1,Math.round(body/21.5));
+  const period=body/cycles, amplitude=Math.min(6.2,period*.3);
   const point=(distance,offset=0)=>{
     const p=route.at(distance);
     return (p.x-p.ty*offset).toFixed(2)+' '+(p.y+p.tx*offset).toFixed(2);
   };
   let d='M'+point(0);
-  for(let i=0;i<halves;i++) {
-    const a=body*i/halves,b=body*(i+1)/halves;
-    const bend=(i%2?1:-1)*Math.min(6.4,(b-a)*.7);
-    // Rounded, alternating arcs keep the wave smooth at each crossing.
-    d+=' C'+point(a,bend)+' '+point(b,bend)+' '+point(b);
+  for(let i=0;i<cycles;i++) {
+    const at=(fraction,offset)=>point((i+fraction)*period,offset);
+    // Short rounded plateaus and steep transitions match the skating symbol.
+    d+=' C'+at(0,-amplitude*.56)+' '+at(.025,-amplitude)+' '+at(.14,-amplitude);
+    d+=' C'+at(.21,-amplitude)+' '+at(.29,-amplitude)+' '+at(.36,-amplitude);
+    d+=' C'+at(.49,-amplitude)+' '+at(.51,amplitude)+' '+at(.64,amplitude);
+    d+=' C'+at(.71,amplitude)+' '+at(.79,amplitude)+' '+at(.86,amplitude);
+    d+=' C'+at(.975,amplitude)+' '+at(1,amplitude*.56)+' '+at(1,0);
   }
   return d;
 }
