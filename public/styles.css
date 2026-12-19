@@ -1053,7 +1053,43 @@ button[data-nav-signout][hidden] {
   .admin-head .admin-program-dropdown.is-open .admin-program-submenu,.admin-head .admin-team-dropdown.is-open .admin-team-submenu{display:block}
 }
 @media(min-width:761px){.mobile-menu-toggle{display:none!important}
+}
 
 /* Privacy information links */
 .privacy-notice{font-size:14px;line-height:1.5;color:#625a49}
 .privacy-notice a,.footer-privacy{text-decoration:underline;text-underline-offset:3px}
+
+/* Comfortable controls and readable details on phones. */
+@media(max-width:760px){
+  body:has([data-question-form]) .page-hero-logo{display:none}
+  .registration-form input:not([type=checkbox]):not([type=radio]):not([type=submit]),
+  .registration-form select,.registration-form textarea,
+  .parent-account-form input:not([type=checkbox]):not([type=radio]),
+  .parent-account-form select,.parent-account-form textarea,
+  .admin-page .admin-main input:not([type=checkbox]):not([type=radio]):not([type=submit]),
+  .admin-page .admin-main select,.admin-page .admin-main textarea{
+    font-size:16px!important;min-width:0;max-width:100%
+  }
+  .registration-form input:not([type=checkbox]):not([type=radio]),
+  .registration-form select,.parent-account-form input:not([type=checkbox]):not([type=radio]),
+  .parent-account-form select,.admin-page .admin-main select,
+  .admin-page .admin-main input:not([type=checkbox]):not([type=radio]){min-height:44px}
+  .family-portal-nav a{min-height:44px;font-size:11px;letter-spacing:.025em}
+  .family-hub-help,.family-hub-heading>p:last-child,
+  .family-payment-note,.family-payment-empty,.family-payment-filter{font-size:13px}
+  .family-payment-type,.family-payment-balance>span,
+  .family-registration-group>summary small{font-size:11px}
+  .family-payment-overview span{font-size:11px}
+  .family-payment-overview>div{min-width:0}
+  .family-payment-filter{flex-wrap:wrap}
+  .family-payment-filter select{font-size:16px;min-height:44px;min-width:0}
+  .admin-page .table-wrap,.admin-business-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  .registration-form input,.registration-form select,.registration-form textarea,
+  .parent-account-form input,.parent-account-form select,.parent-account-form textarea{scroll-margin-top:80px}
+  dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+}
+@media(max-width:480px){
+  .family-payment-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .family-payment-overview>div{padding:10px}
+  .family-payment-item>summary{gap:7px}
+}
