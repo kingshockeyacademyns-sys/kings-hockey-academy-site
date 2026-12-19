@@ -279,3 +279,64 @@
   border-left: 4px solid #b98724 !important;
   padding: 12px 15px;
 }
+
+/* Programs workspace */
+.admin-programs-page .admin-main{padding:32px max(6%,calc((100% - 1160px)/2)) 64px;max-width:none}
+.admin-programs-page .program-workspace-header{display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap;padding:24px 26px;background:linear-gradient(115deg,#171611,#32291a);border-top:3px solid #d9ad4b;color:#fffdf7;margin-bottom:30px}
+.admin-programs-page .program-workspace-header .eyebrow{margin:0 0 6px;color:#dfbc6a}
+.admin-programs-page .program-workspace-header h1{margin:0;color:#fffdf7;font:700 clamp(34px,5vw,58px)/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.admin-programs-page .program-workspace-header h1 em{color:#dfb653;font-style:normal}
+.admin-programs-page .program-workspace-header .admin-program-intro{margin:8px 0 0;color:#e1d9c9;font-size:14px}
+.admin-programs-page .program-workspace-header .program-admin-identity{margin:5px 0 0;color:#c1b69e;font-size:11px;overflow-wrap:anywhere}
+.admin-programs-page .program-workspace-header .create-program-button{margin:0;flex:none}
+.admin-programs-page .existing-programs-heading{flex-direction:row;align-items:center;margin:0 0 10px}
+.admin-programs-page .existing-programs-heading .eyebrow{margin:0 0 4px;color:#866420}
+.admin-programs-page .existing-programs-heading h2{font-size:32px;line-height:1.1}
+.admin-programs-page .program-count{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 9px;background:#e8dfcc;color:#685021;font-size:12px;font-weight:700}
+.admin-programs-page .admin-program-list{margin-top:10px;gap:12px}
+.admin-programs-page .admin-program-card{background:#fffefa;border:1px solid #ded5c3;border-left:3px solid #bd9134;padding:18px 20px;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:start}
+.admin-programs-page .program-card-badges{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.admin-programs-page .program-card-badges .admin-program-schedule-status{margin:0}
+.admin-programs-page .admin-program-card h3{font-size:clamp(23px,3vw,32px);line-height:1.1;margin:10px 0 2px;overflow-wrap:anywhere;color:#211d14}
+.admin-programs-page .program-card-season{font-size:12px;color:#756953}
+.admin-programs-page .program-card-facts{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 6px}
+.admin-programs-page .program-card-facts span{padding:5px 8px;background:#f0ebdf;color:#564b36;font-size:11px;overflow-wrap:anywhere}
+.admin-programs-page .program-card-details{margin-top:10px;color:#625b4e;font-size:12px}
+.admin-programs-page .program-card-details summary,.admin-programs-page .program-card-more summary{cursor:pointer;font-weight:700;color:#795b1c}
+.admin-programs-page .program-card-details ul{padding-left:18px;margin:8px 0}
+.admin-programs-page .program-card-details li{margin:3px 0;line-height:1.5}
+.admin-programs-page .admin-program-actions{justify-content:flex-end;align-items:center;gap:8px;max-width:365px}
+.admin-programs-page .admin-program-actions .program-submissions-link,.admin-programs-page .admin-program-actions .schedule-manage-button,.admin-programs-page .program-card-more summary{display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;font:700 11px/1.3 var(--sans,Arial,sans-serif);letter-spacing:.02em;text-transform:none}
+.admin-programs-page .admin-program-actions .program-submissions-link{background:#d9ad4b;color:#21170a!important;text-decoration:none;border:1px solid #bf9536}
+.admin-programs-page .admin-program-actions .schedule-manage-button,.admin-programs-page .program-card-more summary{background:#faf6eb;border:1px solid #c9b987;color:#594a2d}
+.admin-programs-page .program-card-more{position:relative}
+.admin-programs-page .program-card-more summary{list-style:none}
+.admin-programs-page .program-card-more summary::-webkit-details-marker{display:none}
+.admin-programs-page .program-card-more summary::after{content:'⌄';margin-left:8px}
+.admin-programs-page .program-card-more>div{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:grid;gap:5px;min-width:210px;padding:8px;background:#fffefa;border:1px solid #d6cbb5;box-shadow:0 8px 20px #211d1426}
+.admin-programs-page .program-card-more>div>a,.admin-programs-page .program-card-more>div>button{padding:9px;text-align:left;font-size:11px;text-decoration:none}
+.admin-programs-page .closed-programs{margin-top:22px;border:1px solid #ded5c3;background:#f8f4ea;padding:12px 16px}
+.admin-programs-page .closed-programs>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:#30291c;font:700 18px/1.3 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:0}
+.admin-programs-page .closed-programs[hidden]{display:none!important}
+.admin-programs-page .program-wizard[hidden]{display:none!important}
+.admin-programs-page :is(summary,button,a):focus-visible{outline:2px solid #9d7521;outline-offset:2px}
+@media(max-width:900px){
+  .admin-programs-page .admin-program-card{grid-template-columns:1fr}
+  .admin-programs-page .admin-program-actions{justify-content:flex-start;max-width:none}
+  .admin-programs-page .program-card-more>div{right:auto;left:0}
+}
+@media(max-width:620px){
+  .admin-programs-page .admin-main{padding:20px 4% 42px}
+  .admin-programs-page .program-workspace-header{padding:18px;gap:14px;margin-bottom:20px}
+  .admin-programs-page .program-workspace-header .create-program-button{width:100%}
+  .admin-programs-page .admin-program-card{padding:14px;gap:12px}
+  .admin-programs-page .program-card-more>div{position:static;box-shadow:none;min-width:0;margin-top:5px}
+}
+
+.admin-programs-page .program-library-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px}
+.admin-programs-page .program-library-tabs button{display:inline-flex;align-items:center;gap:8px;padding:10px 15px;min-height:42px;background:#fffefa;color:#594d37;border:1px solid #d8ceba;font:700 12px/1.3 var(--sans,Arial,sans-serif);cursor:pointer}
+.admin-programs-page .program-library-tabs button[aria-selected=true]{background:#211d14;color:#e7bd61;border-color:#211d14}
+.admin-programs-page .program-library-tabs button span:not(:empty){font-size:10px;padding:3px 6px;background:#e9dfc9;color:#59491f}
+.admin-programs-page .program-library-tabs button[aria-selected=true] span:not(:empty){background:#41351d;color:#e7bd61}
+.admin-programs-page [role=tabpanel][hidden]{display:none!important}
+.admin-programs-page [role=tabpanel] .admin-program-list{margin-top:0}

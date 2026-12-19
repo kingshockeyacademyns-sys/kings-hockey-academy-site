@@ -7,7 +7,7 @@
   <title>Programs & Forms Admin | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-layout-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="admin-programs.css?v=admin-audit-1"></head>
+  <link rel="stylesheet" href="admin-programs.css?v=program-workspace-2"></head>
 <body class="admin-page admin-programs-page" data-admin-page="programs">
   <header class="site-header">
     <div class="wrap brand-wrap">
@@ -34,11 +34,12 @@
     </div>
   </header>
   <main class="admin-main">
-    <p class="eyebrow red">PARENT REGISTRATION</p>
-    <h1>ACTIVE PROGRAM<br><em>REGISTRATIONS</em></h1>
-    <p data-admin-email></p>
-    <p class="admin-program-intro">See the programs currently accepting registrations and open submissions for a specific program.</p>
-    <button class="button button-gold create-program-button" data-show-program-wizard type="button">CREATE A NEW REGISTRATION FORM <b>↗</b></button>
+    <header class="program-workspace-header">
+      <div><p class="eyebrow red">PARENT REGISTRATION</p><h1>Programs <em>&amp; Forms</em></h1>
+        <p class="admin-program-intro">Manage registration forms, submissions and calendar schedules.</p>
+        <p class="program-admin-identity" data-admin-email></p></div>
+      <button class="button button-gold create-program-button" data-show-program-wizard type="button">CREATE REGISTRATION FORM <b>＋</b></button>
+    </header>
     <section class="program-wizard" data-program-wizard hidden aria-labelledby="create-program-heading">
       <div class="program-wizard-heading"><div><p class="eyebrow red">NEW PARENT REGISTRATION</p><h2 id="create-program-heading">CREATE A FORM</h2></div><button class="admin-logout" data-cancel-program type="button">Cancel</button></div>
       <form class="program-editor" data-program-form>
@@ -94,14 +95,18 @@
     </section>
     <div class="alert" data-program-message hidden role="status"></div>
     <section aria-labelledby="active-programs-heading" class="existing-programs">
-      <div class="existing-programs-heading"><h2 id="active-programs-heading">OPEN REGISTRATIONS</h2><p>Select a program’s submission link to review parents’ forms.</p></div>
-      <div class="admin-program-list" data-program-list><p>Loading programs…</p></div>
-      <details class="closed-programs" data-closed-programs hidden><summary>Closed programs</summary><div class="admin-program-list" data-closed-program-list></div></details>
+      <div class="existing-programs-heading"><div><p class="eyebrow red">REGISTRATION WORKSPACE</p><h2 id="active-programs-heading">Program library</h2></div></div>
+      <div class="program-library-tabs" role="tablist" aria-label="Program status">
+        <button type="button" role="tab" id="open-program-tab" aria-controls="open-program-panel" aria-selected="true" data-program-tab="open">Open programs <span data-open-program-count></span></button>
+        <button type="button" role="tab" id="closed-program-tab" aria-controls="closed-program-panel" aria-selected="false" tabindex="-1" data-program-tab="closed">Closed programs <span data-closed-program-count></span></button>
+      </div>
+      <div id="open-program-panel" role="tabpanel" aria-labelledby="open-program-tab"><div class="admin-program-list" data-program-list><p>Loading programs…</p></div></div>
+      <div id="closed-program-panel" role="tabpanel" aria-labelledby="closed-program-tab" data-closed-programs hidden><div class="admin-program-list" data-closed-program-list></div></div>
     </section>
   </main>
   <script src="supabase-config.js"></script>
   
-  <script type="module" src="js/admin.js?v=series-bulk-actions-1"></script>
+  <script type="module" src="js/admin.js?v=program-workspace-2"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 <script src="js/admin-nav.js?v=central-nav-1"></script>

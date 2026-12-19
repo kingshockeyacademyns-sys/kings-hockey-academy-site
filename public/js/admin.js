@@ -153,6 +153,30 @@ async function loadRows() {
   }));
 }
 
+// Program library tabs are local views of the same loaded records.
+const programTabs = [...document.querySelectorAll('[data-program-tab]')];
+function selectProgramTab(tab) {
+  programTabs.forEach(button => {
+    const selected = button === tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (panel) panel.hidden = !selected;
+  });
+}
+programTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => selectProgramTab(tab));
+  tab.addEventListener('keydown', event => {
+    const next = event.key === 'ArrowRight' ? (index + 1) % programTabs.length
+      : event.key === 'ArrowLeft' ? (index + programTabs.length - 1) % programTabs.length
+      : event.key === 'Home' ? 0 : event.key === 'End' ? programTabs.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    selectProgramTab(programTabs[next]);
+    programTabs[next].focus();
+  });
+});
+
 async function loadPrograms() {
   const list = document.querySelector('[data-program-list]');
   if (!list) return;
@@ -164,6 +188,10 @@ async function loadPrograms() {
 
   const openPrograms = data.filter(isProgramOpen);
   const closedPrograms = data.filter(program => !isProgramOpen(program));
+  const openCount = document.querySelector('[data-open-program-count]');
+  const closedCount = document.querySelector('[data-closed-program-count]');
+  if (openCount) openCount.textContent = String(openPrograms.length);
+  if (closedCount) closedCount.textContent = String(closedPrograms.length);
   if (!openPrograms.length) list.innerHTML = '<p class="admin-program-empty">There are no open program registrations yet. Create a form to get started.</p>';
   else {
     const cards = await Promise.all(openPrograms.map(async program => {
@@ -176,8 +204,9 @@ async function loadPrograms() {
   const closedSection = document.querySelector('[data-closed-programs]');
   const closedList = document.querySelector('[data-closed-program-list]');
   if (closedSection && closedList) {
-    closedSection.hidden = !closedPrograms.length;
-    closedList.innerHTML = closedPrograms.map(program => programCard(program, null)).join('');
+    closedList.innerHTML = closedPrograms.length
+      ? closedPrograms.map(program => programCard(program, null)).join('')
+      : '<p class="admin-program-empty">There are no closed programs yet.</p>';
   }
 
   document.querySelectorAll('[data-program-toggle]').forEach(button => button.addEventListener('click', async () => {
@@ -617,7 +646,24 @@ function programCard(program, submissionCount) {
   const perSession = singleSessionPrice(program);
   const facts = [program.dates, startDate, closes, program.session_schedule, program.session_count ? `${program.session_count} sessions` : '', program.single_session_available ? `Single sessions available${perSession === null ? ' · Add session count to calculate price' : ` · ${formatCAD(perSession)} per session`}` : '', program.location, program.age_groups, program.fee ? `Full program CAD $${Number(program.fee).toFixed(2)}` : ''].filter(Boolean);
   const scheduleApproved = Boolean(program.is_schedule_approved);
-  return `<article class="admin-program-card" data-program-card="${esc(program.id)}"><div class="admin-program-card-main"><span class="admin-program-status ${isOpen ? 'is-open' : ''}">${isOpen ? 'OPEN' : 'CLOSED'}</span><span class="admin-program-schedule-status ${scheduleApproved ? 'is-approved' : ''}">${scheduleApproved ? 'ON GENERAL SCHEDULE' : 'NOT ON GENERAL SCHEDULE'}</span><h3>${esc(program.title)}</h3><p>${esc(program.season || 'Program')}</p><p class="admin-program-meta">${facts.map(esc).join(' · ')}</p>${program.jersey_size_enabled ? '<small>Jersey size field included</small>' : ''}${program.jersey_number_enabled ? '<small>Jersey number field included</small>' : ''}${program.questions?.length ? `<small class="program-question-count">${program.questions.length} extra question${program.questions.length === 1 ? '' : 's'} on the form</small>` : ''}</div><div class="admin-program-actions">${action}<a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a><button class="admin-delete-button" type="button" data-program-toggle="${esc(program.id)}" data-next-state="${isOpen ? 'false' : 'true'}" data-closed-by-deadline="${closedByDeadline ? 'true' : 'false'}">${isOpen ? 'Close registration' : 'Open registration'}</button><button class="schedule-manage-button" type="button" data-manage-program-schedule="${esc(program.id)}">Manage schedule</button><button class="schedule-approval-button ${scheduleApproved ? 'is-approved' : ''}" type="button" data-program-approval="${esc(program.id)}" data-next-approved="${scheduleApproved ? 'false' : 'true'}">${scheduleApproved ? 'Unpublish from General Schedule' : 'Approve for General Schedule'}</button></div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
+  return `<article class="admin-program-card" data-program-card="${esc(program.id)}">
+    <div class="admin-program-card-main">
+      <div class="program-card-badges"><span class="admin-program-status ${isOpen ? 'is-open' : ''}">${isOpen ? 'OPEN' : 'CLOSED'}</span><span class="admin-program-schedule-status ${scheduleApproved ? 'is-approved' : ''}">${scheduleApproved ? 'ON GENERAL SCHEDULE' : 'NOT ON GENERAL SCHEDULE'}</span></div>
+      <h3>${esc(program.title)}</h3><p class="program-card-season">${esc(program.season || 'Program')}</p>
+      <div class="program-card-facts">${[Array.isArray(program.age_groups) ? program.age_groups.join(', ') : program.age_groups, program.location, program.fee != null ? formatCAD(Number(program.fee)) + ' full program' : ''].filter(Boolean).map(value => `<span>${esc(value)}</span>`).join('')}</div>
+      <details class="program-card-details"><summary>Program details</summary>
+        ${facts.length ? `<ul>${facts.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : '<p>No additional details.</p>'}
+        ${program.jersey_size_enabled ? '<p>Jersey size field included</p>' : ''}${program.jersey_number_enabled ? '<p>Jersey number field included</p>' : ''}${program.questions?.length ? `<p>${program.questions.length} extra questions on the form</p>` : ''}
+      </details>
+    </div>
+    <div class="admin-program-actions">${action}
+      <button class="schedule-manage-button" type="button" data-manage-program-schedule="${esc(program.id)}">Manage schedule</button>
+      <details class="program-card-more"><summary>More actions</summary><div>
+        <a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a>
+        <button class="admin-delete-button" type="button" data-program-toggle="${esc(program.id)}" data-next-state="${isOpen ? 'false' : 'true'}" data-closed-by-deadline="${closedByDeadline ? 'true' : 'false'}">${isOpen ? 'Close registration' : 'Open registration'}</button>
+        <button class="schedule-approval-button ${scheduleApproved ? 'is-approved' : ''}" type="button" data-program-approval="${esc(program.id)}" data-next-approved="${scheduleApproved ? 'false' : 'true'}">${scheduleApproved ? 'Unpublish from General Schedule' : 'Approve for General Schedule'}</button>
+      </div></details>
+    </div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
 }
 
 function localDateString() {
