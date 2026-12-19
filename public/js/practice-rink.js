@@ -1,179 +1,260 @@
 const ns = 'http://www.w3.org/2000/svg';
-const colors = ['#20364d','#c33d39','#2d6cb5','#258056','#d49924','#222222'];
-const widths = { full:1000, half:500, zone:340 };
-const labels = { forward:'F', defence:'D', goalie:'G', coach:'C' };
-const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
-  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-}[c]));
-const copy = value => structuredClone(value);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const circle = (x,y,r,stroke,fill='none',sw=3) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+stroke+'" fill="'+fill+'" stroke-width="'+sw+'"/>';
+const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20364d'];
+const widths = {full:1000, half:500, zone:355};
+const lineTypes = ['move','forward','backward','lateral','pass','shot'];
+const symbols = {f1:'F1',d1:'D1',forward:'F',defence:'D',goalie:'G',coach:'C'};
+const names = {select:'Select',move:'Movement',forward:'Skate forward',backward:'Skate backward',lateral:'Lateral skating',pass:'Pass',shot:'Shot',f1:'Forward 1',d1:'Defence 1',f:'Forward',d:'Defence',g:'Goalie',c:'Coach',cone:'Cone',puck:'Puck',net:'Net',text:'Text',highlight:'Area'};
+const symbolsFor = {f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C'};
+const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const copy = v => structuredClone(v);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const circle = (x,y,r,fill,stroke='none',sw=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+let svgSequence=0;
 
-// All surfaces use the same rink coordinates. Smaller surfaces show the left end.
-function ice() {
-  const red = '#c54d49', blue = '#5483bd';
-  let s = '<rect x="12" y="12" width="976" height="576" rx="95" fill="#f5fbff" stroke="#57748c" stroke-width="5"/>';
-  s += '<path d="M333 14V586 M667 14V586" stroke="'+blue+'" stroke-width="9"/><path d="M500 14V586" stroke="'+red+'" stroke-width="7" stroke-dasharray="14 7"/>';
-  s += circle(500,300,62,blue) + circle(500,300,5,blue,blue);
-  for (const x of [150,850]) {
-    s += '<path d="M'+(x<500?80:920)+' 65V535" stroke="'+red+'" stroke-width="3"/>';
-    for (const y of [175,425]) {
-      s += circle(x,y,51,red) + circle(x,y,5,red,red);
-      s += '<path d="M'+(x-12)+' '+(y-9)+'v18 M'+(x+12)+' '+(y-9)+'v18" stroke="'+red+'" stroke-width="3"/>';
+// Older saved diagrams used a 1000 by 600 coordinate space.
+function normalize(input) {
+  const d=copy(input||{surface:'full',shapes:[]});
+  if(!Object.hasOwn(widths,d.surface)) d.surface='full';
+  if(!Array.isArray(d.shapes)) d.shapes=[];
+  if(d.version!==2) {
+    const ratio=5/6;
+    for(const o of d.shapes) {
+      o.y=Number(o.y)*ratio;
+      if(o.points) o.points=o.points.map(([x,y])=>[x,y*ratio]);
+      if(o.type==='skate') o.type='move';
+      else if(o.type==='forward') o.type='f';
+      else if(o.type==='defence') o.type='d';
+      else if(o.type==='goalie') o.type='g';
+      else if(o.type==='coach') o.type='c';
+      if(!colors.includes(o.color)) o.color='#222222';
     }
-    s += '<path d="'+(x<500?'M80 270 A38 38 0 0 1 80 330':'M920 270 A38 38 0 0 0 920 330')+'" fill="#b9dbef" stroke="'+red+'" stroke-width="3"/>';
+    d.version=2;
   }
-  for (const x of [365,635]) for (const y of [175,425]) s += circle(x,y,5,red,red);
+  return d;
+}
+
+function ice(id) {
+  const red='#c58b9d', blue='#a0adb7';
+  let s='<defs><clipPath id="'+id+'"><rect x="5" y="5" width="990" height="490" rx="125"/></clipPath></defs>';
+  s+='<g clip-path="url(#'+id+')"><rect width="1000" height="500" fill="#fafafa"/>';
+  s+='<path d="M355 5V495 M645 5V495" stroke="'+blue+'" stroke-width="6"/><path d="M500 5V495" stroke="'+red+'" stroke-width="7"/>';
+  s+=circle(500,250,76,'#fafafa',red,2)+circle(500,250,5,blue);
+  for(const x of [175,825]) {
+    const goal=x<500?75:925;
+    s+='<path d="M'+goal+' 0V500" stroke="'+red+'" stroke-width="2"/>';
+    s+='<path d="'+(x<500?'M75 220 A30 30 0 0 1 75 280':'M925 220 A30 30 0 0 0 925 280')+'" fill="#d9edf5" stroke="'+red+'" stroke-width="2"/>';
+    for(const y of [130,370]) {
+      s+=circle(x,y,73,'none',red,2)+circle(x,y,5,red);
+      s+='<path d="M'+(x-13)+' '+(y-19)+'v15h-15 M'+(x+13)+' '+(y-19)+'v15h15 M'+(x-13)+' '+(y+19)+'v-15h-15 M'+(x+13)+' '+(y+19)+'v-15h15 M'+(x-15)+' '+(y-73)+'v-14 M'+(x+15)+' '+(y-73)+'v-14 M'+(x-15)+' '+(y+73)+'v14 M'+(x+15)+' '+(y+73)+'v14" fill="none" stroke="'+red+'" stroke-width="2"/>';
+    }
+  }
+  for(const x of [388,612]) for(const y of [130,370]) s+=circle(x,y,5,red);
+  return s+'</g><rect x="5" y="5" width="990" height="490" rx="125" fill="none" stroke="#334257" stroke-width="4"/>';
+}
+
+function sampled(points) {
+  const clean=[[0,0]];
+  for(const p of points||[]) {
+    const last=clean[clean.length-1];
+    if(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.hypot(p[0]-last[0],p[1]-last[1])>0.5) clean.push(p);
+  }
+  const segments=[];
+  let total=0;
+  for(let i=1;i<clean.length;i++) {
+    const a=clean[i-1],b=clean[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    segments.push({a,b,len,start:total});total+=len;
+  }
+  function at(distance) {
+    let lo=0,hi=segments.length-1;
+    while(lo<hi) {const mid=(lo+hi)>>1;if(distance<=segments[mid].start+segments[mid].len) hi=mid;else lo=mid+1;}
+    const s=segments[lo];
+    if(!s) return {x:0,y:0,tx:1,ty:0};
+    const t=clamp((distance-s.start)/s.len,0,1),tx=(s.b[0]-s.a[0])/s.len,ty=(s.b[1]-s.a[1])/s.len;
+    return {x:s.a[0]+(s.b[0]-s.a[0])*t,y:s.a[1]+(s.b[1]-s.a[1])*t,tx,ty};
+  }
+  return {total,at};
+}
+const path = pts => pts.map((p,i)=>(i?'L':'M')+Number(p[0]).toFixed(1)+' '+Number(p[1]).toFixed(1)).join(' ');
+const stroke = (d,c,w=2.5,extra='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>';
+function lineMarkup(o,c) {
+  let points=o.points||[];
+  if(o.mode==='straight' || ['pass','shot'].includes(o.type) && o.mode!=='freehand') points=[[0,0],points[points.length-1]||[0,0]];
+  const route=sampled(points),len=route.total;
+  if(len<1) return '';
+  const center=[],count=Math.min(1200,Math.ceil(len/2));
+  for(let i=0;i<=count;i++) {
+    const dist=len*i/count,p=route.at(dist),phase=dist*Math.PI*2/23;
+    let along=0,normal=0;
+    if(o.type==='forward') normal=5*Math.sin(phase);
+    if(o.type==='backward') {normal=6*Math.sin(phase);along=4*(Math.cos(phase)-1);}
+    const taper=Math.min(1,dist/7,(len-dist)/7);
+    along*=taper;normal*=taper;
+    center.push([p.x+p.tx*along-p.ty*normal,p.y+p.ty*along+p.tx*normal]);
+  }
+  let s='';
+  if(o.type==='lateral') {
+    for(let d=3;d<len-7;d+=12) {
+      const p=route.at(d);
+      s+=stroke(path([[p.x-p.ty*5,p.y+p.tx*5],[p.x+p.ty*5,p.y-p.tx*5]]),c,2.4);
+    }
+  } else if(o.type==='shot') {
+    for(const n of [-3,3]) s+=stroke(path(center.map((v,i)=>{const p=route.at(len*i/count);return [v[0]-p.ty*n,v[1]+p.tx*n];})),c,2);
+  } else s+=stroke(path(center),c,2.5,o.type==='pass'?'stroke-dasharray="7 7"':'');
+  if(o.puck && ['forward','backward','lateral','move'].includes(o.type)) {
+    for(let d=12;d<len-8;d+=23) {const p=route.at(d);s+=circle(p.x,p.y,2.6,c);}
+  }
+  const end=route.at(len),angle=Math.atan2(end.ty,end.tx)*180/Math.PI;
+  s+='<g transform="translate('+end.x+' '+end.y+') rotate('+angle+')">'+
+    stroke('M-8 -7 L0 0 L-8 7',c,2.5)+(o.stop?stroke('M5 -10 V10 M10 -10 V10',c,2.2):'')+'</g>';
+  // A wider invisible stroke makes thin lines easier to select and move.
+  s+='<path d="'+path(points)+'" fill="none" stroke="transparent" stroke-width="18" pointer-events="stroke"/>';
   return s;
 }
 function shapeMarkup(o) {
-  const color = colors.includes(o.color) ? o.color : colors[0];
-  const t = o.type;
-  if (labels[t]) return circle(0,0,19,color,'#fff',4) +
-    '<text x="0" y="7" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="'+color+'">'+labels[t]+'</text>';
-  if (t === 'cone') return '<path d="M0 -22 L20 18 H-20 Z" fill="'+color+'" stroke="#fff" stroke-width="3"/>';
-  if (t === 'puck') return '<ellipse rx="13" ry="8" fill="'+color+'" stroke="#fff" stroke-width="2"/>';
-  if (t === 'net') return '<rect x="-23" y="-15" width="46" height="30" rx="4" fill="#fff" stroke="'+color+'" stroke-width="5"/><path d="M-12 -15v30 M0 -15v30 M12 -15v30 M-23 0h46" stroke="'+color+'" stroke-width="2"/>';
-  if (t === 'text') return '<text x="0" y="6" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="'+color+'">'+escape(o.text || 'Note')+'</text>';
-  const pts = Array.isArray(o.points) ? o.points : [];
-  const last = pts[pts.length-1] || [0,0];
-  if (t === 'highlight') return '<rect x="'+Math.min(0,last[0])+'" y="'+Math.min(0,last[1])+'" width="'+Math.abs(last[0])+'" height="'+Math.abs(last[1])+'" rx="8" fill="'+color+'" fill-opacity=".18" stroke="'+color+'" stroke-width="4"/>';
-  if (['skate','pass','shot'].includes(t)) {
-    const points = pts.map(p => Number(p[0])+','+Number(p[1])).join(' ');
-    return '<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="'+(t==='shot'?7:5)+'" stroke-linecap="round" stroke-linejoin="round" '+(t==='pass'?'stroke-dasharray="13 9"':'')+' marker-end="url(#rink-arrow)"/>';
-  }
+  const c=colors.includes(o.color)?o.color:colors[0], t=o.type;
+  if(lineTypes.includes(t)) return lineMarkup(o,c);
+  const label=symbolsFor[t]||symbols[t];
+  if(label) return circle(0,0,16,c)+
+    '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="white">'+label+'</text>';
+  if(t==='cone') return '<path d="M0 -20 L15 15 H-15 Z" fill="#ed6535" stroke="#ae3c1e" stroke-width="2"/>';
+  if(t==='puck') return circle(0,0,5,c);
+  if(t==='net') return '<rect x="-18" y="-12" width="36" height="24" rx="3" fill="white" stroke="'+c+'" stroke-width="3"/>'+stroke('M-9 -12 V12 M0 -12 V12 M9 -12 V12 M-18 0 H18',c,1);
+  if(t==='text') return '<text x="0" y="5" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="'+c+'">'+esc(o.text||'Note')+'</text>';
+  if(t==='highlight') {const p=o.points?.[o.points.length-1]||[0,0];return '<rect x="'+Math.min(0,p[0])+'" y="'+Math.min(0,p[1])+'" width="'+Math.abs(p[0])+'" height="'+Math.abs(p[1])+'" fill="'+c+'" fill-opacity=".15" stroke="'+c+'" stroke-width="2"/>';}
   return '';
 }
-export function rinkSvg(diagram, selected = '', interactive = false) {
-  const width = widths[diagram.surface] || widths.full;
-  const shapes = (diagram.shapes || []).map(o => {
-    const transform = 'translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+')';
-    return '<g '+(interactive?'data-shape="'+escape(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o)+
-      (selected===o.id?'<circle r="29" fill="none" stroke="#d49924" stroke-width="3" stroke-dasharray="5 4" pointer-events="none"/>':'')+'</g>';
+export function rinkSvg(input,selected='',interactive=false) {
+  const d=normalize(input),width=widths[d.surface],id='rink-clip-'+(++svgSequence);
+  const shapes=d.shapes.map(o=>{
+    const transform='translate('+Number(o.x)+' '+Number(o.y)+') rotate('+Number(o.rotation||0)+') scale('+Number(o.scale||1)+')';
+    return '<g '+(interactive?'data-shape="'+esc(o.id)+'"':'')+' transform="'+transform+'">'+shapeMarkup(o)+
+      (selected===o.id?'<circle r="23" fill="none" stroke="#b58423" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>':'')+'</g>';
   }).join('');
-  return '<svg xmlns="'+ns+'" viewBox="0 0 '+width+' 600" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" tabindex="0"':'')+'>'+
-    '<defs><marker id="rink-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'+ice()+shapes+'</svg>';
+  return '<svg xmlns="'+ns+'" width="'+width+'" height="500" viewBox="0 0 '+width+' 500" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" tabindex="0"':'')+'>'+ice(id)+shapes+'</svg>';
 }
-export function mountRink(host, initial, onChange) {
-  let diagram = copy(initial || {surface:'full',shapes:[]}), tool='select', selected='', color=colors[0];
-  let undo=[], redo=[], gesture=null;
-  const tools = [['select','Select'],['forward','Forward'],['defence','Defence'],['goalie','Goalie'],['coach','Coach'],['cone','Cone'],['puck','Puck'],['net','Net'],['text','Text'],['skate','Skate path'],['pass','Pass'],['shot','Shot'],['highlight','Highlight']];
-  host.innerHTML = '<div class="rink-tools" aria-label="Drawing tools">'+tools.map(([id,label])=>'<button type="button" data-tool="'+id+'">'+label+'</button>').join('')+'</div>'+
-    '<div class="rink-toolbar"><label>Surface <select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">Zone</option></select></label>'+
-    '<label>Color <select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Navy','Red','Blue','Green','Gold','Black'][i]+'</option>').join('')+'</select></label>'+
+
+function toolIcon(t) {
+  if(lineTypes.includes(t)) return '<svg viewBox="0 0 76 26" aria-hidden="true">'+lineMarkup({type:t,points:[[0,0],[56,0]],color:'#222222'},'#222222').replace(/^/,'<g transform="translate(8 13)">')+'</g></svg>';
+  const icons={select:'↔',f1:'F1',d1:'D1',f:'F',d:'D',g:'G',c:'C',cone:'▲',puck:'●',net:'▥',text:'Aa',highlight:'▧'};
+  return '<span class="rink-symbol-icon" aria-hidden="true">'+(icons[t]||'')+'</span>';
+}
+export function mountRink(host,initial,onChange) {
+  let d=normalize(initial),tool='select',selected='',color=colors[0],mode='freehand',puck=false,stop=false;
+  let undo=[],redo=[],gesture=null;
+  const tools=['select',...lineTypes,'f1','d1','f','d','g','c','cone','puck','net','text','highlight'];
+  host.innerHTML='<div class="rink-surface" data-surface-host></div>'+
+    '<div class="rink-tools" aria-label="Drawing tools">'+tools.map(t=>'<button type="button" data-tool="'+t+'" title="'+names[t]+'">'+toolIcon(t)+'<span>'+names[t]+'</span></button>').join('')+'</div>'+
+    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option></select></label>'+
+    '<label>Color<select data-color>'+colors.map((c,i)=>'<option value="'+c+'">'+['Black','Teal','Red','Blue','Green','Gold','Navy'][i]+'</option>').join('')+'</select></label>'+
+    '<label data-line-option>Path<select data-mode><option value="freehand">Freehand</option><option value="straight">Straight</option></select></label>'+
+    '<label data-line-option class="rink-check"><input type="checkbox" data-puck> With puck</label>'+
+    '<label data-line-option class="rink-check"><input type="checkbox" data-stop> With stop</label>'+
     '<button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button></div>'+
-    '<p class="rink-help" data-rink-help></p><div class="rink-surface" data-surface-host></div>'+
-    '<div class="rink-inspector" data-inspector hidden><label>Rotation <input type="number" data-rotation min="-360" max="360" step="15"></label>'+
-    '<label>Size <input type="number" data-scale min="0.4" max="3" step="0.1"></label>'+
-    '<label data-text-label>Text <input data-shape-text maxlength="60"></label><button type="button" data-remove>Remove selected</button></div>';
-  const surface = host.querySelector('[data-surface-host]');
-  const inspector = host.querySelector('[data-inspector]');
-  const get = id => diagram.shapes.find(o=>o.id===id);
-  const snapshot = () => { undo.push(copy(diagram)); if (undo.length>100) undo.shift(); redo=[]; };
+    '<p class="rink-help" data-help></p><div class="rink-inspector" data-inspector hidden>'+
+    '<label>Rotation<input type="number" data-rotation min="-360" max="360" step="15"></label>'+
+    '<label>Size<input type="number" data-scale min=".4" max="3" step=".1"></label>'+
+    '<label data-text-label>Text<input data-text maxlength="60"></label><button type="button" data-remove>Remove selected</button></div>';
+  const surface=host.querySelector('[data-surface-host]'),q=s=>host.querySelector(s);
+  const get=id=>d.shapes.find(o=>o.id===id);
+  function snapshot(){undo.push(copy(d));if(undo.length>100)undo.shift();redo=[];}
+  function changed(){onChange(copy(d));}
   function render() {
-    surface.innerHTML = rinkSvg(diagram,selected,true);
-    host.querySelector('[data-surface]').value=diagram.surface;
-    host.querySelector('[data-color]').value=color;
-    host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
-    host.querySelector('[data-undo]').disabled=!undo.length;
-    host.querySelector('[data-redo]').disabled=!redo.length;
+    surface.innerHTML=rinkSvg(d,selected,true);
+    q('[data-surface]').value=d.surface;q('[data-color]').value=color;
+    q('[data-mode]').value=mode;q('[data-puck]').checked=puck;q('[data-stop]').checked=stop;
     const o=get(selected);
-    inspector.hidden=!o;
+    host.querySelectorAll('[data-line-option]').forEach(el=>el.hidden=!(lineTypes.includes(tool)||o&&lineTypes.includes(o.type)));
+    host.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
+    q('[data-undo]').disabled=!undo.length;q('[data-redo]').disabled=!redo.length;
+    q('[data-inspector]').hidden=!o;
     if(o) {
-      host.querySelector('[data-rotation]').value=o.rotation||0;
-      host.querySelector('[data-scale]').value=o.scale||1;
-      host.querySelector('[data-text-label]').hidden=o.type!=='text';
-      host.querySelector('[data-shape-text]').value=o.text||'';
+      q('[data-rotation]').value=o.rotation||0;q('[data-scale]').value=o.scale||1;
+      q('[data-text-label]').hidden=o.type!=='text';q('[data-text]').value=o.text||'';
     }
-    host.querySelector('[data-rink-help]').textContent=tool==='select'?'Select and drag an object to move it. Use the controls below to adjust it.':
-      ['skate','pass','shot','highlight'].includes(tool)?'Drag on the rink to draw.':'Tap or click the rink to place the selected item.';
+    q('[data-help]').textContent=tool==='select'?'Select and drag an object to move it.':
+      lineTypes.includes(tool)?'Drag on the rink to draw '+names[tool].toLowerCase()+'.':'Click or tap the rink to place '+names[tool].toLowerCase()+'.';
   }
-  // Keep the SVG element itself stable during a pointer gesture.
   function paint() {
     const svg=surface.querySelector('svg');
     if(svg) {
-      const parsed=new DOMParser().parseFromString(rinkSvg(diagram,selected,true),'image/svg+xml').documentElement;
+      const parsed=new DOMParser().parseFromString(rinkSvg(d,selected,true),'image/svg+xml').documentElement;
       svg.innerHTML=parsed.innerHTML;
-      svg.setAttribute('viewBox',parsed.getAttribute('viewBox'));
     }
   }
   function point(e) {
-    const svg=surface.querySelector('svg');
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    return [clamp(p.x,0,widths[diagram.surface]||1000),clamp(p.y,0,600)];
+    const svg=surface.querySelector('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    return [clamp(p.x,0,widths[d.surface]),clamp(p.y,0,500)];
   }
-  host.addEventListener('click', e=>{
-    const b=e.target.closest('button');
-    if(!b) return;
-    if(b.dataset.tool) {tool=b.dataset.tool; selected=''; render();}
-    else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(diagram));diagram=undo.pop();selected='';render();onChange(copy(diagram));}
-    else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(diagram));diagram=redo.pop();selected='';render();onChange(copy(diagram));}
-    else if(b.hasAttribute('data-remove') && get(selected)) {snapshot();diagram.shapes=diagram.shapes.filter(o=>o.id!==selected);selected='';render();onChange(copy(diagram));}
+  host.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.tool) {
+      tool=b.dataset.tool;selected='';
+      if(['f1','f','g'].includes(tool)) color=colors[1];
+      else if(['d1','d'].includes(tool)) color=colors[2];
+      else if(tool==='c'||lineTypes.includes(tool)||tool==='puck') color=colors[0];
+      mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=false;render();
+    } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selected='';render();changed();}
+    else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selected='';render();changed();}
+    else if(b.hasAttribute('data-remove') && get(selected)) {snapshot();d.shapes=d.shapes.filter(o=>o.id!==selected);selected='';render();changed();}
   });
-  host.addEventListener('change', e=>{
-    const el=e.target, o=get(selected);
+  host.addEventListener('change',e=>{
+    const el=e.target,o=get(selected);
     if(el.matches('[data-surface]')) {
-      snapshot();
-      const ratio=widths[el.value]/widths[diagram.surface];
-      diagram.shapes.forEach(s=>{s.x*=ratio; if(s.points) s.points=s.points.map(([x,y])=>[x*ratio,y]);});
-      diagram.surface=el.value; render();onChange(copy(diagram));
+      snapshot();d.surface=el.value;selected='';render();changed();
     } else if(el.matches('[data-color]')) {
-      color=el.value;
-      if(o) {snapshot();o.color=color;render();onChange(copy(diagram));}
-    } else if(o && el.matches('[data-rotation],[data-scale],[data-shape-text]')) {
+      color=el.value;if(o){snapshot();o.color=color;render();changed();}
+    } else if(el.matches('[data-mode],[data-puck],[data-stop]')) {
+      mode=q('[data-mode]').value;puck=q('[data-puck]').checked;stop=q('[data-stop]').checked;
+      if(o && lineTypes.includes(o.type)) {snapshot();Object.assign(o,{mode,puck,stop});render();changed();}
+    } else if(o && el.matches('[data-rotation],[data-scale],[data-text]')) {
       snapshot();
       if(el.matches('[data-rotation]')) o.rotation=clamp(Number(el.value)||0,-360,360);
       if(el.matches('[data-scale]')) o.scale=clamp(Number(el.value)||1,.4,3);
-      if(el.matches('[data-shape-text]')) o.text=el.value.slice(0,60);
-      render();onChange(copy(diagram));
+      if(el.matches('[data-text]')) o.text=el.value.slice(0,60);
+      render();changed();
     }
   });
   surface.addEventListener('pointerdown',e=>{
-    if(gesture || e.button!==0) return;
+    if(gesture||e.button!==0)return;
     const [x,y]=point(e);
     if(tool==='select') {
-      const id=e.target.closest('[data-shape]')?.dataset.shape;
-      selected=id||'';
-      if(!get(selected)) {render();return;}
-      const o=get(selected);
-      gesture={before:copy(diagram),x,y,ox:o.x,oy:o.y,move:true};
+      selected=e.target.closest('[data-shape]')?.dataset.shape||'';
+      const o=get(selected);if(!o){render();return;}
+      color=o.color||colors[0];
+      if(lineTypes.includes(o.type)) {mode=o.mode||'straight';puck=!!o.puck;stop=!!o.stop;}
+      gesture={before:copy(d),x,y,ox:o.x,oy:o.y,move:true};
     } else {
-      if(diagram.shapes.length>=250) return;
-      const id=crypto.randomUUID();
-      gesture={before:copy(diagram),x,y,move:false};
-      diagram.shapes.push({id,type:tool,x,y,color,rotation:0,scale:1,text:tool==='text'?'Note':'',points:[[0,0],[0,0]]});
-      selected=id;
+      if(d.shapes.length>=250)return;
+      gesture={before:copy(d),x,y,move:false};
+      selected=crypto.randomUUID();
+      d.shapes.push({id:selected,type:tool,x,y,color,rotation:0,scale:1,text:tool==='text'?'Note':'',mode,puck,stop,points:[[0,0],[0,0]]});
     }
     e.preventDefault();surface.setPointerCapture(e.pointerId);paint();
   });
   surface.addEventListener('pointermove',e=>{
-    if(!gesture) return;
-    const [x,y]=point(e),o=get(selected);
-    if(!o) return;
-    if(gesture.move) {o.x=clamp(gesture.ox+x-gesture.x,0,widths[diagram.surface]);o.y=clamp(gesture.oy+y-gesture.y,0,600);}
-    else if(tool==='skate') {
-      if(o.points.length<200) o.points.push([x-o.x,y-o.y]);
-    } else if(['pass','shot','highlight'].includes(tool)) o.points=[[0,0],[x-o.x,y-o.y]];
+    if(!gesture)return;
+    const [x,y]=point(e),o=get(selected);if(!o)return;
+    if(gesture.move) {o.x=clamp(gesture.ox+x-gesture.x,0,widths[d.surface]);o.y=clamp(gesture.oy+y-gesture.y,0,500);}
+    else if(lineTypes.includes(tool) && mode==='freehand' && !['pass','shot'].includes(tool)) {
+      if(o.points.length<500) o.points.push([x-o.x,y-o.y]);
+      else o.points[o.points.length-1]=[x-o.x,y-o.y];
+    } else if(lineTypes.includes(tool)||tool==='highlight') o.points=[[0,0],[x-o.x,y-o.y]];
     paint();
   });
   function finish(cancel) {
-    if(!gesture) return;
-    const before=gesture.before;
-    gesture=null;
-    if(cancel) diagram=before;
-    else if(JSON.stringify(before)!==JSON.stringify(diagram)) {
-      undo.push(before);if(undo.length>100)undo.shift();redo=[];onChange(copy(diagram));
-    }
+    if(!gesture)return;
+    const before=gesture.before;gesture=null;
+    if(cancel) d=before;
+    else if(JSON.stringify(before)!==JSON.stringify(d)) {undo.push(before);if(undo.length>100)undo.shift();redo=[];changed();}
     render();
   }
   surface.addEventListener('pointerup',()=>finish(false));
   surface.addEventListener('pointercancel',()=>finish(true));
   host.addEventListener('keydown',e=>{
-    if(e.target.matches('input,select,textarea')) return;
-    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z') {
-      e.preventDefault();host.querySelector(e.shiftKey?'[data-redo]':'[data-undo]').click();
-    } else if((e.key==='Delete'||e.key==='Backspace') && get(selected)) {e.preventDefault();host.querySelector('[data-remove]').click();}
+    if(e.target.matches('input,select,textarea'))return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z') {e.preventDefault();q(e.shiftKey?'[data-redo]':'[data-undo]').click();}
+    else if((e.key==='Delete'||e.key==='Backspace')&&get(selected)){e.preventDefault();q('[data-remove]').click();}
   });
   render();
-  return { get:()=>copy(diagram) };
+  return {get:()=>copy(d)};
 }
