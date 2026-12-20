@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?mobile-review-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
   <link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
-  <link rel="stylesheet" href="admin-test-pages.css?v=1">
+  <link rel="stylesheet" href="admin-test-pages.css?v=2">
 </head>
 <body class="admin-page admin-overview-page">
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
@@ -17,18 +17,23 @@
   <p class="test-status" data-access role="status">Checking administrator access…</p>
   <main class="dashboard-workspace test-workspace" data-workspace hidden>
     <section class="dashboard-banner"><div><p class="dashboard-kicker">Private administration · Review workspace</p><h1>Test <em>Pages.</em></h1><p>Explore and edit ideas before adding them to the live website.</p></div><button class="dashboard-refresh" type="button" data-new>New test page +</button></section>
+    <nav class="improvement-tabs" aria-label="System improvements">
+      <a href="admin-notes.html">Admin notes</a>
+      <a href="admin-test-pages.html" aria-current="page">Website review · Test pages</a>
+    </nav>
     <p class="test-note">Drafts are saved in this browser for your signed-in account. Changes here never update the live practice planner.</p>
     <div class="test-columns">
       <aside class="test-sidebar"><p class="dashboard-kicker">Review library</p><h2>Test pages</h2><div data-list></div></aside>
       <section class="test-panel" aria-label="Test page preview">
-        <div class="test-toolbar"><span class="test-badge">Preview only</span><div><button type="button" data-edit>Edit page</button><button type="button" data-copy>Duplicate</button><button type="button" data-delete>Delete draft</button></div></div>
+        <div class="test-toolbar"><span class="test-badge">Preview only</span><div><button type="button" data-review-note>Add review note</button><button type="button" data-edit>Edit page</button><button type="button" data-copy>Duplicate</button><button type="button" data-delete>Delete draft</button></div></div>
         <div data-preview></div>
         <form data-editor hidden>
           <h2 data-editor-title>Edit test page</h2>
           <label>Page title<input name="title" maxlength="100" required></label>
+          <label>Preview type<select name="type"><option value="website">Website page</option><option value="practice">Practice concept</option></select></label>
           <label>Description<textarea name="description" rows="3" maxlength="1000"></textarea></label>
-          <label>Practice length (minutes)<input name="duration" type="number" min="1" max="240" required></label>
-          <h3>Practice sections</h3><div data-sections></div>
+          <label data-duration-label>Practice length (minutes)<input name="duration" type="number" min="1" max="240"></label>
+          <h3>Page sections</h3><div data-sections></div>
           <button type="button" data-add-section>Add section +</button>
           <div class="test-form-actions"><button type="submit">Save draft</button><button type="button" data-cancel>Cancel</button></div>
         </form>
@@ -37,7 +42,8 @@
     <p class="test-status" data-message role="status" hidden></p>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-test-pages.js?v=1"></script>
+  <script type="module" src="js/admin-test-pages.js?v=2"></script>
   <script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script>
+  <script src="js/admin-navigation.js?v=10"></script>
 </body>
 </html>

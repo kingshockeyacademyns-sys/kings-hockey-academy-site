@@ -113,6 +113,18 @@ async function initialize() {
     await reload();
     access.hidden = true;
     workspace.hidden = false;
+    const reviewKey='kha-test-pages-v1:'+session.user.id+':review-note';
+    let reviewTitle='';
+    try {
+      reviewTitle=sessionStorage.getItem(reviewKey)||'';
+      sessionStorage.removeItem(reviewKey);
+    } catch {}
+    if(reviewTitle) {
+      openEditor();
+      form.elements.title.value=('Review: '+reviewTitle).slice(0,160);
+      form.elements.category.value='Website';
+      form.elements.status.value='Idea';
+    }
   } catch {
     access.textContent = 'Administrator access is required, or notes could not be loaded. Please reload or contact the master administrator.';
   }

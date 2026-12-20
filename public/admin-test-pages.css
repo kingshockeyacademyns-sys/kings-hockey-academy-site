@@ -26,4 +26,7 @@
 .test-panel input, .test-panel textarea { width:100%; border:1px solid #cfc4b1; padding:9px; background:#fffdf8; color:#241f16; font:400 14px/1.4 Inter,Arial,sans-serif; box-sizing:border-box; }
 .test-edit-section { border:1px solid #d8cebb; margin:12px 0; padding:12px; min-width:0; }
 .test-form-actions { justify-content:flex-start; margin-top:18px; }
+.improvement-tabs { display:flex; gap:5px; flex-wrap:wrap; padding:5px; margin:18px 0; border:1px solid #d8cebb; background:#eee8dc; }
+.improvement-tabs a { flex:1; padding:11px 14px; text-align:center; text-decoration:none; color:#332b1e; font:700 12px/1.4 Inter,Arial,sans-serif; }
+.improvement-tabs a[aria-current="page"] { background:#242117; color:#e8bf66; }
 @media(max-width:720px) { .test-columns { grid-template-columns:1fr; } .test-sidebar, .test-panel { padding:14px; } }

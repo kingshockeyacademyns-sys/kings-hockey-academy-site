@@ -46,7 +46,7 @@ function rink() {
 }
 function render() {
   const list = find('[data-list]');
-  list.innerHTML = drafts.length ? drafts.map(d => '<button type="button" class="test-list-item'+(d.id===selected?' selected':'')+'" data-select="'+escape(d.id)+'" aria-pressed="'+(d.id===selected)+'"><strong>'+escape(d.title)+'</strong><small>'+escape(d.duration)+' min · '+d.sections.length+' sections</small></button>').join('') : '<p>No saved test pages yet.</p>';
+  list.innerHTML = drafts.length ? drafts.map(d => '<button type="button" class="test-list-item'+(d.id===selected?' selected':'')+'" data-select="'+escape(d.id)+'" aria-pressed="'+(d.id===selected)+'"><strong>'+escape(d.title)+'</strong><small>'+((d.type||'practice')==='practice'?escape(d.duration)+' min · ':'Website page · ')+d.sections.length+' sections</small></button>').join('') : '<p>No saved test pages yet.</p>';
   const draft = current();
   find('.test-toolbar').hidden = !draft || editing;
   preview.hidden = editing;
@@ -54,26 +54,42 @@ function render() {
   if (editing) return;
   if (!draft) { preview.innerHTML = '<p>Create a test page to start reviewing ideas.</p>'; return; }
   const total = draft.sections.reduce((sum,s)=>sum+Number(s.minutes),0);
-  preview.innerHTML = '<p class="dashboard-kicker">Practice planner concept</p><h2>'+escape(draft.title)+'</h2><p>'+escape(draft.description)+'</p>'+
+  const practice=(draft.type||'practice')==='practice';
+  preview.innerHTML = '<p class="dashboard-kicker">'+(practice?'Practice planner concept':'Website page concept')+'</p><h2>'+escape(draft.title)+'</h2><p>'+escape(draft.description)+'</p>'+
     (draft.id==='warm-up-example' ? '<figure>'+rink()+'<figcaption>Illustrative warm-up routes</figcaption></figure>' : '')+
-    '<div class="test-timeline"><strong>'+total+' / '+escape(draft.duration)+' minutes</strong><div class="test-progress"><span style="width:'+Math.min(100,total/Math.max(1,draft.duration)*100)+'%"></span></div></div>'+
-    draft.sections.map((s,i)=>'<article class="test-section"><span class="test-number">'+(i+1)+'</span><div><h3>'+escape(s.title)+'</h3><small>'+escape(s.minutes)+' min</small><p>'+escape(s.notes)+'</p></div></article>').join('');
+    (practice?'<div class="test-timeline"><strong>'+total+' / '+escape(draft.duration)+' minutes</strong><div class="test-progress"><span style="width:'+Math.min(100,total/Math.max(1,draft.duration)*100)+'%"></span></div></div>':'')+
+    draft.sections.map((s,i)=>'<article class="test-section"><span class="test-number">'+(i+1)+'</span><div><h3>'+escape(s.title)+'</h3>'+(practice?'<small>'+escape(s.minutes)+' min</small>':'')+'<p>'+escape(s.notes)+'</p></div></article>').join('');
 }
 function addSection(section = {title:'',minutes:5,notes:''}) {
   const row = document.createElement('fieldset');
   row.className = 'test-edit-section';
-  row.innerHTML = '<legend>Practice section</legend><label>Name<input name="sectionTitle" required maxlength="100" value="'+escape(section.title)+'"></label><label>Minutes<input name="sectionMinutes" type="number" min="1" max="240" required value="'+escape(section.minutes)+'"></label><label>Coaching notes<textarea name="sectionNotes" rows="3" maxlength="2000">'+escape(section.notes)+'</textarea></label><button type="button" data-remove-section>Remove section</button>';
+  row.innerHTML = '<legend>Page section</legend><label>Name<input name="sectionTitle" required maxlength="100" value="'+escape(section.title)+'"></label><label data-minutes-label>Minutes<input name="sectionMinutes" type="number" min="1" max="240" value="'+escape(section.minutes||5)+'"></label><label>Section content<textarea name="sectionNotes" rows="3" maxlength="2000">'+escape(section.notes)+'</textarea></label><button type="button" data-remove-section>Remove section</button>';
   sections.append(row);
+  syncType();
 }
+function syncType() {
+  const practice=editor.elements.type.value==='practice';
+  find('[data-duration-label]').hidden=!practice;
+  editor.elements.duration.disabled=!practice;
+  editor.elements.duration.required=practice;
+  for(const label of sections.querySelectorAll('[data-minutes-label]')) {
+    label.hidden=!practice;
+    label.querySelector('input').disabled=!practice;
+    label.querySelector('input').required=practice;
+  }
+}
+editor.elements.type.addEventListener('change',syncType);
 function openEditor(draft) {
   editing = true;
   editor.reset();
   editor.elements.title.value = draft?.title || '';
+  editor.elements.type.value = draft ? (draft.type||'practice') : 'website';
   editor.elements.description.value = draft?.description || '';
   editor.elements.duration.value = draft?.duration || 60;
   find('[data-editor-title]').textContent = draft ? 'Edit test page' : 'New test page';
   sections.replaceChildren();
-  (draft?.sections?.length ? draft.sections : [{title:'On-ice warm-up',minutes:10,notes:''}]).forEach(addSection);
+  (draft?.sections?.length ? draft.sections : [{title:'',minutes:10,notes:''}]).forEach(addSection);
+  syncType();
   render();
   editor.elements.title.focus();
 }
@@ -100,10 +116,16 @@ editor.addEventListener('submit',event=>{
   }));
   const draft={id:newDraft ? crypto.randomUUID() : selected,
     title:editor.elements.title.value.trim(), description:editor.elements.description.value.trim(),
-    duration:Number(editor.elements.duration.value), sections:rows};
+    type:editor.elements.type.value, duration:Number(editor.elements.duration.value)||10, sections:rows};
   if(!draft.title || rows.some(row=>!row.title)) { notice('Enter a page title and a name for each section.'); return; }
   const next=newDraft ? [...drafts,draft] : drafts.map(d=>d.id===selected?draft:d);
   if(persist(next)) { selected=draft.id; editing=false; notice('Draft saved in this browser.'); render(); }
+});
+find('[data-review-note]').addEventListener('click',()=>{
+  const draft=current();if(!draft)return;
+  try { sessionStorage.setItem(storageKey+':review-note',draft.title); }
+  catch { notice('Could not open a review note. Create it from Admin notes instead.');return; }
+  location.href='admin-notes.html';
 });
 find('[data-copy]').addEventListener('click',()=>{
   const draft=current(); if(!draft) return;
