@@ -25,6 +25,12 @@
 .practice-field-grid, .practice-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .practice-field-grid { margin-top:12px; }
 .practice-filters { grid-template-columns:minmax(0,1fr) minmax(125px,200px); margin-bottom:14px; }
+.practice-drill-filters { grid-template-columns:minmax(150px,2fr) repeat(3,minmax(110px,1fr)); margin-bottom:6px; }
+.drill-filter-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-bottom:10px; }
+.drill-filter-tools .practice-template-check { margin:0; }
+.drill-filter-tools small { color:#706657; margin-left:auto; }
+.practice-workspace .drill-filter-tools button { padding:5px 9px; font-size:11px; }
+@media (max-width:760px) { .practice-drill-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .practice-section { padding:18px 0; margin:12px 0 18px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .practice-library-card, .practice-slot { border:1px solid var(--line); background:var(--paper); padding:15px; margin:0 0 9px; }
 .practice-library-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border-left:3px solid #bd8b2d; }

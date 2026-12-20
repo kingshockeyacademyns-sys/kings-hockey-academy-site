@@ -76,6 +76,7 @@ const today = () => {
 };
 let client, items=[], drills=[], draft=null, editing=null, rink=null, dirty=false, saving=false;
 let filter='', archiveView=false, skillFilter='All skills', ageFilter='All ages';
+let libraryAge='All ages', libraryType='All types';
 let templatesOnly=false;
 let pickedDrills=new Set();
 function drillPickerMarkup() {
@@ -112,12 +113,22 @@ function shell() {
     '<nav class="practice-tabs" aria-label="Practice tools"><a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a><a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>'+
     '<p class="practice-message" data-message role="status" hidden></p><section class="practice-editor" data-editor hidden></section>'+
     '<section class="practice-library '+(isDrill?'is-drill-library':'')+'"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
-    '<div class="practice-filters"><label>Search<input type="search" data-search placeholder="Search by name"></label><label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label></div>'+
-    (isDrill?'<label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label>':'')+'<div data-library></div></section>';
+    '<div class="practice-filters '+(isDrill?'practice-drill-filters':'')+'"><label>Search<input type="search" data-search placeholder="Search by name"></label>'+
+    (isDrill?select('Age group','libraryAge',['All ages',...ages.slice(1)],libraryAge)+select('Drill type','libraryType',['All types',...skills],libraryType):'')+
+    '<label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label></div>'+
+    (isDrill?'<div class="drill-filter-tools"><label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label><button type="button" data-reset-library-filters>Clear filters</button><small data-library-count role="status"></small></div>':'')+'<div data-library></div></section>';
   root.querySelector('[data-new]').onclick=()=>openEditor();
   root.querySelector('[data-search]').oninput=e=>{filter=e.target.value.toLowerCase();renderLibrary();};
   root.querySelector('[data-archive-view]').onchange=e=>{archiveView=e.target.value;renderLibrary();};
   root.querySelector('[data-templates]')?.addEventListener('change',e=>{templatesOnly=e.target.checked;renderLibrary();});
+  root.querySelector('[name=libraryAge]')?.addEventListener('change',e=>{libraryAge=e.target.value;renderLibrary();});
+  root.querySelector('[name=libraryType]')?.addEventListener('change',e=>{libraryType=e.target.value;renderLibrary();});
+  root.querySelector('[data-reset-library-filters]')?.addEventListener('click',()=>{
+    filter='';libraryAge='All ages';libraryType='All types';archiveView='active';templatesOnly=false;
+    root.querySelector('[data-search]').value='';root.querySelector('[name=libraryAge]').value=libraryAge;
+    root.querySelector('[name=libraryType]').value=libraryType;root.querySelector('[data-archive-view]').value=archiveView;
+    root.querySelector('[data-templates]').checked=false;renderLibrary();
+  });
   root.querySelector('[data-library]').onclick=async e=>{
     const menu=e.target.closest('details.practice-row-menu');
     root.querySelectorAll('.practice-row-menu[open]').forEach(m=>{if(m!==menu||e.target.closest('button'))m.open=false;});
@@ -142,7 +153,10 @@ function shell() {
 function renderLibrary() {
   const host=root.querySelector('[data-library]');
   const rows=items.filter(i=>(!templatesOnly||i.content?.template)&&(archiveView==='all'||(archiveView==='archived'?i.archived:!i.archived)) &&
+    (!isDrill||((libraryAge==='All ages'||drillAges(i.content).some(a=>a==='All ages'||a===libraryAge))&&
+      (libraryType==='All types'||(i.content?.skill||'General')===libraryType))) &&
     [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team].some(v=>String(v||'').toLowerCase().includes(filter)));
+  const count=root.querySelector('[data-library-count]');if(count)count.textContent=rows.length+' '+(rows.length===1?'drill':'drills')+' shown';
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
     const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
