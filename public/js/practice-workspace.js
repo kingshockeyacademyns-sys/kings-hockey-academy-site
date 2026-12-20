@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=40';
 import { arrangeRink, orientPlacement } from './practice-layout.js?v=2';
+import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -770,11 +771,14 @@ async function initialize() {
   if(!practiceAccess.is_admin&&practiceAccess.is_head_coach) {
     const adminHeader=document.querySelector('.admin-head');if(adminHeader)adminHeader.style.display='none';
   }
-  root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coaching navigation">'+
-    (!practiceAccess.is_admin?'<a href="parent-account.html?view=dashboard">Account dashboard</a>':'')+
-    '<a href="coaching-tools.html">Coaching tools</a>'+
-    '<a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a>'+
-    '<a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>');
+  if (!practiceAccess.is_admin) {
+    await mountCoachAccountNav(root, client, session);
+  } else {
+    root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coaching navigation">'+
+      '<a href="coaching-tools.html">Coaching tools</a>'+
+      '<a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a>'+
+      '<a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>');
+  }
   const requested=new URLSearchParams(location.search).get('id');
   if(requested) {const item=items.find(i=>i.id===requested);if(item)openEditor(item);else message('This item was not found.',true);}
 }

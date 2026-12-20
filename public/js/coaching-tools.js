@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 
 const status=document.querySelector('[data-coaching-status]');
 const workspace=document.querySelector('[data-coaching-workspace]');
@@ -22,7 +23,7 @@ async function initialize() {
   if(access.is_admin) {
     document.querySelector('.admin-head').hidden=false;
   } else {
-    document.querySelector('[data-coach-account-link]').hidden=false;
+    await mountCoachAccountNav(workspace, client, session);
   }
   status.hidden=true;workspace.hidden=false;
 }
