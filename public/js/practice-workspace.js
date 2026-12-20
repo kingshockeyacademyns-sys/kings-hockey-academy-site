@@ -3,6 +3,8 @@ import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleS
 import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlacement } from './practice-layout.js?v=5';
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 import { openBlankSheets } from './blank-practice-sheets.js?v=1';
+import { stationTiming, stationRounds, stationDuration, practiceTimeline } from './practice-timing.js?v=1';
+import { paginatePracticePrint } from './practice-print-pages.js?v=1';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -89,8 +91,9 @@ function planStationGroup(group,slots) {
     return page;
   });
   if(!pages.length)return null;
-  return {...pages[0],title:group.title||'Station block',pages,
-    members:pages.flatMap(p=>p.members),minutes:pages.reduce((n,p)=>n+p.minutes,0)};
+  const members=pages.flatMap(p=>p.members),timing=stationTiming(group);
+  const rounds=stationRounds(group);
+  return {...pages[0],title:group.title||'Station block',pages,members,timing,rounds,minutes:stationDuration(members,timing,rounds)};
 }
 function singleStationGroup(group,slots) {
   if(group.layout==='auto') {
@@ -452,10 +455,10 @@ function renderPlanGroups() {
       combined.pages.map((page,n)=>'<div class="practice-rink-sheet">'+
         (combined.pages.length>1?'<p class="dashboard-kicker">Rink diagram '+(n+1)+' / '+combined.pages.length+' · Stations '+page.members[0].number+'–'+page.members.at(-1).number+'</p>':'')+
         '<div class="print-rink">'+rinkSvg(page.diagram)+'</div></div>').join('')+
-      '<p>'+combined.members.length+' drills · '+combined.minutes+' min</p></article>';
+      '<p>'+combined.members.length+' drills · '+combined.minutes+' min · '+(combined.timing==='simultaneous'?'Run simultaneously · '+combined.rounds+' round(s)':'Run sequentially')+'</p></article>';
   }).join('');
   host.querySelectorAll('[data-edit-group]').forEach(b=>b.onclick=()=>openPlanComposer(Number(b.dataset.editGroup)));
-  host.querySelectorAll('[data-remove-group]').forEach(b=>b.onclick=()=>{draft.stationGroups.splice(Number(b.dataset.removeGroup),1);root.querySelector('[data-plan-composer]').hidden=true;dirty=true;renderPlanGroups();});
+  host.querySelectorAll('[data-remove-group]').forEach(b=>b.onclick=()=>{draft.stationGroups.splice(Number(b.dataset.removeGroup),1);root.querySelector('[data-plan-composer]').hidden=true;dirty=true;renderPlanGroups();updateTime();});
 }
 const groupKeys=g=>g.layout==='auto'?(g.placements||[]).map(p=>p.key).filter(Boolean):
   (g.assignments||[]).map(a=>a?.key).filter(Boolean);
@@ -476,6 +479,9 @@ function openPlanComposer(index=null) {
     '<p>Drill sizes and saved rink locations guide the layout. Up to six stations are placed on each rink diagram. Additional diagrams are created automatically.</p>'+
     (existing&&existing.layout!=='auto'?'<p>This preview uses automatic placement. Save the block to apply it.</p>':'')+
     '<label>Block name<input data-group-title maxlength="160" value="'+esc(existing?.title||'Station block')+'"></label>'+
+    '<label>Station timing<select data-group-timing><option value="simultaneous" '+((existing?stationTiming(existing):'simultaneous')==='simultaneous'?'selected':'')+'>Simultaneous stations</option><option value="sequential" '+(existing&&stationTiming(existing)==='sequential'?'selected':'')+'>Sequential drills</option></select></label>'+
+    '<label data-rounds-label>Rounds<input type="number" data-group-rounds min="1" max="40" value="'+stationRounds(existing)+'"></label>'+
+    '<small>Each simultaneous round uses the longest drill duration. Sequential drills use the sum.</small>'+
     '<details><summary>Choose drills to include</summary><div data-auto-includes>'+available.map(s=>
       '<label><input type="checkbox" value="'+esc(s.planKey)+'" '+(included.has(s.planKey)?'checked':'')+'> '+esc(s.title)+'</label>').join('')+'</div></details>'+
     '<div class="print-rink" data-auto-preview></div><p role="status" data-auto-status></p>'+
@@ -483,6 +489,9 @@ function openPlanComposer(index=null) {
     '<details><summary>Adjust a station</summary><div data-auto-adjust></div></details>'+
     '<button type="button" class="dashboard-refresh" data-apply-group>Save station block</button>';
   const adjust=panel.querySelector('[data-auto-adjust]');
+  const timingSelect=panel.querySelector('[data-group-timing]'),roundsLabel=panel.querySelector('[data-rounds-label]');
+  const syncRounds=()=>{roundsLabel.hidden=timingSelect.value!=='simultaneous';};
+  timingSelect.onchange=syncRounds;syncRounds();
   function preview() {
     const combined=planStationGroup({layout:'auto',layoutVersion:3,placements},draft.slots);
     panel.querySelector('[data-auto-preview]').innerHTML=combined?combined.pages.map((page,n)=>
@@ -541,9 +550,9 @@ function openPlanComposer(index=null) {
   panel.querySelector('[data-auto-reset]').onclick=arrange;
   panel.querySelector('[data-close-group]').onclick=()=>{panel.hidden=true;};
   panel.querySelector('[data-apply-group]').onclick=()=>{
-    const group={title:panel.querySelector('[data-group-title]').value.trim()||'Station block',layout:'auto',layoutVersion:3,placements};
+    const group={title:panel.querySelector('[data-group-title]').value.trim()||'Station block',timing:timingSelect.value,rounds:stationRounds({rounds:panel.querySelector('[data-group-rounds]').value}),layout:'auto',layoutVersion:3,placements};
     if(index===null)draft.stationGroups.push(group);else draft.stationGroups[index]=group;
-    dirty=true;panel.hidden=true;renderPlanGroups();message('Station block added to the practice draft. Save the practice to keep it.');
+    dirty=true;panel.hidden=true;renderPlanGroups();updateTime();message('Station block added to the practice draft. Save the practice to keep it.');
   };
   preview();panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
@@ -551,9 +560,18 @@ function closeEditor() {
   if(dirty && !window.confirm('Discard your unsaved changes?')) return;
   root.querySelector('[data-editor]').hidden=true;draft=null;editing=null;dirty=false;rink=null;message('');
 }
+function draftTimingGroups() {
+  return (draft.stationGroups||[]).map(g=>({
+    timing:stationTiming(g),
+    rounds:stationRounds(g),
+    members:groupKeys(g).map(key=>draft.slots.find(s=>s.planKey===key)).filter(Boolean).map(item=>({item}))
+  })).filter(g=>g.members.length);
+}
 function updateTime() {
-  const total=draft.slots.reduce((sum,s)=>sum+Number(s.minutes||0),0);
-  const warmup=draft.slots.filter(s=>phaseFor(s)==='warmup').reduce((sum,s)=>sum+Number(s.minutes||0),0);
+  const groups=draftTimingGroups();
+  const total=practiceTimeline(draft.slots,groups).minutes;
+  const warmSlots=draft.slots.filter(s=>phaseFor(s)==='warmup');
+  const warmup=practiceTimeline(warmSlots,groups.filter(g=>g.members.every(m=>phaseFor(m.item)==='warmup'))).minutes;
   const time=root.querySelector('[data-time]');
   const percent=Math.min(100,Math.max(0,total/Math.max(1,draft.minutes)*100));
   time.innerHTML='<span>'+total+' / '+draft.minutes+' minutes · '+(total>draft.minutes?(total-draft.minutes)+' over':(draft.minutes-total)+' remaining')+'</span><div class="practice-time-track" aria-hidden="true"><i style="width:'+percent+'%"></i></div><small>Warm-up: '+warmup+' min · Training: '+(total-warmup)+' min</small>';
@@ -662,7 +680,7 @@ async function saveDraft(asCopy) {
   if(!isDrill && (!draft.slots.length || draft.slots.some(s=>!Number.isInteger(s.minutes)||s.minutes<1||s.minutes>240))) {
     message('Add at least one drill and enter valid drill times.',true);return;
   }
-  if(!isDrill && draft.slots.reduce((n,s)=>n+s.minutes,0)>draft.minutes) {message('The drills exceed the available practice time. Adjust the times before saving.',true);return;}
+  if(!isDrill && practiceTimeline(draft.slots,draftTimingGroups()).minutes>draft.minutes) {message('The drills exceed the available practice time. Adjust the times before saving.',true);return;}
   saving=true;
   try {
     const content=clone(draft);delete content.title;delete content._versions;
@@ -791,6 +809,43 @@ async function renderPrintItem(name,content,type,options) {
   const footer='<footer class="print-footer"><strong>© '+esc(printYear)+' Kings Hockey Nova Scotia. All rights reserved.</strong><br>Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.</footer>';
   const ruled=()=>'<div class="print-rule-space">'+Array.from({length:3},()=>'<div></div>').join('')+'</div>';
   const writing=label=>options.writing?'<div class="print-writing"><span>'+label+'</span>'+ruled()+'</div>':'';
+  if(type==='plan'&&options.format==='stations') {
+    const slots=orderPhases(content.slots||[]);
+    const groups=(content.stationGroups||[]).map(g=>planStationGroup(g,slots)).filter(Boolean);
+    const timeline=practiceTimeline(slots,groups),blocks=[];
+    const card=(s,label)=>({
+      label,title:s.title,meta:[s.range,s.minutes+' min'].filter(Boolean).join(' · '),
+      parts:[{label:'Setup',text:s.setup||''},{label:'Coaching points',text:s.description||''},{label:'Practice notes',text:s.notes||''}],
+      writing:options.writing
+    });
+    for(const entry of timeline.entries) {
+      if(entry.pages) {
+        const phases=[...new Set(entry.members.map(m=>phaseFor(m.item)))];
+        const phase=phases.length===1?phaseLabel(phases[0]):'Warm-up and training drills';
+        for(const [i,page] of entry.pages.entries()) {
+          const members=page.members.map(m=>entry.members.find(v=>v.item.planKey===m.item.planKey)).filter(Boolean);
+          blocks.push({
+            phase,title:entry.title,diagram:diagram(page.diagram),
+            meta:[entry.timing==='simultaneous'?'Run simultaneously · '+entry.rounds+' round(s)':'Run sequentially',entry.range,entry.minutes+' min',
+              'Rink diagram '+(i+1)+' / '+entry.pages.length].join(' · '),
+            cards:members.map(m=>card(m.item,'Station '+m.number))
+          });
+        }
+      } else {
+        blocks.push({phase:phaseLabel(phaseFor(entry)),title:entry.title,meta:entry.range+' · '+entry.minutes+' min',
+          diagram:diagram(entry.diagram),cards:[card(entry,'Drill')]});
+      }
+    }
+    if(content.notes) {
+      const noteCard={label:'Plan',title:'Practice notes',meta:'',parts:[{label:'Notes',text:content.notes}],writing:false};
+      if(blocks.length)blocks.at(-1).cards.push(noteCard);
+      else blocks.push({phase:'Practice plan',title:name,meta:'',diagram:'',cards:[noteCard]});
+    }
+    if(!blocks.length)blocks.push({phase:'Practice plan',title:name,meta:'',diagram:'',cards:[]});
+    sheet.innerHTML=await paginatePracticePrint(blocks,header,footer);
+    await Promise.all([...sheet.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+    window.print();return;
+  }
   let elapsed=0;
   let items=type==='drill'?[{...content,title:name}]:orderPhases(content.slots||[]).map(s=>{
     const start=elapsed;elapsed+=Number(s.minutes)||0;return {...s,phase:phaseFor(s),range:'Minutes '+start+'–'+elapsed};

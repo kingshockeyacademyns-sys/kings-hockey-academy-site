@@ -301,3 +301,48 @@
 
 .practice-phase-heading{margin:1.2rem 0 .5rem;border-bottom:1px solid #d9cdb6;padding-bottom:.4rem;font-size:1.1rem}
 .print-phase{font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:10pt;border-bottom:1px solid #a9822f;padding-bottom:4pt;margin:0 0 8pt}
+
+/* Shared by the print pages and the off-screen pagination measurement. */
+.plan-print-measure { position:fixed; left:-100000px; top:0; visibility:hidden; pointer-events:none; }
+.plan-print-page, .plan-print-page * { box-sizing:border-box; }
+.plan-print-page {
+  width:190mm; height:254mm; margin:0 auto; display:flex; flex-direction:column;
+  color:#111; background:white; font:10.5pt/1.25 Arial,sans-serif; text-align:left;
+}
+.plan-print-page .print-header {
+  display:flex; align-items:center; gap:3mm; flex:none; border-bottom:1.5pt solid #a9822f;
+  margin:0 0 2mm; padding:0 0 2mm;
+}
+.plan-print-page .print-header > div { flex:1; min-width:0; }
+.plan-print-page .print-header img { width:13mm; height:13mm; object-fit:contain; flex:none; }
+.plan-print-page .print-header h1 { font:bold 17pt/1.1 Arial,sans-serif; margin:1mm 0; }
+.plan-print-page .print-header p { margin:.5mm 0; font:8pt/1.2 Arial,sans-serif; color:#444; }
+.plan-print-page .print-header .print-kicker { font-weight:bold; text-transform:uppercase; }
+.plan-print-page .plan-print-content { flex:1 1 0; min-height:0; margin:0; padding:0; }
+.plan-print-page .plan-print-body { display:flow-root; }
+.plan-print-page .plan-print-phase {
+  font:bold 9pt/1.2 Arial,sans-serif; text-transform:uppercase; letter-spacing:.06em;
+  border-bottom:1pt solid #a9822f; padding:0 0 1mm; margin:0 0 1.5mm;
+}
+.plan-print-page h2 { font:bold 15pt/1.15 Arial,sans-serif; margin:1mm 0; }
+.plan-print-page .plan-print-meta { font:8.5pt/1.2 Arial,sans-serif; color:#444; margin:1mm 0 2mm; }
+.plan-print-page .print-rink { width:100%; max-width:165mm; margin:2mm auto; }
+.plan-print-page .print-rink svg { display:block; width:100%; height:auto; max-height:82.5mm; }
+.plan-print-page .plan-print-cards { display:grid; grid-template-columns:1fr; gap:0; margin-top:2mm; }
+.plan-print-page .plan-print-cards.columns { grid-template-columns:1fr 1fr; }
+.plan-print-page .plan-print-card { border: .6pt solid #aaa; padding:2mm; min-width:0; margin:0; }
+.plan-print-page .plan-print-card h3 { font:bold 10.5pt/1.2 Arial,sans-serif; margin:0 0 1mm; }
+.plan-print-page .plan-print-card h3 small { font-size:8pt; }
+.plan-print-page .plan-print-card h4 { font:bold 9.5pt/1.2 Arial,sans-serif; margin:1.5mm 0 .5mm; }
+.plan-print-page .plan-print-card p { font:10pt/1.23 Arial,sans-serif; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.plan-print-page .plan-print-lines { margin-top:1mm; }
+.plan-print-page .plan-print-lines i { display:block; height:4mm; border-bottom:.5pt solid #bbb; }
+.plan-print-page .print-footer {
+  position:relative; flex:none; margin:2mm 0 0; padding:1.5mm 23mm 0 0;
+  border-top:.6pt solid #aaa; font:7.5pt/1.2 Arial,sans-serif; color:#444;
+}
+.plan-print-page .plan-print-page-number { position:absolute; right:0; top:1.5mm; font-weight:bold; }
+@media print {
+  .practice-print-sheet .plan-print-page + .plan-print-page { break-before:page; }
+  .practice-print-sheet .plan-print-page { break-inside:avoid; }
+}
