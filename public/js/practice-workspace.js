@@ -770,7 +770,7 @@ async function initialize() {
   shell();access.hidden=true;root.hidden=false;
   if(!practiceAccess.is_admin&&practiceAccess.is_head_coach) {
     const adminHeader=document.querySelector('.admin-head');if(adminHeader)adminHeader.style.display='none';
-    root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coach navigation"><a href="parent-account.html?view=dashboard">Account dashboard</a></nav>');
+    root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coach navigation"><a href="parent-account.html?view=dashboard">Account dashboard</a><a href="coaching-tools.html">Coaching tools</a></nav>');
   }
   const requested=new URLSearchParams(location.search).get('id');
   if(requested) {const item=items.find(i=>i.id===requested);if(item)openEditor(item);else message('This item was not found.',true);}

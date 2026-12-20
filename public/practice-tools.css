@@ -1,4 +1,12 @@
 .practice-workspace { --line:#d9d0be; --paper:#faf8f2; --gold:#916719; }
+.practice-workspace[hidden], .practice-message[hidden], .admin-head[hidden] { display:none !important; }
+.coaching-tool-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.coaching-tool-grid a { position:relative; display:grid; gap:6px; padding:20px 40px 20px 18px; border:1px solid #d9d0be; border-left:3px solid #b98724; background:#faf8f2; color:#211e16; text-decoration:none; }
+.coaching-tool-grid a:hover { background:#eee5d1; }
+.coaching-tool-grid strong { font-size:19px; }
+.coaching-tool-grid span { font-size:14px; color:#625742; }
+.coaching-tool-grid b { position:absolute; right:16px; top:20px; color:#916719; }
+@media(max-width:700px) { .coaching-tool-grid { grid-template-columns:1fr; } }
 .practice-workspace *, .practice-workspace *::before, .practice-workspace *::after { box-sizing:border-box; }
 .practice-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:18px 0; padding:5px; border:1px solid var(--line); background:#eee9de; }
 .practice-tabs a { flex:1; padding:12px; text-align:center; color:#423a2b; text-decoration:none; font-size:12px; font-weight:700; }

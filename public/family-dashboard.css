@@ -220,3 +220,4 @@ body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hid
 .family-account-deletion p { font-size:13px; line-height:1.6; color:#604c43; }
 .family-account-deletion a, .family-account-deletion [role="status"] { color:#842d20; }
 .family-account-deletion .parent-delete-button { justify-self:start; font-size:12px; }
+.family-portal-nav [hidden] { display:none !important; }

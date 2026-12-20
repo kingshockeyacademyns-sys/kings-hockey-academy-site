@@ -26,10 +26,11 @@
         <div class="admin-program-submenu">${programLinks.map(([label, path, matchPage]) => `<a href="${url(path)}"${page === matchPage || (page === 'admin-tryout-editor.html' && matchPage === 'admin-tryouts.html') || (page === 'admin-waiver-editor.html' && matchPage === 'admin-waivers.html') || (page === 'admin-announcement-editor.html' && matchPage === 'admin-announcements.html') ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</div>
       </div>
       <div class="admin-team-dropdown" data-admin-team-dropdown>
-        <a class="admin-top-link${['admin-teams.html', 'admin-team.html', 'admin-team-age-group.html', 'admin-team-roster.html', 'admin-team-staff.html', 'admin-team-schedule.html', 'admin-practice-planner.html', 'admin-drill-maker.html'].includes(page) ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>
+        <a class="admin-top-link${['admin-teams.html', 'admin-team.html', 'admin-team-age-group.html', 'admin-team-roster.html', 'admin-team-staff.html', 'admin-team-schedule.html'].includes(page) ? ' is-current' : ''}" data-admin-nav="teams" href="${url('admin-teams.html')}">TEAMS</a>
         <button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button>
         <div class="admin-team-submenu"></div>
       </div>
+      <a class="admin-top-link${['coaching-tools.html','admin-practice-planner.html','admin-drill-maker.html'].includes(page) ? ' is-current' : ''}" href="${url('coaching-tools.html')}" ${page==='coaching-tools.html'?'aria-current="page"':''}>COACHING TOOLS</a>
       <a class="admin-top-link${page === 'admin-notes.html' ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>ADMIN NOTES</a>`;
 
     const programRoot = actions.querySelector('[data-admin-program-dropdown]');
@@ -54,9 +55,7 @@
     menu.innerHTML = link('All Teams','admin-teams.html') +
       teams.map(([slug,name])=>link(name,`admin-team.html?team=${slug}`)).join('') +
       '<div aria-hidden="true" style="border-top:1px solid rgba(217,173,75,.3);margin:5px 12px"></div>' +
-      link('Team Staff','admin-team-staff.html') + link('Team Schedules','admin-team-schedule.html') +
-      '<div aria-hidden="true" style="border-top:1px solid rgba(217,173,75,.3);margin:5px 12px"></div>' +
-      link('Practice Planner','admin-practice-planner.html') + link('Drill Maker','admin-drill-maker.html');
+      link('Team Staff','admin-team-staff.html') + link('Team Schedules','admin-team-schedule.html');
 
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
