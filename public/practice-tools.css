@@ -31,6 +31,8 @@
 .practice-library-card small, .practice-slot small, .drill-pick small { color:#706657; font-size:11px; }
 .practice-library-card h3 { margin-top:4px; overflow-wrap:anywhere; }
 .practice-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+.practice-workspace button.practice-delete { color:#842d20; border-color:#c99487; }
+.practice-workspace button.practice-delete:hover { background:#f5e2dc; }
 .practice-empty { padding:16px; border:1px dashed var(--line); color:#6a604e; font-size:14px; }
 .practice-message { padding:12px 16px; background:#e8e2d5; color:#453b29; border-left:3px solid #b98a2a; margin:14px 0; }
 .practice-message.is-error, .practice-message[data-practice-access] { color:#842d20; }

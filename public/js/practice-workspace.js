@@ -79,13 +79,14 @@ function shell() {
   root.querySelector('[data-archive-view]').onchange=e=>{archiveView=e.target.value;renderLibrary();};
   root.querySelector('[data-templates]')?.addEventListener('change',e=>{templatesOnly=e.target.checked;renderLibrary();});
   root.querySelector('[data-library]').onclick=async e=>{
-    const b=e.target.closest('button[data-open],button[data-archive],button[data-print],button[data-duplicate]');
+    const b=e.target.closest('button[data-open],button[data-archive],button[data-print],button[data-duplicate],button[data-delete]');
     if(!b) return;
-    const item=items.find(i=>i.id===(b.dataset.open||b.dataset.archive||b.dataset.print||b.dataset.duplicate));
+    const item=items.find(i=>i.id===(b.dataset.open||b.dataset.archive||b.dataset.print||b.dataset.duplicate||b.dataset.delete));
     if(!item) return;
     if(b.dataset.open) openEditor(item);
     else if(b.dataset.duplicate) openEditor(item,true);
     else if(b.dataset.print) printItem(item.title,item.content,kind);
+    else if(b.dataset.delete) await deleteItem(item);
     else await archive(item);
   };
   renderLibrary();
@@ -98,7 +99,7 @@ function renderLibrary() {
     const c=i.content||{};
     const subtitle=isDrill?[c.age,c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
     return '<article class="practice-library-card"><div><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small><h3>'+esc(i.title)+'</h3></div>'+
-      '<div class="practice-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button></div></article>';
+      '<div class="practice-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete permanently</button></div></article>';
   }).join(''):'<p class="practice-empty">No '+plural+' to show.</p>';
 }
 async function archive(item) {
@@ -110,6 +111,32 @@ async function archive(item) {
     await refresh();renderLibrary();message(item.archived?'Restored.':'Archived.');
   } catch {message('Could not update this item. Refresh the page and try again.',true);}
   finally {saving=false;}
+}
+async function deleteItem(item) {
+  if(saving) return;
+  const isOpen=editing?.id===item.id;
+  const warning=isDrill?'Existing practice plans keep their saved copies of this drill.':'The plan and its saved version history will be removed.';
+  if(!window.confirm('Permanently delete "'+item.title+'"?\n\n'+warning+
+    (isDrill?' The drill and its version history will be removed from the library.':'')+
+    (isOpen&&dirty?' Unsaved edits to this item will also be lost.':'')+'\n\nThis cannot be undone.')) return;
+  saving=true;
+  try {
+    const {error}=await client.rpc('kha_delete_practice_item',{
+      p_id:item.id,p_kind:kind,p_previous_updated_at:item.updated_at
+    });
+    if(error) throw error;
+    items=items.filter(i=>i.id!==item.id);
+    if(isDrill)drills=items;
+    if(isOpen) {
+      root.querySelector('[data-editor]').hidden=true;
+      draft=null;editing=null;dirty=false;rink=null;
+    }
+    renderLibrary();message('Deleted permanently.');
+  } catch(e) {
+    message(e?.code==='40001'?'This item changed or was already deleted. Reload the page.':
+      e?.code==='PGRST202'?'Deletion is waiting for the Supabase database update.':
+      'Could not delete this item. Reload and try again.',true);
+  } finally {saving=false;}
 }
 function openEditor(item=null,duplicate=false) {
   if(dirty && !window.confirm('Discard your unsaved changes?')) return;
