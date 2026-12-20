@@ -42,6 +42,10 @@
     <section class="dashboard-section" aria-labelledby="dashboard-workspace-title">
       <div class="dashboard-heading"><div><p class="dashboard-kicker">Workspace</p><h2 id="dashboard-workspace-title">Manage your academy</h2></div></div>
       <div class="dashboard-groups" data-dashboard-groups></div>
+      <article class="dashboard-group" data-test-pages-link hidden>
+        <h3>Website review</h3>
+        <div class="dashboard-links"><a href="admin-test-pages.html"><span>Test pages</span><span aria-hidden="true">↗</span></a></div>
+      </article>
     </section>
     <section class="dashboard-section" data-dashboard-activity hidden aria-labelledby="dashboard-activity-title">
       <div class="dashboard-heading"><div><p class="dashboard-kicker">Latest activity</p><h2 id="dashboard-activity-title">Recent registrations</h2></div><a class="dashboard-text-link" href="admin-submissions.html">All submissions ↗</a></div>
@@ -50,7 +54,7 @@
     <p class="dashboard-privacy">Administrator access is restricted. Registration information may include personal details about minors.</p>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-dashboard.js?v=workspace-2"></script>
+  <script type="module" src="js/admin-dashboard.js?v=test-pages-1"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
   <script>(function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();</script>

@@ -62,6 +62,11 @@ async function initialize() {
   }
   find('[data-admin-email]').textContent = session.user.email || 'administrator';
   const groupRoot = find('[data-dashboard-groups]');
+  const testPagesLink = find('[data-test-pages-link]');
+  if (testPagesLink) {
+    const { data: practiceAccess, error: practiceError } = await client.rpc('kha_practice_access');
+    testPagesLink.hidden = Boolean(practiceError || practiceAccess?.is_admin !== true);
+  }
   groupRoot.innerHTML = groups.map(group => {
     const links = group.links.filter(link => allowed(link[2]));
     if (!links.length) return '';
