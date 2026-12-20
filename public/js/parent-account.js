@@ -833,7 +833,7 @@ async function syncSessionState(session) {
   if (verifiedAccess.is_admin === true || (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length)) {
     const { data: practiceAccess, error: practiceAccessError } = await client.rpc('kha_practice_access');
     if (sessionSyncUserId !== session.user.id) return;
-    const canOpen = !practiceAccessError && (practiceAccess?.is_admin === true || (practiceAccess?.is_head_coach === true && practiceAccess?.delete_version === 2));
+    const canOpen = !practiceAccessError && (practiceAccess?.is_admin === true || (practiceAccess?.is_head_coach === true && practiceAccess?.delete_version >= 2));
     if (coachDashboard) coachDashboard.hidden = !canOpen;
     if (coachNav) coachNav.hidden = !canOpen;
   }

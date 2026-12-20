@@ -16,7 +16,7 @@ async function initialize() {
     if(adminError)throw adminError;
     access={is_admin:isAdmin===true};
   }
-  if(!access.is_admin&&(!access.is_head_coach||access.delete_version!==2)) {
+  if(!access.is_admin&&(!access.is_head_coach||!(access.delete_version>=2))) {
     status.textContent='Coaching tools are available to administrators and assigned head coaches.';
     return;
   }
