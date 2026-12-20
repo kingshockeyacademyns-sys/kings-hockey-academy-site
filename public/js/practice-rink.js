@@ -642,7 +642,7 @@ export function mountRink(host,initial,onChange) {
       if(tool[0]==='f'&&numberedPlayer(tool)||['f','g'].includes(tool)) color=colors[1];
       else if(tool[0]==='d'&&numberedPlayer(tool)||tool==='d') color=colors[2];
       else if(tool==='c'||lineTypes.includes(tool)||equipment.includes(tool)||['puck','puckGroup'].includes(tool)) color=colors[0];
-      mode=['move','pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
+      mode=['pass','shot'].includes(tool)?'straight':'freehand';puck=false;stop=chosen==='lateralStop';render();
     } else if(b.hasAttribute('data-undo') && undo.length) {redo.push(copy(d));d=undo.pop();selectOnly();resetCamera();render();changed();}
     else if(b.hasAttribute('data-redo') && redo.length) {undo.push(copy(d));d=redo.pop();selectOnly();resetCamera();render();changed();}
     else if(b.hasAttribute('data-remove') && get(selected)) {action('delete');}

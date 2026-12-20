@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=43';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=44';
 import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlacement } from './practice-layout.js?v=5';
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 
