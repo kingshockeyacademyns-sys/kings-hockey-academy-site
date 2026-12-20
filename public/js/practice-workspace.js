@@ -161,11 +161,13 @@ function renderLibrary() {
     (archiveView==='deleted'?!!i.deleted_at:archiveView==='all'?true:!i.deleted_at&&(archiveView==='archived'?i.archived:!i.archived)) &&
     (!isDrill||((libraryAge==='All ages'||drillAges(i.content).some(a=>a==='All ages'||a===libraryAge))&&
       (libraryType==='All types'||(i.content?.skill||'General')===libraryType))) &&
-    [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team].some(v=>String(v||'').toLowerCase().includes(filter)));
+    [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team,
+      practiceAccess.is_admin&&isDrill?i.creator_name:''].some(v=>String(v||'').toLowerCase().includes(filter)));
   const count=root.querySelector('[data-library-count]');if(count)count.textContent=rows.length+' '+(rows.length===1?'drill':'drills')+' shown';
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
-    const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
+    const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'',
+      practiceAccess.is_admin&&i.creator_name?'Created by '+i.creator_name:'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
     if(i.deleted_at&&practiceAccess.is_admin) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Deleted</small></div>'+
       '<div class="drill-row-actions"><button type="button" data-restore-deleted="'+esc(i.id)+'">Restore</button><button type="button" data-print="'+esc(i.id)+'">Print</button>'+(practiceAccess.delete_version>=3?'<button type="button" class="practice-delete" data-purge="'+esc(i.id)+'">Delete permanently</button>':'')+'</div></article>';
     if(i.can_edit===false) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Shared drill</small></div>'+
