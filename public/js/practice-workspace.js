@@ -116,7 +116,8 @@ function shell() {
     '<section class="practice-library '+(isDrill?'is-drill-library':'')+'"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
     '<div class="practice-filters '+(isDrill?'practice-drill-filters':'')+'"><label>Search<input type="search" data-search placeholder="Search by name"></label>'+
     (isDrill?select('Age group','libraryAge',['All ages',...ages.slice(1)],libraryAge)+select('Drill type','libraryType',['All types',...skills],libraryType):'')+
-    '<label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label></div>'+
+    '<label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option>'+
+    (practiceAccess.is_admin&&practiceAccess.delete_version===2?'<option value="deleted">Deleted</option>':'')+'</select></label></div>'+
     (isDrill?'<div class="drill-filter-tools"><label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label><button type="button" data-reset-library-filters>Clear filters</button><small data-library-count role="status"></small></div>':'')+'<div data-library></div></section>';
   root.querySelector('[data-new]').onclick=()=>openEditor();
   root.querySelector('[data-search]').oninput=e=>{filter=e.target.value.toLowerCase();renderLibrary();};
@@ -133,14 +134,15 @@ function shell() {
   root.querySelector('[data-library]').onclick=async e=>{
     const menu=e.target.closest('details.practice-row-menu');
     root.querySelectorAll('.practice-row-menu[open]').forEach(m=>{if(m!==menu||e.target.closest('button'))m.open=false;});
-    const b=e.target.closest('button[data-open],button[data-archive],button[data-print],button[data-duplicate],button[data-delete]');
+    const b=e.target.closest('button[data-open],button[data-archive],button[data-print],button[data-duplicate],button[data-delete],button[data-restore-deleted]');
     if(!b) return;
-    const item=items.find(i=>i.id===(b.dataset.open||b.dataset.archive||b.dataset.print||b.dataset.duplicate||b.dataset.delete));
+    const item=items.find(i=>i.id===(b.dataset.open||b.dataset.archive||b.dataset.print||b.dataset.duplicate||b.dataset.delete||b.dataset.restoreDeleted));
     if(!item) return;
     if(b.dataset.open) openEditor(item);
     else if(b.dataset.duplicate) openEditor(item,true);
     else if(b.dataset.print) printItem(item.title,item.content,kind);
     else if(b.dataset.delete) await deleteItem(item);
+    else if(b.dataset.restoreDeleted) await restoreDeletedItem(item);
     else await archive(item);
   };
   document.addEventListener('click',e=>{
@@ -153,7 +155,8 @@ function shell() {
 }
 function renderLibrary() {
   const host=root.querySelector('[data-library]');
-  const rows=items.filter(i=>(!templatesOnly||i.content?.template)&&(archiveView==='all'||(archiveView==='archived'?i.archived:!i.archived)) &&
+  const rows=items.filter(i=>(!templatesOnly||i.content?.template)&&
+    (archiveView==='deleted'?!!i.deleted_at:archiveView==='all'?true:!i.deleted_at&&(archiveView==='archived'?i.archived:!i.archived)) &&
     (!isDrill||((libraryAge==='All ages'||drillAges(i.content).some(a=>a==='All ages'||a===libraryAge))&&
       (libraryType==='All types'||(i.content?.skill||'General')===libraryType))) &&
     [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team].some(v=>String(v||'').toLowerCase().includes(filter)));
@@ -161,6 +164,8 @@ function renderLibrary() {
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
     const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
+    if(i.deleted_at&&practiceAccess.is_admin) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Deleted</small></div>'+
+      '<div class="drill-row-actions"><button type="button" data-restore-deleted="'+esc(i.id)+'">Restore</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete permanently</button></div></article>';
     if(i.can_edit===false) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Shared drill</small></div>'+
       '<div class="drill-row-actions"><button type="button" data-duplicate="'+esc(i.id)+'">Use as copy</button><button type="button" data-print="'+esc(i.id)+'">Print</button></div></article>';
     if(isDrill) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small></div>'+
@@ -182,11 +187,16 @@ async function archive(item) {
 }
 async function deleteItem(item) {
   if(saving) return;
+  if(!practiceAccess.is_admin&&practiceAccess.delete_version!==2) {
+    message('Practice access is being updated. Please try again later.',true);return;
+  }
   const isOpen=editing?.id===item.id;
   const warning=isDrill?'Existing practice plans keep their saved copies of this drill.':'The plan and its saved version history will be removed.';
-  if(!window.confirm('Permanently delete "'+item.title+'"?\n\n'+warning+
+  const confirmation=practiceAccess.is_admin?'Permanently delete "'+item.title+'"?\n\n'+warning+
     (isDrill?' The drill and its version history will be removed from the library.':'')+
-    (isOpen&&dirty?' Unsaved edits to this item will also be lost.':'')+'\n\nThis cannot be undone.')) return;
+    (isOpen&&dirty?' Unsaved edits to this item will also be lost.':'')+'\n\nThis cannot be undone.':
+    'Delete "'+item.title+'"?'+(isOpen&&dirty?' Unsaved edits will be lost.':'');
+  if(!window.confirm(confirmation)) return;
   saving=true;
   try {
     const {error}=await client.rpc('kha_delete_practice_item',{
@@ -199,12 +209,24 @@ async function deleteItem(item) {
       root.querySelector('[data-editor]').hidden=true;
       draft=null;editing=null;dirty=false;rink=null;
     }
-    renderLibrary();message('Deleted permanently.');
+    renderLibrary();message(practiceAccess.is_admin?'Deleted permanently.':'Deleted.');
   } catch(e) {
     message(e?.code==='40001'?'This item changed or was already deleted. Reload the page.':
       e?.code==='PGRST202'?'Deletion is waiting for the Supabase database update.':
       'Could not delete this item. Reload and try again.',true);
   } finally {saving=false;}
+}
+async function restoreDeletedItem(item) {
+  if(saving||!practiceAccess.is_admin)return;
+  saving=true;
+  try {
+    const {error}=await client.rpc('kha_restore_practice_item',{
+      p_id:item.id,p_kind:kind,p_previous_updated_at:item.updated_at
+    });
+    if(error)throw error;
+    await refresh();renderLibrary();message('Restored.');
+  } catch {message('Could not restore this item. Reload and try again.',true);}
+  finally {saving=false;}
 }
 function openEditor(item=null,duplicate=false) {
   if(dirty && !window.confirm('Discard your unsaved changes?')) return;
@@ -740,6 +762,9 @@ async function initialize() {
   } else practiceAccess=role||{};
   if(!practiceAccess.is_admin&&!practiceAccess.is_head_coach) {
     access.textContent='Practice tools are available to administrators and assigned head coaches.';return;
+  }
+  if(!practiceAccess.is_admin&&practiceAccess.delete_version!==2) {
+    access.textContent='Practice access is being updated. Please try again later.';return;
   }
   await refresh();
   shell();access.hidden=true;root.hidden=false;
