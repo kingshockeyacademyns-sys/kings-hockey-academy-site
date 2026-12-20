@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=44';
 import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlacement } from './practice-layout.js?v=5';
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
+import { openBlankSheets } from './blank-practice-sheets.js?v=1';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -164,7 +165,7 @@ async function refresh() {
   drills=isDrill?items:await list('drill');
 }
 function shell() {
-  root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button></div></section>'+
+  root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" data-blank-sheets>Blank sheets · PDF</button><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button></div></section>'+
     (practiceAccess.is_admin?'<nav class="practice-tabs" aria-label="Practice tools"><a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a><a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>':'')+
     '<p class="practice-message" data-message role="status" hidden></p><section class="practice-editor" data-editor hidden></section>'+
     '<section class="practice-library '+(isDrill?'is-drill-library':'')+'"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
@@ -174,6 +175,7 @@ function shell() {
     (practiceAccess.is_admin&&practiceAccess.delete_version>=2?'<option value="deleted">Deleted</option>':'')+'</select></label></div>'+
     (isDrill?'<div class="drill-filter-tools"><label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label><button type="button" data-reset-library-filters>Clear filters</button><small data-library-count role="status"></small></div>':'')+'<div data-library></div></section>';
   root.querySelector('[data-new]').onclick=()=>openEditor();
+  root.querySelector('[data-blank-sheets]').onclick=openBlankSheets;
   root.querySelector('[data-search]').oninput=e=>{filter=e.target.value.toLowerCase();renderLibrary();};
   root.querySelector('[data-archive-view]').onchange=e=>{archiveView=e.target.value;renderLibrary();};
   root.querySelector('[data-templates]')?.addEventListener('change',e=>{templatesOnly=e.target.checked;renderLibrary();});
@@ -716,6 +718,13 @@ function printArrangement(batch,zone) {
   return {members,diagram:composeRink(layout,members.map(p=>({slot:p.slot,diagram:p.item.diagram,flipX:p.flipX,flipY:p.flipY})))};
 }
 function printItem(name,content,type) {
+  // Practice plans use their saved station blocks and rink positions. Separate
+  // partial-rink drills are fitted automatically, one phase at a time.
+  if(type==='plan') {
+    renderPrintItem(name,content,type,{format:'stations',zones:'auto',writing:true})
+      .catch(()=>message('Could not prepare the printout. Please try again.',true));
+    return;
+  }
   const dialog=document.createElement('dialog');
   dialog.className='practice-print-options';
   const isPlan=type==='plan';
