@@ -24,6 +24,36 @@ async function rpc(name, args = {}) {
   if (error) throw new Error(error.message || 'Unable to complete the request.');
   return data;
 }
+async function mountAccountNavigation(session) {
+  const {data: account, error} = await client.rpc('kha_my_access');
+  const role = error ? {} : account || {};
+  const links = [['Dashboard','parent-account.html?view=dashboard']];
+  if (role.has_family_access) links.push(
+    ['Family account','parent-account.html?view=account'],
+    ['Registrations','parent-account.html?view=registrations'],
+    ['Payments','parent-account.html?view=payments']
+  );
+  if (role.has_family_access || role.team_staff?.length)
+    links.push(['My Programs','parent-account.html?view=teams']);
+  links.push(['Messages','messages.html']);
+  if (role.is_admin || role.team_staff?.length) {
+    const {data: practice, error: practiceError} = await client.rpc('kha_practice_access');
+    if (!practiceError && (practice?.is_admin || (practice?.is_head_coach && practice?.delete_version >= 2)))
+      links.push(['Coaching tools','coaching-tools.html']);
+  }
+  if (access.is_admin || role.is_admin || role.is_master_admin)
+    links.push(['Admin dashboard','admin-dashboard.html']);
+  $('msg-account-email').textContent = session.user.email || '';
+  const nav = $('msg-account-nav');
+  nav.replaceChildren();
+  for (const [title, href] of links) {
+    const link = el('a',title);
+    link.href = href;
+    if (title === 'Messages') link.setAttribute('aria-current','page');
+    nav.append(link);
+  }
+  $('msg-account-bar').hidden = false;
+}
 function option(value, text) {
   const n = el('option',text); n.value = value; return n;
 }
@@ -120,7 +150,7 @@ async function updateFamilies() {
   for(const f of families) $('msg-family').append(option(f.id,f.name));
 }
 async function adminPanel() {
-  $('msg-admin').hidden=!access.is_admin; $('admin-back').hidden=!access.is_admin;
+  $('msg-admin').hidden=!access.is_admin;
   if(!access.is_admin) return;
   const toggle=$('msg-toggle');
   toggle.textContent=access.enabled?'Pause messaging':'Enable messaging';
@@ -148,6 +178,7 @@ async function initialize() {
   const {data:{session}}=await client.auth.getSession();
   if(!session) {status('Sign in to your account to use messaging.'); const a=el('a','Go to sign in'); a.href='parent-account.html'; $('msg-status').append(' ',a); return;}
   access=await rpc('kha_messaging_access');
+  await mountAccountNavigation(session);
   $('msg-workspace').hidden=!access.enabled || !access.scopes.length;
   $('msg-new').hidden=!access.scopes.length;
   await adminPanel();
