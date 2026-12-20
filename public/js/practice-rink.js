@@ -204,6 +204,34 @@ function sampled(points) {
   }
   return {total:route.total,at};
 }
+
+// Reduce dense pointer samples while retaining turns and the end of long paths.
+function simplifyFreehand(points,tolerance) {
+  if(points.length<3)return points;
+  const keep=new Uint8Array(points.length),stack=[[0,points.length-1]];
+  keep[0]=1;keep[points.length-1]=1;
+  while(stack.length) {
+    const [first,last]=stack.pop(),a=points[first],b=points[last];
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
+    let far=-1,max=tolerance*tolerance;
+    for(let i=first+1;i<last;i++) {
+      const p=points[i],t=length?clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length,0,1):0;
+      const distance=(p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2;
+      if(distance>max){max=distance;far=i;}
+    }
+    // Preserve a reversal even when the stroke doubles back on the same line.
+    if(far===-1&&length>0) {
+      let peak=0,peakIndex=first;
+      for(let i=first+1;i<=last;i++) {
+        const p=points[i],projection=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length;
+        if((peak-projection)*Math.sqrt(length)>tolerance&&peakIndex>first&&peakIndex<last) {far=peakIndex;break;}
+        if(projection>peak){peak=projection;peakIndex=i;}
+      }
+    }
+    if(far!==-1){keep[far]=1;stack.push([first,far],[far,last]);}
+  }
+  return points.filter((_,i)=>keep[i]);
+}
 const path = pts => pts.map((p,i)=>(i?'L':'M')+Number(p[0]).toFixed(1)+' '+Number(p[1]).toFixed(1)).join(' ');
 const stroke = (d,c,w=2.5,extra='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>';
 function netArtwork() {
@@ -477,6 +505,30 @@ export function mountRink(host,initial,onChange) {
     const nearest=(v,marks)=>{const m=marks.reduce((a,b)=>Math.abs(v-a)<Math.abs(v-b)?a:b);return snap&&Math.abs(v-m)<8?m:v;};
     return [clamp(nearest(p.x,[75,175,355,500,645,825,925]),x,x+width),clamp(nearest(p.y,[130,250,370]),y,y+height)];
   }
+  let freehandFrame=0;
+  function addFreehandPoint(o,event,final=false) {
+    const [x,y]=point(event),scale=Number(o.scale)||1,p=[(x-o.x)/scale,(y-o.y)/scale];
+    const last=o.points.at(-1),distance=Math.hypot(p[0]-last[0],p[1]-last[1]);
+    if(distance<(final?0.05:0.6))return;
+    o.points.push(p);
+    // Keep long strokes responsive without replacing their final section
+    // with a straight segment once a sample limit is reached.
+    if(o.points.length>1000) {
+      let tolerance=0.3,reduced=o.points;
+      while(reduced.length>700) {
+        reduced=simplifyFreehand(o.points,tolerance);
+        tolerance*=2;
+      }
+      o.points=reduced;
+    }
+  }
+  function paintFreehand() {
+    if(freehandFrame)return;
+    freehandFrame=requestAnimationFrame(()=>{
+      freehandFrame=0;
+      if(gesture)paint();
+    });
+  }
   function action(name) {
     const members=d.shapes.filter(o=>selection.has(o.id));
     if(name==='all') {
@@ -632,9 +684,10 @@ export function mountRink(host,initial,onChange) {
         o.x=horizontal?(gesture.x+x)/2:gesture.x;o.y=horizontal?gesture.y:(gesture.y+y)/2;
       }
     } else if(lineTypes.includes(tool) && mode==='freehand') {
-      const scale=Number(o.scale)||1,point=[(x-o.x)/scale,(y-o.y)/scale];
-      if(o.points.length<500) o.points.push(point);
-      else o.points[o.points.length-1]=point;
+      const events=e.getCoalescedEvents?.()||[];
+      for(const sample of events) addFreehandPoint(o,sample);
+      addFreehandPoint(o,e);
+      paintFreehand();return;
     } else if(lineTypes.includes(tool)||tool==='highlight') {
       const scale=Number(o.scale)||1;o.points=[[0,0],[(x-o.x)/scale,(y-o.y)/scale]];
     }
@@ -651,7 +704,12 @@ export function mountRink(host,initial,onChange) {
     }
     render();
   }
-  surface.addEventListener('pointerup',()=>finish(false));
+  surface.addEventListener('pointerup',e=>{
+    if(gesture&&!gesture.pan&&!gesture.move&&lineTypes.includes(tool)&&mode==='freehand') {
+      const o=get(selected);if(o)addFreehandPoint(o,e,true);
+    }
+    finish(false);
+  });
   surface.addEventListener('pointercancel',()=>finish(true));
   host.addEventListener('keydown',e=>{
     if(e.target.matches('input,select,textarea'))return;

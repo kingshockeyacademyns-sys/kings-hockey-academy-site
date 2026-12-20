@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones } from './practice-rink.js?v=36';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones } from './practice-rink.js?v=37';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
