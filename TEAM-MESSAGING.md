@@ -19,6 +19,13 @@ Apply the migrations in order:
 2. `supabase/migrations/202612200006_messaging_display_names.sql`
 3. `supabase/migrations/202612200007_messaging_family_names.sql`
 4. `supabase/migrations/202612200008_messaging_recipient_disambiguation.sql`
+5. `supabase/migrations/202612200009_personal_conversation_delete.sql`
+
+Delete for me hides the conversation and its existing messages for the current
+account only. Other participants retain their history. A later message can
+bring the conversation back with only messages newer than the personal deletion.
+Team and age-group access is checked on every database request using current
+roster and staff assignments.
 
 Assigned staff see the family account email alongside the name when choosing a
 recipient. Private conversations remain attached to the account originally

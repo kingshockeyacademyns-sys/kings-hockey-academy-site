@@ -8,7 +8,7 @@ const teams = {
   'quebec-predators':'Quebec Predators', 'montreal-sentinels':'Montreal Sentinels'
 };
 const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion'};
-let access, threads = [], selected = null, messages = [], busy = false, readVersion = 0, familyVersion = 0;
+let access, activeSession, threads = [], selected = null, messages = [], busy = false, readVersion = 0, familyVersion = 0;
 function el(tag, text, cls) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -78,7 +78,20 @@ function renderThreads() {
   }
 }
 async function refreshThreads() {
-  threads=await rpc('kha_message_threads'); renderThreads();
+  threads=await rpc('kha_message_threads');
+  if(selected && !threads.some(t=>t.id===selected)) clearReader();
+  renderThreads();
+}
+function clearReader() {
+  ++readVersion; selected=null; messages=[]; hasOlder=false;
+  renderReader();
+}
+async function deleteForMe(id) {
+  if(!confirm('Delete this conversation from your account? Other participants keep their copies. New messages may appear again.')) return;
+  await rpc('kha_message_delete_for_me',{p_thread:id});
+  if(selected===id) clearReader();
+  await refreshThreads();
+  status('Conversation deleted from your account.');
 }
 function renderReader() {
   const root=$('msg-reader');
@@ -116,11 +129,20 @@ function renderReader() {
     root.append(form);
     if(focused) {input.focus(); input.setSelectionRange(cursor,cursor);}
   }
+  const remove=button('Delete for me',()=>deleteForMe(t.id).catch(showError));
+  remove.className='msg-delete-personal';
+  root.append(remove);
 }
 let hasOlder=false;
 async function openThread(id) {
+  if(selected!==id) {
+    messages=[]; $('msg-reader').dataset.threadId='';
+    $('msg-reader').replaceChildren(el('p','Loading conversation…'));
+  }
   const version=++readVersion; selected=id;
-  const data=await rpc('kha_message_read',{p_thread:id});
+  let data;
+  try {data=await rpc('kha_message_read',{p_thread:id});}
+  catch(error) {if(version===readVersion) clearReader(); throw error;}
   if(version!==readVersion) return;
   messages=data; hasOlder=data.length===100; renderThreads(); renderReader();
   if(data.length) await rpc('kha_message_mark_read',{p_thread:id,p_at:data[data.length-1].created_at});
@@ -183,13 +205,14 @@ async function initialize() {
   if(!client) {status('Messaging is unavailable.',true); return;}
   const {data:{session}}=await client.auth.getSession();
   if(!session) {status('Sign in to your account to use messaging.'); const a=el('a','Go to sign in'); a.href='parent-account.html'; $('msg-status').append(' ',a); return;}
+  activeSession=session;
   access=await rpc('kha_messaging_access');
   await mountAccountNavigation(session);
   $('msg-workspace').hidden=!access.enabled || !access.scopes.length;
   $('msg-new').hidden=!access.scopes.length;
   await adminPanel();
-  if(!access.enabled) {status('Messaging is currently paused.'); return;}
-  if(!access.scopes.length) {status('No team assignments are available for messaging.'); return;}
+  if(!access.enabled) {threads=[]; clearReader(); renderThreads(); status('Messaging is currently paused.'); return;}
+  if(!access.scopes.length) {threads=[]; clearReader(); renderThreads(); status('No team assignments are available for messaging.'); return;}
   $('msg-scope').replaceChildren();
   access.scopes.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
   updateKinds(); await refreshThreads(); status('');
@@ -217,11 +240,30 @@ $('msg-compose').onsubmit=async e=>{
 };
 initialize().catch(showError);
 async function refreshInbox() {
-  if(document.hidden || !access?.enabled || !access.scopes.length || busy) return;
+  if(document.hidden || !activeSession || busy) return;
+  const latest=await rpc('kha_messaging_access');
+  if(!access || latest.enabled!==access.enabled || JSON.stringify(latest.scopes)!==JSON.stringify(access.scopes)) {
+    access=latest;
+    // Hide content while validating the new scope. Keep an unaffected thread open.
+    $('msg-workspace').hidden=true;
+    if(latest.enabled && latest.scopes.length) await refreshThreads();
+    else {threads=[]; clearReader(); renderThreads();}
+    await initialize();
+    return;
+  }
+  if(!access.enabled || !access.scopes.length) return;
   const previous=threads.find(t=>t.id===selected)?.updated_at;
   await refreshThreads();
   const current=threads.find(t=>t.id===selected)?.updated_at;
   if(selected && current && previous!==current) await openThread(selected);
 }
-setInterval(()=>refreshInbox().catch(()=>{}),15000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshInbox().catch(()=>{});});
+function refreshSafely() {
+  return refreshInbox().catch(()=>{
+    threads=[]; clearReader(); renderThreads();
+    $('msg-workspace').hidden=true;
+    status('Unable to verify message access. Reconnecting…',true);
+    access=null;
+  });
+}
+setInterval(refreshSafely,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshSafely();});
