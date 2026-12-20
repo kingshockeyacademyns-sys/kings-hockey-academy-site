@@ -8,14 +8,60 @@ export function orientPlacement(item,rect,boundsFor) {
 // Each sheet has its own full rink coordinate space. Keep timeline order
 // between sheets and let the existing arranger fit each set of stations.
 export const STATIONS_PER_RINK = 6;
-export function arrangeStationSheets(items,boundsFor) {
-  const placements=[];
-  for(let start=0;start<items.length;start+=STATIONS_PER_RINK) {
-    const sheet=Math.floor(start/STATIONS_PER_RINK);
-    placements.push(...arrangeRink(items.slice(start,start+STATIONS_PER_RINK),boundsFor)
-      .map(p=>({...p,sheet})));
+const near=(a,b)=>Math.abs(a-b)<0.01;
+export function stationCandidates(item,boundsFor) {
+  const b=boundsFor(item.diagram),surface=item.diagram.surface;
+  const flipX=['zone','zoneHalf','quarter','half','endCenterHalf'].includes(surface);
+  const flipY=['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(surface);
+  const candidates=[];
+  for(const xFlip of (flipX?[false,true]:[false])) for(const yFlip of (flipY?[false,true]:[false])) {
+    const rect={x:xFlip?1000-b.x-b.width:b.x,y:yFlip?500-b.y-b.height:b.y,width:b.width,height:b.height};
+    if(rect.x<0||rect.y<0||rect.x+rect.width>1000||rect.y+rect.height>500)continue;
+    if(!candidates.some(c=>near(c.rect.x,rect.x)&&near(c.rect.y,rect.y)))
+      candidates.push({key:item.planKey,rect,flipX:xFlip,flipY:yFlip});
   }
-  return placements;
+  return candidates;
+}
+function overlaps(a,b) {
+  return a.x<b.x+b.width-.01&&a.x+a.width>b.x+.01&&
+    a.y<b.y+b.height-.01&&a.y+a.height>b.y+.01;
+}
+// Search the original rink position and its legal reflections. Keeping the
+// source dimensions preserves goal lines, circles and corner references.
+function fitStations(items,boundsFor) {
+  const choices=items.map(item=>stationCandidates(item,boundsFor));
+  const order=items.map((_,i)=>i).sort((a,b)=>choices[a].length-choices[b].length||a-b);
+  const placed=[];
+  function visit(index) {
+    if(index===order.length)return true;
+    for(const candidate of choices[order[index]]) {
+      if(placed.some(p=>overlaps(p.rect,candidate.rect)))continue;
+      placed.push(candidate);
+      if(visit(index+1))return true;
+      placed.pop();
+    }
+    return false;
+  }
+  if(!visit(0))return null;
+  return items.map(item=>placed.find(p=>p.key===item.planKey));
+}
+export function arrangeStationSheets(items,boundsFor) {
+  const sheets=[];
+  for(const item of items) {
+    let placed=false;
+    for(const sheet of sheets) {
+      if(sheet.items.length>=STATIONS_PER_RINK)continue;
+      const expanded=fitStations([...sheet.items,item],boundsFor);
+      if(!expanded)continue;
+      sheet.items.push(item);sheet.placements=expanded;placed=true;break;
+    }
+    if(!placed) {
+      const placements=fitStations([item],boundsFor);
+      if(!placements)throw new Error('This drill cannot be placed on the rink.');
+      sheets.push({items:[item],placements});
+    }
+  }
+  return sheets.flatMap((sheet,index)=>sheet.placements.map(p=>({...p,sheet:index})));
 }
 
 // Suggest a non-overlapping rectangular station for every timeline drill.
