@@ -137,6 +137,7 @@
 .rink-surface[data-orientation="vertical"][data-rink-view="zoneHalf"],
 .rink-surface[data-orientation="vertical"][data-rink-view="centerHalf"] { width:min(100%, 350px, 58vh); }
 .rink-surface[data-rink-view="quarter"] { width:min(100%, 1240px, 130vh); margin-inline:auto; }
+.rink-surface[data-orientation="vertical"][data-rink-view="endCenterHalf"] { width:min(100%, 400px, 40vh); margin-inline:auto; }
 .rink-surface[data-orientation="vertical"][data-rink-view="full"],
 .rink-surface[data-orientation="vertical"][data-rink-view="quarter"] { width:min(100%, 310px, 32.5vh); margin-inline:auto; }
 .rink-surface[data-orientation="vertical"][data-rink-view="zone"] { width:min(100%, 870px, 91.5vh); }

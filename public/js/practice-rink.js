@@ -1,9 +1,10 @@
 import { rinkWatermark } from './practice-watermark.js?v=1';
 const ns = 'http://www.w3.org/2000/svg';
 const colors = ['#222222','#287f99','#b71928','#2d6cb5','#258056','#d49924','#20364d'];
-const widths = {full:1000, half:500, zone:355, quarter:500, center:500, zoneHalf:355, centerHalf:290};
+const widths = {full:1000, half:500, zone:355, quarter:500, center:500, zoneHalf:355, centerHalf:290, endCenterHalf:645};
 const quarters = {'top-left':[0,0], 'top-right':[500,0], 'bottom-left':[0,250], 'bottom-right':[500,250]};
 function viewBounds(d) {
+  if(d.surface==='endCenterHalf') return {x:d.side==='right'?355:0,y:d.part==='bottom'?250:0,width:645,height:250};
   if(d.surface==='zoneHalf') return {x:d.side==='right'?645:0,y:d.part==='bottom'?250:0,width:355,height:250};
   if(d.surface==='centerHalf') return {x:355,y:d.part==='bottom'?250:0,width:290,height:250};
   if(d.surface==='quarter') {
@@ -383,7 +384,7 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
   const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
   const zones=Array.isArray(d.zoneRects)?'<g fill="none" stroke="#777" stroke-width="2" stroke-dasharray="9 7" pointer-events="none">'+
     d.zoneRects.map(b=>'<rect x="'+Number(b.x)+'" y="'+Number(b.y)+'" width="'+Number(b.width)+'" height="'+Number(b.height)+'"/>').join('')+'</g>':'';
-  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
+  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf','endCenterHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
 export function printRinkZones(input,zones) {
   const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
@@ -453,7 +454,7 @@ export function mountRink(host,initial,onChange) {
       netDirections.map(([angle,label])=>'<button type="button" data-net-direction="'+angle+'" aria-label="Net '+label+'" title="Net '+label+'"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="translate(16 16) rotate('+angle+') scale(.5)">'+netArtwork()+'</g></svg></button>').join('')+
     '</div></div><label>Turn <output data-net-angle></output><input type="range" data-net-rotation min="-180" max="180" step="1"></label>'+
     '<label>Size <output data-net-size></output><input type="range" data-net-scale min=".4" max="3" step=".1"></label></div>'+
-    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option><option value="quarter">Quarter rink</option><option value="center">Center ice</option><option value="zoneHalf">Half end zone</option><option value="centerHalf">Half center ice</option></select></label>'+
+    '<div class="rink-toolbar"><label>Rink view<select data-surface><option value="full">Full rink</option><option value="half">Half rink</option><option value="zone">End zone</option><option value="quarter">Quarter rink</option><option value="center">Center ice</option><option value="zoneHalf">Half end zone</option><option value="centerHalf">Half center ice</option><option value="endCenterHalf">End + center · half rink</option></select></label>'+
     '<label data-side-control hidden>Rink side<select data-side><option value="left">Left</option><option value="right">Right</option></select></label>'+
     '<label data-quarter-control hidden>Quarter<select data-quarter><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>'+
     '<label data-part-control hidden>Position<select data-part><option value="top">Top half</option><option value="bottom">Bottom half</option></select></label>'+
@@ -481,9 +482,9 @@ export function mountRink(host,initial,onChange) {
     q('[data-action="all"]').disabled=!d.shapes.length;
     host.querySelectorAll('[data-action]:not([data-action="all"]):not([data-action="mirror"])').forEach(b=>b.disabled=!selection.size);
     q('[data-surface]').value=d.surface;q('[data-color]').value=color;
-    q('[data-side-control]').hidden=!['half','zone','zoneHalf'].includes(d.surface);q('[data-side]').value=d.side;
+    q('[data-side-control]').hidden=!['half','zone','zoneHalf','endCenterHalf'].includes(d.surface);q('[data-side]').value=d.side;
     q('[data-quarter-control]').hidden=d.surface!=='quarter';q('[data-quarter]').value=d.quarter;
-    q('[data-part-control]').hidden=!['zoneHalf','centerHalf'].includes(d.surface);q('[data-part]').value=d.part;
+    q('[data-part-control]').hidden=!['zoneHalf','centerHalf','endCenterHalf'].includes(d.surface);q('[data-part]').value=d.part;
     q('[data-mode]').value=mode;
     const o=get(selected);
     const netActive=tool==='net'||o?.type==='net';
@@ -574,7 +575,7 @@ export function mountRink(host,initial,onChange) {
       for(const o of members) {const x=o.x-cx,y=o.y-cy;o.x=clamp(cx-y,0,1000);o.y=clamp(cy+x,0,500);o.rotation=((o.rotation||0)+90)%360;}
     } else if(name==='mirror') {
       for(const o of d.shapes) {o.x=1000-o.x;o.rotation=-(o.rotation||0);if(o.clip)o.clip.x=1000-o.clip.x-o.clip.width;if(!['text','slotLabel'].includes(o.type)&&!symbolsFor[o.type])o.flipped=!o.flipped;}
-      if(['half','zone','zoneHalf'].includes(d.surface)) d.side=d.side==='right'?'left':'right';
+      if(['half','zone','zoneHalf','endCenterHalf'].includes(d.surface)) d.side=d.side==='right'?'left':'right';
       if(d.surface==='quarter') d.quarter=d.quarter.replace(/left|right/g,s=>s==='left'?'right':'left');
       resetCamera();
     } else if(name==='front'||name==='back') {

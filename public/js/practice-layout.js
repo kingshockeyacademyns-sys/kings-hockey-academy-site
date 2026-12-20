@@ -1,8 +1,8 @@
 export function orientPlacement(item,rect,boundsFor) {
   const b=boundsFor(item.diagram),cx=b.x+b.width/2,cy=b.y+b.height/2;
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2,surface=item.diagram.surface;
-  return {key:item.planKey,rect,flipX:['zone','zoneHalf','quarter','half'].includes(surface)&&((x<500)!==(cx<500)),
-    flipY:['zoneHalf','quarter','centerHalf'].includes(surface)&&((y<250)!==(cy<250))};
+  return {key:item.planKey,rect,flipX:['zone','zoneHalf','quarter','half','endCenterHalf'].includes(surface)&&((x<500)!==(cx<500)),
+    flipY:['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(surface)&&((y<250)!==(cy<250))};
 }
 
 // Suggest a non-overlapping rectangular station for every timeline drill.
@@ -19,11 +19,11 @@ export function arrangeRink(items, boundsFor) {
   function distance(s,r) {
     const [x,y]=center(r),dx=(x-s.cx)/1000,dy=(y-s.cy)/500;
     let best=dx*dx+dy*dy;
-    if(['zone','zoneHalf','quarter','half'].includes(s.surface))
+    if(['zone','zoneHalf','quarter','half','endCenterHalf'].includes(s.surface))
       best=Math.min(best,((x-(1000-s.cx))/1000)**2+dy*dy+.025);
-    if(['zoneHalf','quarter','centerHalf'].includes(s.surface))
+    if(['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(s.surface))
       best=Math.min(best,dx*dx+((y-(500-s.cy))/500)**2+.025);
-    if(['zoneHalf','quarter'].includes(s.surface))
+    if(['zoneHalf','quarter','endCenterHalf'].includes(s.surface))
       best=Math.min(best,((x-(1000-s.cx))/1000)**2+((y-(500-s.cy))/500)**2+.05);
     return best;
   }
