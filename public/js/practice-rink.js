@@ -17,6 +17,25 @@ function viewBounds(d) {
   }
   return {x:0,y:0,width:widths[d.surface],height:500};
 }
+// Center-ice views include some adjacent ice. Use the neutral zone when
+// possible, expanding it to retain any drawings made outside the blue lines.
+export function flexibleSourceBounds(input) {
+  const d=normalize(input),base=viewBounds(d);
+  if(d.surface!=='center')return base;
+  let left=355,right=645;
+  for(const o of d.shapes) {
+    if(o.type==='slotLabel')continue;
+    const s=Number(o.scale)||1,a=(Number(o.rotation)||0)*Math.PI/180;
+    const points=[[0,0],...(o.points||[])];
+    for(const [x,y] of points) {
+      const px=x*s*(o.flipped?-1:1),py=y*s;
+      const wx=o.x+px*Math.cos(a)-py*Math.sin(a),pad=30*s;
+      left=Math.min(left,wx-pad);right=Math.max(right,wx+pad);
+    }
+  }
+  left=Math.max(base.x,left);right=Math.min(base.x+base.width,right);
+  return {x:left,y:base.y,width:right-left,height:base.height};
+}
 export const rinkLayouts={
   thirds:[['Left end',0,0,355,500,'zone'],['Center ice',250,0,500,500,'center'],['Right end',645,0,355,500,'zone']],
   five:[['Left end · top',0,0,355,250,'zoneHalf'],['Left end · bottom',0,250,355,250,'zoneHalf'],
@@ -38,12 +57,14 @@ export function nextDrillNumber(diagram) {
 }
 export function composeRink(layout,entries,existing=null) {
   const result={version:2,surface:'full',orientation:'horizontal',shapes:existing?normalize(existing).shapes:[]};
+  const flexible=Array.isArray(layout);
+  if(flexible) result.zoneRects=layout.map(([,x,y,width,height])=>({x,y,width,height}));
   let number=nextDrillNumber(existing);
   for(const entry of [...entries].sort((a,b)=>a.slot-b.slot)) {
     const slot=rinkLayouts[layout]?.[entry.slot];if(!slot||!entry.diagram)continue;
     const source=normalize(entry.diagram);
     let [,tx,ty,tw,th]=slot;
-    let b=viewBounds(source);
+    let b=flexible?flexibleSourceBounds(source):viewBounds(source);
     if(slot[5]==='centerHalf'&&source.surface==='center') b={x:355,y:ty,width:290,height:250};
     if(layout==='five'&&slot[5]==='center'&&source.surface==='center') b={x:355,y:0,width:290,height:500};
     let flipX=!!entry.flipX,flipY=!!entry.flipY;
@@ -56,11 +77,11 @@ export function composeRink(layout,entries,existing=null) {
       flipY=flipY!==((b.y>=250)!==(ty>=250));
       if(source.surface==='quarter') {tx=destinationRight?500:0;tw=500;}
     }
-    if(!slot[5]&&source.surface==='quarter'&&tw===500&&th===250) {
+    if(!flexible&&!slot[5]&&source.surface==='quarter'&&tw===500&&th===250) {
       flipX=flipX!==((b.x>=500)!==(tx>=500));
       flipY=flipY!==((b.y>=250)!==(ty>=250));
     }
-    if(!slot[5]&&source.surface==='half'&&tw===500&&th===500) flipX=flipX!==((b.x>=500)!==(tx>=500));
+    if(!flexible&&!slot[5]&&source.surface==='half'&&tw===500&&th===500) flipX=flipX!==((b.x>=500)!==(tx>=500));
     if(slot[5]==='centerHalf'&&source.surface==='centerHalf') flipY=flipY!==((b.y>=250)!==(ty>=250));
     if(slot[5]==='zone'&&source.surface==='zone') flipX=flipX!==((source.side==='right')!==(tx!==0));
     const scale=Math.min(tw/b.width,th/b.height),left=tx+(tw-b.width*scale)/2,top=ty+(th-b.height*scale)/2;
@@ -87,7 +108,8 @@ export function composeRink(layout,entries,existing=null) {
       }
       result.shapes.push(o);
     }
-    const badgeX=tx===0?145:tx+tw===1000?855:tx+tw/2,badgeY=ty===0?20:480;
+    const badgeX=flexible?tx+tw/2:tx===0?145:tx+tw===1000?855:tx+tw/2;
+    const badgeY=flexible?ty+Math.min(20,th*.12):ty===0?20:480;
     result.shapes.push({id:crypto.randomUUID(),type:'slotLabel',x:badgeX,y:badgeY,text:String(number++),color:'#222222',scale:1,rotation:0});
   }
   return result;
@@ -359,7 +381,9 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
   const vertical=d.orientation==='vertical',w=vertical?height:width,h=vertical?width:height;
   const box=vertical?'0 0 '+w+' '+h:x+' '+y+' '+w+' '+h;
   const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
-  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf'].includes(d.surface))+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
+  const zones=Array.isArray(d.zoneRects)?'<g fill="none" stroke="#777" stroke-width="2" stroke-dasharray="9 7" pointer-events="none">'+
+    d.zoneRects.map(b=>'<rect x="'+Number(b.x)+'" y="'+Number(b.y)+'" width="'+Number(b.width)+'" height="'+Number(b.height)+'"/>').join('')+'</g>':'';
+  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
 export function printRinkZones(input,zones) {
   const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
