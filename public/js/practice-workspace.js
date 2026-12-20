@@ -111,7 +111,6 @@ async function refresh() {
 }
 function shell() {
   root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button></div></section>'+
-    '<nav class="practice-tabs" aria-label="Practice tools"><a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a><a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>'+
     '<p class="practice-message" data-message role="status" hidden></p><section class="practice-editor" data-editor hidden></section>'+
     '<section class="practice-library '+(isDrill?'is-drill-library':'')+'"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
     '<div class="practice-filters '+(isDrill?'practice-drill-filters':'')+'"><label>Search<input type="search" data-search placeholder="Search by name"></label>'+
@@ -770,8 +769,12 @@ async function initialize() {
   shell();access.hidden=true;root.hidden=false;
   if(!practiceAccess.is_admin&&practiceAccess.is_head_coach) {
     const adminHeader=document.querySelector('.admin-head');if(adminHeader)adminHeader.style.display='none';
-    root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coach navigation"><a href="parent-account.html?view=dashboard">Account dashboard</a><a href="coaching-tools.html">Coaching tools</a></nav>');
   }
+  root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coaching navigation">'+
+    (!practiceAccess.is_admin?'<a href="parent-account.html?view=dashboard">Account dashboard</a>':'')+
+    '<a href="coaching-tools.html">Coaching tools</a>'+
+    '<a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a>'+
+    '<a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>');
   const requested=new URLSearchParams(location.search).get('id');
   if(requested) {const item=items.find(i=>i.id===requested);if(item)openEditor(item);else message('This item was not found.',true);}
 }
