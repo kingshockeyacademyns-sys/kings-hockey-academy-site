@@ -11,6 +11,20 @@ const plural = isDrill ? 'drills' : 'practice plans';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = v => structuredClone(v);
 const ages = ['All ages','U9','U11','U13','U15','U18'];
+function drillAges(content={}) {
+  content ||= {};
+  const values=Array.isArray(content.age_groups)&&content.age_groups.length
+    ? content.age_groups : String(content.age||'All ages').split(',').map(v=>v.trim());
+  if(values.includes('All ages')) return ['All ages'];
+  const selected=ages.slice(1).filter(age=>values.includes(age));
+  return selected.length?selected:['All ages'];
+}
+const drillAgeLabel = content => drillAges(content).join(', ');
+function ageChoices(content) {
+  const selected=drillAges(content);
+  return '<fieldset class="practice-age-choices"><legend>Age groups</legend><small>Select all that apply.</small><div>'+
+    ages.map(age=>'<label><input type="checkbox" name="drill_ages" value="'+esc(age)+'" '+(selected.includes(age)?'checked':'')+'> '+esc(age)+'</label>').join('')+'</div></fieldset>';
+}
 const teams = ['Academy / unassigned','Nova Scotia Kings','Nova Scotia Vipers','Quebec Predators','Montreal Sentinels'];
 const skills = ['General','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
 function stationSurface(layout,slot) {
@@ -69,7 +83,7 @@ const message = (text,error=false) => {
   box.textContent=text;box.classList.toggle('is-error',error);box.hidden=!text;
 };
 const fresh = () => isDrill
-  ? {title:'',age:'All ages',skill:'General',minutes:10,setup:'',description:'',diagram:{surface:'full',shapes:[]}}
+  ? {title:'',age:'All ages',age_groups:['All ages'],skill:'General',minutes:10,setup:'',description:'',diagram:{surface:'full',shapes:[]}}
   : {title:'',team:teams[0],age:'All ages',date:today(),minutes:60,notes:'',slots:[]};
 async function list(type) {
   const {data,error}=await client.rpc('kha_list_practice_items',{p_kind:type});
@@ -107,10 +121,10 @@ function shell() {
 function renderLibrary() {
   const host=root.querySelector('[data-library]');
   const rows=items.filter(i=>(!templatesOnly||i.content?.template)&&(archiveView==='all'||(archiveView==='archived'?i.archived:!i.archived)) &&
-    [i.title,i.content?.age,i.content?.skill,i.content?.team].some(v=>String(v||'').toLowerCase().includes(filter)));
+    [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team].some(v=>String(v||'').toLowerCase().includes(filter)));
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
-    const subtitle=isDrill?[c.age,c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
+    const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
     return '<article class="practice-library-card"><div><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small><h3>'+esc(i.title)+'</h3></div>'+
       '<div class="practice-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete</button></div></article>';
   }).join(''):'<p class="practice-empty">No '+plural+' to show.</p>';
@@ -168,7 +182,11 @@ function syncFields() {
     if(key==='minutes') draft[key]=Number(value);
     else draft[key]=String(value);
   }
-  if(isDrill) draft.template=!!form.querySelector('[data-template]')?.checked;
+  if(isDrill) {
+    draft.age_groups=drillAges({age_groups:new FormData(form).getAll('drill_ages')});
+    draft.age=draft.age_groups.join(', ');
+    draft.template=!!form.querySelector('[data-template]')?.checked;
+  }
 }
 function renderEditor() {
   const host=root.querySelector('[data-editor]');
@@ -179,11 +197,11 @@ function renderEditor() {
   host.hidden=false;
   const common=field('Title','title',draft.title,'required maxlength="160" placeholder="'+(isDrill?'Drill name':'Practice name')+'"');
   const fields=isDrill
-    ? select('Age group','age',ages,draft.age)+select('Skill focus','skill',skills,draft.skill)+field('Duration (minutes)','minutes',draft.minutes,'type="number" min="1" max="240" required')
+    ? select('Skill focus','skill',skills,draft.skill)+field('Duration (minutes)','minutes',draft.minutes,'type="number" min="1" max="240" required')
     : select('Team','team',teams,draft.team)+select('Age group','age',ages,draft.age)+field('Date','date',draft.date,'type="date" required')+field('Available time (minutes)','minutes',draft.minutes,'type="number" min="1" max="480" required');
   host.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">'+(editing?'Edit saved item':'New draft')+'</p><h2>'+(editing?'Edit ':'New ')+(isDrill?'drill':'practice')+'</h2></div>'+
     '<button type="button" data-close>Close</button></div>'+
-    '<form data-editor-form><div class="practice-fields">'+common+'<div class="practice-field-grid">'+fields+'</div>'+
+    '<form data-editor-form><div class="practice-fields">'+common+(isDrill?ageChoices(draft):'')+'<div class="practice-field-grid">'+fields+'</div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-template '+(draft.template?'checked':'')+'> Save as reusable template</label>':'')+'</div>'+
     (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
       :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><div class="practice-actions"><button type="button" data-pick>Add drill +</button><button type="button" data-plan-combine>Combine plan drills</button></div></div><div class="practice-time" data-time></div><div data-plan-groups></div><div class="practice-composer" data-plan-composer hidden></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
@@ -195,6 +213,15 @@ function renderEditor() {
   const form=host.querySelector('form');
   const updateField=e=>{
     if(e.target.closest('[data-rink],[data-picker],[data-plan-composer]')) return;
+    if(e.target.name==='drill_ages') {
+      const choices=[...form.querySelectorAll('[name=drill_ages]')];
+      const all=choices[0];
+      if(e.target.checked) {
+        if(e.target===all) choices.slice(1).forEach(c=>c.checked=false);
+        else all.checked=false;
+      }
+      if(!choices.some(c=>c.checked)) all.checked=true;
+    }
     dirty=true;syncFields();
     if(!isDrill && e.target.name==='minutes') updateTime();
   };
@@ -362,8 +389,8 @@ function renderPicker() {
   const templates=root.querySelector('[data-pick-templates]').checked;
   const rows=drills.filter(d=>!d.archived && (!templates||d.content.template) && d.title.toLowerCase().includes(q) &&
     (skillFilter==='All skills'||d.content.skill===skillFilter) &&
-    (ageFilter==='All ages'||d.content.age==='All ages'||d.content.age===ageFilter));
-  host.innerHTML=rows.length?rows.map(d=>'<button type="button" class="drill-pick" data-add="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><small>'+esc(d.content.skill)+' · '+esc(d.content.age)+' · '+esc(d.content.minutes)+' min</small><span>+</span></button>').join('')
+    (ageFilter==='All ages'||drillAges(d.content).some(age=>age==='All ages'||age===ageFilter)));
+  host.innerHTML=rows.length?rows.map(d=>'<button type="button" class="drill-pick" data-add="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><small>'+esc(d.content.skill)+' · '+esc(drillAgeLabel(d.content))+' · '+esc(d.content.minutes)+' min</small><span>+</span></button>').join('')
     :'<p class="practice-empty">No matching drills. Create a drill in Drill Maker first.</p>';
   host.onclick=e=>{
     const b=e.target.closest('[data-add]');if(!b)return;
@@ -433,7 +460,7 @@ async function renderPrintItem(name,content,type,options) {
   const teamLogo=type==='plan'?teamLogos[content.team]:null;
   const printDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'long',day:'numeric'}).format(new Date());
   const printYear=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric'}).format(new Date());
-  const header='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><p class="print-contact">kingshockeyacademyns@gmail.com · kingshockeyacademy.ca</p><h1>'+esc(name)+'</h1><p>'+[content.team,content.age,content.date?'Practice date: '+content.date:'',content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p><p class="print-date">Printed '+esc(printDate)+'</p></div>'+
+  const header='<header class="print-header"><img class="print-academy-logo" src="assets/kha-email-logo.png" alt="Kings Hockey Academy"><div><p class="print-kicker">Kings Hockey Academy · '+(type==='drill'?'Drill sheet':'Practice plan')+'</p><p class="print-contact">kingshockeyacademyns@gmail.com · kingshockeyacademy.ca</p><h1>'+esc(name)+'</h1><p>'+[content.team,type==='drill'?drillAgeLabel(content):content.age,content.date?'Practice date: '+content.date:'',content.minutes?content.minutes+' min':''].filter(Boolean).map(esc).join(' · ')+'</p><p class="print-date">Printed '+esc(printDate)+'</p></div>'+
     (teamLogo?'<img class="print-team-logo" src="assets/'+teamLogo+'" alt="'+esc(content.team)+'">':'')+'</header>';
   const footer='<footer class="print-footer"><strong>© '+esc(printYear)+' Kings Hockey Nova Scotia. All rights reserved.</strong><br>Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.</footer>';
   const ruled=()=>'<div class="print-rule-space">'+Array.from({length:3},()=>'<div></div>').join('')+'</div>';

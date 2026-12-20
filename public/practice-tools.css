@@ -42,6 +42,13 @@
 .practice-time-track i { display:block; height:100%; background:#a47a25; }
 .practice-time.is-over .practice-time-track i { background:#a33b2a; }
 .practice-template-check { display:flex !important; align-items:center; gap:7px; margin:10px 0; }
+.practice-age-choices { border:1px solid var(--line); padding:10px 12px 12px; margin:12px 0; min-width:0; }
+.practice-age-choices legend { font-size:12px; font-weight:700; color:#4b4233; padding:0 4px; }
+.practice-age-choices small { color:#706657; }
+.practice-age-choices > div { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.practice-age-choices label { display:flex; align-items:center; gap:6px; padding:7px 10px; border:1px solid var(--line); background:var(--paper); cursor:pointer; }
+.practice-age-choices label:has(input:checked) { border-color:#a47a25; background:#eee3c9; }
+.practice-age-choices input { width:auto; padding:0; margin:0; accent-color:#916719; }
 .practice-versions { margin-top:18px; border-top:1px solid var(--line); padding-top:12px; }
 .practice-versions summary { cursor:pointer; font-weight:700; }
 .practice-versions > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
