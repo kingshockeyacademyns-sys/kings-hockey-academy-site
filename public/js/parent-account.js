@@ -828,9 +828,15 @@ async function syncSessionState(session) {
   const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
   const isFamily = verifiedAccess.has_family_access === true;
   const isMasterAdmin = verifiedAccess.is_master_admin === true;
-  if (familyDeletion) familyDeletion.hidden = !isFamily || verifiedAccess.is_admin === true || isMasterAdmin
+  const deletionNeedsReview = verifiedAccess.is_admin === true || isMasterAdmin
     || (Array.isArray(verifiedAccess.admin_permissions) && verifiedAccess.admin_permissions.length > 0)
     || (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length > 0);
+  if (familyDeletion) {
+    familyDeletion.hidden = !isFamily;
+    if (familyDeleteForm) familyDeleteForm.hidden = deletionNeedsReview;
+    const review = document.querySelector('[data-family-delete-review]');
+    if (review) review.hidden = !deletionNeedsReview;
+  }
 
   if (!accessError && isMasterAdmin) {
     window.location.replace('admin-dashboard.html');

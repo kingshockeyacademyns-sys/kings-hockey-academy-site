@@ -145,7 +145,7 @@
             </div>
             <fieldset class="parent-email-preferences"><legend>EMAIL PREFERENCES</legend><label><input type="checkbox" data-email-updates><span>Academy news and new program announcements</span></label><small>Optional. You can unsubscribe at any time. Important updates about your registrations will still be sent.</small></fieldset>
             <details class="family-account-deletion" data-family-deletion hidden>
-              <summary>Delete my account</summary>
+              <summary>Account deletion</summary>
               <p>Permanent deletion removes your sign-in, saved parent details and player profiles. Accounts with registration, consent or team records require academy review.</p>
               <p>For help with a deletion request, email <a href="mailto:kingshockeyacademyns@gmail.com?subject=Family%20account%20deletion%20request">kingshockeyacademyns@gmail.com</a>.</p>
               <form class="registration-form parent-account-form" data-family-delete-form>
@@ -153,6 +153,7 @@
                 <label>Type DELETE to confirm <b>*</b><input name="confirmation" autocomplete="off" spellcheck="false" required></label>
                 <button class="parent-delete-button" type="submit">DELETE ACCOUNT PERMANENTLY</button>
               </form>
+              <p data-family-delete-review hidden>This account has academy access. Please contact the academy to review your deletion request.</p>
               <p role="status" data-family-delete-status></p>
             </details>
           </section>
@@ -182,7 +183,7 @@
   </main>
   <footer class="site-footer"><div class="wrap footer-main"><div class="footer-identity"><a class="brand footer-brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt=""></span></a></div><div class="footer-mission"><p>Develop better players.<br><strong>Build better people.</strong></p><p class="footer-ownership">© <span id="year"></span> Kings Hockey Nova Scotia<br><small>Official rights holder of Kings Hockey Academy.</small></p></div><div class="footer-contact"><span>CONTACT THE ACADEMY</span><a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a><a class="footer-question" href="contact.html">ASK A GENERAL QUESTION ↗</a><a class="footer-privacy" href="privacy.html">Privacy policy</a></div></div></footer>
   <script>document.getElementById('year').textContent=new Date().getFullYear()</script>
-  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=account-delete-1"></script>
+  <script src="supabase-config.js"></script><script type="module" src="js/parent-account.js?v=account-delete-2"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
 </body>
