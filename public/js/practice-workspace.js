@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=36';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones } from './practice-rink.js?v=36';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -67,14 +67,13 @@ async function refresh() {
   drills=isDrill?items:await list('drill');
 }
 function shell() {
-  root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button>'+(isDrill?'<button type="button" data-new-combined>Combine drills</button>':'')+'</div></section>'+
+  root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button></div></section>'+
     '<nav class="practice-tabs" aria-label="Practice tools"><a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a><a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>'+
     '<p class="practice-message" data-message role="status" hidden></p><section class="practice-editor" data-editor hidden></section>'+
     '<section class="practice-library"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
     '<div class="practice-filters"><label>Search<input type="search" data-search placeholder="Search by name"></label><label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label></div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label>':'')+'<div data-library></div></section>';
   root.querySelector('[data-new]').onclick=()=>openEditor();
-  root.querySelector('[data-new-combined]')?.addEventListener('click',()=>{if(openEditor())openComposer();});
   root.querySelector('[data-search]').oninput=e=>{filter=e.target.value.toLowerCase();renderLibrary();};
   root.querySelector('[data-archive-view]').onchange=e=>{archiveView=e.target.value;renderLibrary();};
   root.querySelector('[data-templates]')?.addEventListener('change',e=>{templatesOnly=e.target.checked;renderLibrary();});
@@ -172,7 +171,7 @@ function renderEditor() {
     '<button type="button" data-close>Close</button></div>'+
     '<form data-editor-form><div class="practice-fields">'+common+'<div class="practice-field-grid">'+fields+'</div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-template '+(draft.template?'checked':'')+'> Save as reusable template</label>':'')+'</div>'+
-    (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3><button type="button" data-compose>Add saved drills to full rink</button></div><div class="practice-composer" data-composer hidden></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
+    (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
       :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><div class="practice-actions"><button type="button" data-pick>Add drill +</button><button type="button" data-plan-combine>Combine plan drills</button></div></div><div class="practice-time" data-time></div><div data-plan-groups></div><div class="practice-composer" data-plan-composer hidden></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Save '+(isDrill?'drill':'practice')+'</button>'+
     '<button type="button" data-print-draft>Print / PDF</button>'+(isDrill?'<button type="button" data-svg>Download SVG</button><button type="button" data-png>Download PNG</button>':'')+
@@ -181,7 +180,7 @@ function renderEditor() {
       '<div><span>'+esc(new Date(v.at).toLocaleString('en-CA',{timeZone:'America/Halifax'}))+' · '+esc(v.title)+'</span><button type="button" data-version="'+i+'">Restore to draft</button></div>').join('')+'</details>':'');
   const form=host.querySelector('form');
   const updateField=e=>{
-    if(e.target.closest('[data-rink],[data-picker],[data-composer],[data-plan-composer]')) return;
+    if(e.target.closest('[data-rink],[data-picker],[data-plan-composer]')) return;
     dirty=true;syncFields();
     if(!isDrill && e.target.name==='minutes') updateTime();
   };
@@ -197,7 +196,6 @@ function renderEditor() {
     draft={...clone(v.content),title:v.title,_versions:clone(editing.content._versions)};dirty=true;renderEditor();message('Version loaded as a draft. Save to apply it.');
   });
   if(isDrill) {
-    host.querySelector('[data-compose]').onclick=openComposer;
     rink=mountRink(host.querySelector('[data-rink]'),draft.diagram||{surface:'full',shapes:[]},diagram=>{draft.diagram=diagram;dirty=true;});
     host.querySelector('[data-svg]').onclick=()=>{syncFields();downloadSvg(draft.diagram,draft.title,false);};
     host.querySelector('[data-png]').onclick=()=>{syncFields();downloadSvg(draft.diagram,draft.title,true);};
@@ -286,74 +284,6 @@ function openPlanComposer(index=null) {
     dirty=true;panel.hidden=true;renderPlanGroups();message('Station block added to the practice draft. Save the practice to keep it.');
   };
   render(existing?.assignments);panel.scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function openComposer() {
-  const panel=root.querySelector('[data-composer]');if(!panel||!draft)return;
-  syncFields();
-  panel.hidden=false;
-  const current=draft.diagram||{surface:'full',shapes:[]};
-  const layout=current.surface==='half'?'halves':'quarters';
-  panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Full-ice diagram</p><h3>Combine saved drills</h3></div><button type="button" data-compose-close>Close</button></div>'+
-    '<p>Choose a layout and a saved drill for each area. Drills are mirrored to match the rink markings when moved to the opposite side. Use the flip options to reverse them further.</p>'+
-    '<p>In six-area layouts, quarter-rink drills retain their full size and may extend past the blue line. Use Half end zone for a drill confined to the end zone.</p>'+
-    '<label>Layout<select data-layout>'+Object.entries({thirds:'Three zones',quarters:'Four quarters',five:'Five areas · four end zones + center ice',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
-    (current.surface==='full'&&current.shapes?.length?'<label class="practice-template-check"><input type="checkbox" data-keep-current checked> Keep current full-rink drawings</label>':'')+
-    '<div data-compose-slots></div><div class="print-rink" data-compose-preview></div><p data-compose-status role="status"></p>'+
-    '<button type="button" class="dashboard-refresh" data-compose-apply>Use combined diagram</button>';
-  const layoutSelect=panel.querySelector('[data-layout]'),slotHost=panel.querySelector('[data-compose-slots]');
-  function readEntries() {
-    return [...slotHost.querySelectorAll('[data-compose-slot]')].flatMap((row,slot)=>{
-      const id=row.querySelector('[data-source]').value;
-      const source=id==='current'?{title:draft.title,content:draft}:drills.find(d=>d.id===id);
-      const diagram=id==='current'?current:source?.content?.diagram;
-      return diagram?[{slot,diagram,title:source?.title||'Current draft',setup:source?.content?.setup||'',description:source?.content?.description||'',flipX:row.querySelector('[data-flip-x]').checked,flipY:row.querySelector('[data-flip-y]').checked}]:[];
-    });
-  }
-  function preview() {
-    const entries=readEntries(),keep=!!panel.querySelector('[data-keep-current]')?.checked;
-    const combined=composeRink(layoutSelect.value,entries,keep?current:null);
-    panel.querySelector('[data-compose-preview]').innerHTML=rinkSvg(combined);
-    const over=combined.shapes.length>250;
-    panel.querySelector('[data-compose-status]').textContent=over?'Too many objects. Choose fewer drills.':entries.length+' / '+rinkLayouts[layoutSelect.value].length+' areas filled';
-    panel.querySelector('[data-compose-apply]').disabled=!entries.length||over;
-    return combined;
-  }
-  function renderSlots() {
-    const slots=rinkLayouts[layoutSelect.value];
-    slotHost.innerHTML=slots.map(([label,x,y,w,h,areaType],i)=>{
-      const surface=areaType||(h===250?'quarter':'half');
-      const allowed=surface==='zoneHalf'?['zoneHalf','quarter']:surface==='centerHalf'?['centerHalf','center']:[surface];
-      const sources=drills.filter(d=>!d.archived&&allowed.includes(d.content?.diagram?.surface));
-      const currentMatches=allowed.includes(current.surface);
-      const quarter=(y?'bottom':'top')+'-'+(x?'right':'left');
-      const currentSlot=currentMatches&&(surface==='center'?true:surface==='centerHalf'?(current.surface==='center'||(current.part||'top')===(y?'bottom':'top')):
-        surface==='zoneHalf'?(current.surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left')&&(current.part||'top')===(y?'bottom':'top')):
-        surface==='quarter'?(current.quarter||'top-left')===quarter:(current.side||'left')===(x?'right':'left'));
-      return '<div class="practice-compose-slot" data-compose-slot><label>'+esc(label)+'<select data-source><option value="">Choose drill</option>'+
-        (currentMatches?'<option value="current" '+(currentSlot?'selected':'')+'>Current draft</option>':'')+
-        sources.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title)+'</option>').join('')+'</select></label>'+
-        '<label><input type="checkbox" data-flip-x> Flip left/right</label><label><input type="checkbox" data-flip-y> Flip top/bottom</label></div>';
-    }).join('');
-    preview();
-  }
-  layoutSelect.onchange=renderSlots;
-  panel.onchange=e=>{if(e.target!==layoutSelect)preview();};
-  panel.querySelector('[data-compose-close]').onclick=()=>{panel.hidden=true;};
-  panel.querySelector('[data-compose-apply]').onclick=()=>{
-    const combined=preview(),entries=readEntries();if(!entries.length||combined.shapes.length>250)return;
-    const keep=!!panel.querySelector('[data-keep-current]')?.checked;
-    let number=nextDrillNumber(keep?current:null);
-    let setupNumber=number;
-    const setups=entries.sort((a,b)=>a.slot-b.slot).map(e=>{const n=setupNumber++;return e.setup?'Drill '+n+': '+e.title+'\n'+e.setup:'';}).filter(Boolean);
-    const explanations=entries.sort((a,b)=>a.slot-b.slot).map(e=>'Drill '+(number++)+': '+e.title+(e.description?'\n'+e.description:''));
-    syncFields();
-    if(editing) {draft.title=(draft.title+' – full rink').slice(0,160);editing=null;delete draft._versions;}
-    if(!draft.title)draft.title='Combined full-rink drill';
-    draft.description=[keep?draft.description:'',...explanations].filter(Boolean).join('\n\n');
-    draft.setup=[keep?draft.setup:'',...setups].filter(Boolean).join('\n\n');
-    draft.diagram=combined;dirty=true;renderEditor();message('Combined diagram and numbered explanations are ready. Save as a new drill.');
-  };
-  renderSlots();panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function closeEditor() {
   if(dirty && !window.confirm('Discard your unsaved changes?')) return;
