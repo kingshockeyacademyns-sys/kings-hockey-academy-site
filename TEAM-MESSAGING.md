@@ -18,6 +18,11 @@ Apply the migrations in order:
 1. `supabase/migrations/202612200005_team_messaging.sql`
 2. `supabase/migrations/202612200006_messaging_display_names.sql`
 3. `supabase/migrations/202612200007_messaging_family_names.sql`
+4. `supabase/migrations/202612200008_messaging_recipient_disambiguation.sql`
+
+Assigned staff see the family account email alongside the name when choosing a
+recipient. Private conversations remain attached to the account originally
+selected; changing a display name does not redirect messages.
 
 The site checks for the database functions before showing account links. The
 messaging switch is enabled on installation and can be paused in the admin page.

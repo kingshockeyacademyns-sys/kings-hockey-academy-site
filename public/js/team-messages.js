@@ -68,12 +68,12 @@ function renderThreads() {
   const q=$('msg-search').value.trim().toLowerCase();
   const unread=threads.filter(t=>t.unread).length;
   $('msg-unread').textContent=unread ? '· '+unread+' unread' : '';
-  const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]).toLowerCase().includes(q));
+  const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]+' '+(t.family_name||'')+' '+(t.family_email||'')).toLowerCase().includes(q));
   if (!visible.length) root.append(el('p',q?'No matching conversations.':'No conversations yet.'));
   for (const t of visible) {
     const b=button(t.subject,()=>openThread(t.id).catch(showError));
     b.className='msg-thread'; b.setAttribute('aria-current',String(t.id===selected));
-    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.unread?' · Unread':'')));
+    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.family_email?' · '+t.family_email:'')+(t.unread?' · Unread':'')));
     root.append(b);
   }
 }
@@ -81,10 +81,14 @@ async function refreshThreads() {
   threads=await rpc('kha_message_threads'); renderThreads();
 }
 function renderReader() {
-  const root=$('msg-reader'); root.replaceChildren();
+  const root=$('msg-reader');
+  const previous=root.dataset.threadId===selected ? root.querySelector('textarea') : null;
+  const draft=previous?.value || '', focused=previous && document.activeElement===previous;
+  const cursor=previous?.selectionStart;
+  root.replaceChildren(); root.dataset.threadId=selected || '';
   const t=threads.find(t=>t.id===selected);
   if (!t) {root.append(el('p','Select a conversation to read it.')); return;}
-  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:''),'msg-meta'));
+  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.family_email?' · '+t.family_email:''),'msg-meta'));
   if (messages.length===100 || (messages.length>100 && hasOlder)) {
     root.append(button('Load older messages',()=>loadOlder().catch(showError)));
   }
@@ -100,15 +104,17 @@ function renderReader() {
     const form=el('form');
     const label=el('label','Reply');
     const input=el('textarea'); input.required=true; input.maxLength=4000; input.rows=3;
+    input.value=draft;
     label.append(input); const send=el('button','Send reply'); send.type='submit';
     form.append(label,send);
     form.addEventListener('submit',async e=>{
       e.preventDefault(); if (!input.value.trim()) return;
       send.disabled=true;
-      try {await rpc('kha_message_reply',{p_thread:t.id,p_body:input.value}); await refreshThreads(); await openThread(t.id); status('Reply sent.');}
+      try {await rpc('kha_message_reply',{p_thread:t.id,p_body:input.value}); input.value=''; await refreshThreads(); await openThread(t.id); status('Reply sent.');}
       catch(err){showError(err);send.disabled=false;}
     });
     root.append(form);
+    if(focused) {input.focus(); input.setSelectionRange(cursor,cursor);}
   }
 }
 let hasOlder=false;
@@ -147,7 +153,7 @@ async function updateFamilies() {
   const families=await rpc('kha_message_families',{p_team:s.team_slug,p_age:s.age_group});
   if(version!==familyVersion) return;
   $('msg-family').append(option('',families.length?'Select a family':'No assigned families'));
-  for(const f of families) $('msg-family').append(option(f.id,f.name));
+  for(const f of families) $('msg-family').append(option(f.id,f.name+(f.email?' · '+f.email:'')));
 }
 async function adminPanel() {
   $('msg-admin').hidden=!access.is_admin;
@@ -196,6 +202,10 @@ $('msg-kind').onchange=()=>updateFamilies().catch(showError);
 $('msg-compose').onsubmit=async e=>{
   e.preventDefault(); if(busy) return;
   const s=access.scopes[Number($('msg-scope').value)]; if(!s) return;
+  if($('msg-kind').value==='family' && s.role==='staff') {
+    const recipient=$('msg-family').selectedOptions[0];
+    if(!recipient?.value || !confirm('Send this private message to '+recipient.textContent+'?')) return;
+  }
   busy=true; const submit=e.currentTarget.querySelector('[type=submit]'); submit.disabled=true;
   try {
     const id=await rpc('kha_message_start',{p_kind:$('msg-kind').value,p_team:s.team_slug,p_age:s.age_group,
@@ -206,7 +216,12 @@ $('msg-compose').onsubmit=async e=>{
   } catch(err){showError(err);} finally{busy=false;submit.disabled=false;}
 };
 initialize().catch(showError);
-setInterval(()=>{
-  if(!document.hidden && access?.enabled && access.scopes.length)
-    refreshThreads().catch(()=>{});
-},45000);
+async function refreshInbox() {
+  if(document.hidden || !access?.enabled || !access.scopes.length || busy) return;
+  const previous=threads.find(t=>t.id===selected)?.updated_at;
+  await refreshThreads();
+  const current=threads.find(t=>t.id===selected)?.updated_at;
+  if(selected && current && previous!==current) await openThread(selected);
+}
+setInterval(()=>refreshInbox().catch(()=>{}),15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshInbox().catch(()=>{});});
