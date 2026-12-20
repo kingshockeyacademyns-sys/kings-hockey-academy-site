@@ -143,12 +143,16 @@
 .rink-surface[data-orientation="vertical"][data-rink-view="zone"] { width:min(100%, 870px, 91.5vh); }
 .rink-toolbar [hidden] { display:none; }
 .practice-print-sheet { display:none; }
-.practice-print-options { width:min(92vw,460px); padding:24px; border:1px solid #c4b79e; background:#f8f5ee; color:#25221b; }
+.practice-print-options { width:min(92vw,460px); max-height:90vh; overflow:auto; padding:24px; border:1px solid #c4b79e; background:#f8f5ee; color:#25221b; }
 .practice-print-options::backdrop { background:#15120c88; }
 .practice-print-options label { display:grid; gap:6px; margin:12px 0; font-weight:600; }
 .practice-print-options [hidden] { display:none !important; }
 .practice-print-options select { width:100%; padding:9px; }
 .practice-print-options h2 { margin:0; }
+.print-layout-help { font-size:13px; color:#625742; }
+.print-layout-preview { margin:12px 0; }
+.print-layout-preview small { display:block; margin-bottom:5px; color:#625742; }
+.print-layout-preview svg { display:block; width:100%; height:auto; }
 /* Override the shared admin action button styles for the rink tools. */
 .admin-page main.practice-workspace .rink-tools button[data-tool]:not(.button):not(.admin-logout),
 .admin-page main.practice-workspace .net-directions button[data-net-direction]:not(.button):not(.admin-logout) {

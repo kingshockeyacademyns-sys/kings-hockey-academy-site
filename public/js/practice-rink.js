@@ -62,16 +62,16 @@ export function composeRink(layout,entries,existing=null) {
   if(flexible) result.zoneRects=layout.map(([,x,y,width,height])=>({x,y,width,height}));
   let number=nextDrillNumber(existing);
   for(const entry of [...entries].sort((a,b)=>a.slot-b.slot)) {
-    const slot=rinkLayouts[layout]?.[entry.slot];if(!slot||!entry.diagram)continue;
+    const slot=flexible?layout[entry.slot]:rinkLayouts[layout]?.[entry.slot];if(!slot||!entry.diagram)continue;
     const source=normalize(entry.diagram);
     let [,tx,ty,tw,th]=slot;
     let b=flexible?flexibleSourceBounds(source):viewBounds(source);
-    if(slot[5]==='centerHalf'&&source.surface==='center') b={x:355,y:ty,width:290,height:250};
+    if(!flexible&&slot[5]==='centerHalf'&&source.surface==='center') b={x:355,y:ty,width:290,height:250};
     if(layout==='five'&&slot[5]==='center'&&source.surface==='center') b={x:355,y:0,width:290,height:500};
     let flipX=!!entry.flipX,flipY=!!entry.flipY;
     // Keep the rink markings and every object in the same coordinate system.
     // A quarter includes some neutral ice beyond the blue line.
-    if(slot[5]==='zoneHalf'&&['quarter','zoneHalf'].includes(source.surface)) {
+    if(!flexible&&slot[5]==='zoneHalf'&&['quarter','zoneHalf'].includes(source.surface)) {
       const destinationRight=tx!==0;
       const sourceRight=source.surface==='quarter'?b.x>=500:source.side==='right';
       flipX=flipX!==(sourceRight!==destinationRight);
@@ -83,8 +83,8 @@ export function composeRink(layout,entries,existing=null) {
       flipY=flipY!==((b.y>=250)!==(ty>=250));
     }
     if(!flexible&&!slot[5]&&source.surface==='half'&&tw===500&&th===500) flipX=flipX!==((b.x>=500)!==(tx>=500));
-    if(slot[5]==='centerHalf'&&source.surface==='centerHalf') flipY=flipY!==((b.y>=250)!==(ty>=250));
-    if(slot[5]==='zone'&&source.surface==='zone') flipX=flipX!==((source.side==='right')!==(tx!==0));
+    if(!flexible&&slot[5]==='centerHalf'&&source.surface==='centerHalf') flipY=flipY!==((b.y>=250)!==(ty>=250));
+    if(!flexible&&slot[5]==='zone'&&source.surface==='zone') flipX=flipX!==((source.side==='right')!==(tx!==0));
     const scale=Math.min(tw/b.width,th/b.height),left=tx+(tw-b.width*scale)/2,top=ty+(th-b.height*scale)/2;
     const mapX=x=>left+(flipX?b.x+b.width-x:x-b.x)*scale;
     const mapY=y=>top+(flipY?b.y+b.height-y:y-b.y)*scale;

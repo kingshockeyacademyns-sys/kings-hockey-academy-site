@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=39';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=40';
 import { arrangeRink, orientPlacement } from './practice-layout.js?v=2';
 
 const kind = document.body.dataset.practiceTool;
@@ -430,18 +430,78 @@ async function saveDraft(asCopy) {
   } catch(e) {message(e?.code==='40001'?'This item changed. Reload before saving again.':'Could not save. Check the details and try again.',true);}
   finally {saving=false;}
 }
+function printArrangement(batch,zone) {
+  const layouts={
+    '3':[['Left end',0,0,355,500],['Center',355,0,290,500],['Right end',645,0,355,500]],
+    '4':rinkLayouts.quarters,'5':rinkLayouts.five,'6':rinkLayouts.six,
+    lanes:[['Top lane',0,0,1000,500/3],['Middle lane',0,500/3,1000,500/3],['Bottom lane',0,1000/3,1000,500/3]]
+  };
+  const layout=layouts[zone];
+  if(!layout) {
+    const keyed=batch.map((s,i)=>({...s,planKey:s.planKey||'print-'+i}));
+    const placements=arrangeRink(keyed,flexibleSourceBounds);
+    return planStationGroup({layout:'auto',placements},keyed);
+  }
+  const free=new Set(layout.map((_,i)=>i)),members=[];
+  for(const item of batch) {
+    const b=flexibleSourceBounds(item.diagram),cx=b.x+b.width/2,cy=b.y+b.height/2;
+    const rank=[...free].map(slot=>{
+      const [,x,y,w,h]=layout[slot];
+      const direct=((cx-x-w/2)/1000)**2+((cy-y-h/2)/500)**2;
+      const mirrored=((1000-cx-x-w/2)/1000)**2+((cy-y-h/2)/500)**2+.025;
+      const aspect=Math.log((w/h)/(b.width/b.height));
+      return {slot,score:Math.min(direct,mirrored)+.15*aspect*aspect};
+    }).sort((a,b)=>a.score-b.score);
+    const slot=rank[0].slot,[,x,y,width,height]=layout[slot];
+    const p=orientPlacement(item,{x,y,width,height},flexibleSourceBounds);
+    members.push({...p,slot,item});free.delete(slot);
+  }
+  members.sort((a,b)=>a.slot-b.slot);
+  return {members,diagram:composeRink(layout,members.map(p=>({slot:p.slot,diagram:p.item.diagram,flipX:p.flipX,flipY:p.flipY})))};
+}
 function printItem(name,content,type) {
   const dialog=document.createElement('dialog');
   dialog.className='practice-print-options';
+  const isPlan=type==='plan';
   dialog.innerHTML='<form><h2>Print layout</h2><p>Choose a Kings print sheet for your '+(type==='drill'?'drill':'practice plan')+'.</p>'+
-    '<label>Sheet format<select name="format"><option value="detailed">Full detail · one drill per page</option><option value="two">Compact · two drills per page</option><option value="three">Compact · three drills per page</option><option value="stations">Rink and station notes</option></select></label>'+
-    '<label data-zone-options hidden>Rink divisions<select name="zones"><option value="3">Three zones</option><option value="4" selected>Four zones</option><option value="5">Five zones</option><option value="6">Six zones</option><option value="lanes">Three lanes</option></select></label>'+
+    '<label>Sheet format<select name="format">'+(isPlan?'<option value="stations">Rink and station notes</option>':'')+'<option value="detailed">Full detail · one drill per page</option><option value="two">Compact · two drills per page</option><option value="three">Compact · three drills per page</option>'+(isPlan?'':'<option value="stations">Rink and station notes</option>')+'</select></label>'+
+    '<label data-zone-options '+(isPlan?'':'hidden')+'>Rink layout<select name="zones">'+
+      (isPlan?'<option value="saved">Follow saved practice layout</option><option value="auto">Automatically arrange separate drills</option>':'')+
+      '<option value="3">Three zones</option><option value="4" '+(isPlan?'':'selected')+'>Four zones</option><option value="5">Five zones</option><option value="6">Six zones</option><option value="lanes">Three lanes</option></select></label>'+
+    (isPlan?'<p class="print-layout-help" data-layout-help></p><div class="print-layout-preview" data-layout-preview hidden></div>':'')+
     '<label class="practice-template-check"><input type="checkbox" name="writing" checked> Include space for handwritten notes</label>'+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Print / PDF</button><button type="button" data-cancel>Cancel</button></div></form>';
   document.body.appendChild(dialog);
   const form=dialog.querySelector('form'),zoneOptions=dialog.querySelector('[data-zone-options]');
-  if(type==='plan'&&content.stationGroups?.length) {form.elements.format.value='stations';zoneOptions.hidden=false;}
-  form.elements.format.onchange=()=>{zoneOptions.hidden=form.elements.format.value!=='stations';};
+  const updateLayout=()=>{
+    zoneOptions.hidden=form.elements.format.value!=='stations';
+    const help=dialog.querySelector('[data-layout-help]');
+    if(help) {
+      help.hidden=zoneOptions.hidden;
+      help.textContent=form.elements.zones.value==='saved'?'Combined blocks use their saved positions. Separate drills print individually.':
+        'Saved combined blocks keep their positions. This setting applies to separate drills.';
+    }
+    const preview=dialog.querySelector('[data-layout-preview]');
+    if(preview) {
+      preview.hidden=zoneOptions.hidden;preview.innerHTML='';
+      const slots=content.slots||[],first=slots[0];
+      if(!preview.hidden&&first) {
+        const group=(content.stationGroups||[]).find(g=>groupKeys(g).includes(first.planKey));
+        const zone=form.elements.zones.value;
+        let diagram=group?planStationGroup(group,slots)?.diagram:first.diagram;
+        if(!group&&zone!=='saved'&&first.diagram&&first.diagram.surface!=='full') {
+          const limit=({'3':3,'4':4,'5':5,'6':6,lanes:3})[zone]||6,batch=[];
+          for(const s of slots) {
+            if(batch.length>=limit||!s.diagram||s.diagram.surface==='full'||(content.stationGroups||[]).some(g=>groupKeys(g).includes(s.planKey)))break;
+            batch.push(s);
+          }
+          if(batch.length)diagram=printArrangement(batch,zone)?.diagram;
+        }
+        if(diagram)preview.innerHTML='<small>First sheet preview</small>'+rinkSvg(diagram);
+      }
+    }
+  };
+  form.elements.format.onchange=updateLayout;form.elements.zones.onchange=updateLayout;updateLayout();
   dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.onsubmit=e=>{
@@ -498,7 +558,7 @@ async function renderPrintItem(name,content,type,options) {
     }).join('')+'</div>';
   };
   const article=(s,i)=>{
-    const station=options.format==='stations';
+    const station=options.format==='stations'&&type==='drill';
     const compact=options.format==='two'||options.format==='three';
     const count=options.zones==='lanes'?3:Number(options.zones);
     const fits=value=>{const parts=splitStations(value);return parts&&[...parts.keys()].every(n=>n>=1&&n<=count);};
@@ -514,69 +574,27 @@ async function renderPrintItem(name,content,type,options) {
   const perPage=options.format==='two'?2:options.format==='three'?3:1;
   const pages=[];
   if(type==='plan'&&options.format==='stations') {
-    const count=options.zones==='lanes'?3:Number(options.zones);
-    const layout=options.zones==='6'?'six':options.zones==='5'?'five':options.zones==='4'?'quarters':options.zones==='3'?'thirds':null;
-    const compatible=(d,slot)=>{
-      if(!d||!layout)return false;
-      if(layout==='six') return [2,3].includes(slot)?d.surface==='centerHalf':['quarter','zoneHalf'].includes(d.surface);
-      if(layout==='five') return slot===2?d.surface==='center':['quarter','zoneHalf'].includes(d.surface);
-      if(layout==='quarters') return d.surface==='quarter';
-      return slot===1?d.surface==='center':d.surface==='zone';
-    };
-    const preference=(d)=>{
-      if(d?.surface==='quarter') {
-        const q=d.quarter||'top-left';
-        if(layout==='six') return ({'top-left':0,'bottom-left':1,'top-right':4,'bottom-right':5})[q];
-        if(layout==='five') return ({'top-left':0,'bottom-left':1,'top-right':3,'bottom-right':4})[q];
-        return ({'top-left':0,'top-right':1,'bottom-left':2,'bottom-right':3})[q];
-      }
-      if(d?.surface==='centerHalf')return d.part==='bottom'?3:2;
-      if(d?.surface==='zoneHalf')return (d.side==='right'?(layout==='five'?3:4):0)+(d.part==='bottom'?1:0);
-      if(d?.surface==='zone')return d.side==='right'?2:0;
-      if(d?.surface==='center')return layout==='five'?2:1;
-      return undefined;
-    };
-    const stationGrid=(assigned)=>'<div class="print-stations">'+Array.from({length:count},(_,slot)=>{
-      const a=assigned[slot],s=a?.item;
-      return '<section><h3>Station '+(slot+1)+(s?' · '+esc(s.title):'')+'</h3>'+
-        (s?'<p class="print-kicker">'+esc(s.range||'')+' · '+esc(s.minutes)+' min</p>':'')+
-        (s&&!a.placed?diagram(s.diagram):'')+
-        (s?notes('Setup',s.setup)+notes('Coaching points',s.description)+notes('Practice notes',s.notes):'')+
+    const stationGrid=members=>'<div class="print-stations">'+members.map((m,n)=>{
+      const s=m.item;
+      return '<section><h3>Station '+(n+1)+' · '+esc(s.title)+'</h3>'+
+        '<p class="print-kicker">'+esc(s.range||'')+' · '+esc(s.minutes)+' min</p>'+
+        notes('Setup',s.setup)+notes('Coaching points',s.description)+notes('Practice notes',s.notes)+
         (options.writing?ruled():'')+'</section>';
     }).join('')+'</div>';
     for(let i=0;i<items.length;) {
       const first=items[i],d=first.diagram;
       if(first.groupLayout) {
-        const zone=({six:'6',five:'5',quarters:'4',thirds:'3'})[first.groupLayout];
         pages.push('<article class="print-drill"><p class="print-kicker">Combined station block · '+esc(first.minutes)+' min</p><h2>'+esc(first.title)+'</h2>'+
-          diagram(d,zone)+'<div class="print-stations">'+first.members.map((m,n)=>
-            '<section><h3>Station '+(n+1)+' · '+esc(m.item.title)+'</h3>'+
-            notes('Setup',m.item.setup)+notes('Coaching points',m.item.description)+notes('Practice notes',m.item.notes)+
-            (options.writing?ruled():'')+'</section>').join('')+'</div></article>');
+          diagram(d)+stationGrid(first.members)+'</article>');
         i++;continue;
       }
-      // A saved full-rink combination already has its own station positions.
-      if(d?.surface==='full'&&((d.shapes||[]).some(o=>o.type==='slotLabel')||splitStations(first.description)||splitStations(first.setup))) {
+      if(options.zones==='saved'||d?.surface==='full'||!d) {
         pages.push(article(first,i));i++;continue;
       }
-      if(d?.surface==='full') {
-        const assigned=[{item:first,placed:true}];
-        pages.push(diagram(d,options.zones)+stationGrid(assigned));i++;continue;
-      }
-      const batch=[];
-      while(i<items.length&&batch.length<count&&!items[i].groupLayout&&items[i].diagram?.surface!=='full') batch.push(items[i++]);
-      const assigned=Array(count).fill(null),remaining=[];
-      for(const item of batch) {
-        const preferred=preference(item.diagram);
-        const slots=Array.from({length:count},(_,n)=>n).filter(n=>!assigned[n]&&compatible(item.diagram,n));
-        const slot=slots.includes(preferred)?preferred:slots[0];
-        if(slot===undefined)remaining.push(item);else assigned[slot]={item,placed:true};
-      }
-      for(const item of remaining) assigned[assigned.findIndex(a=>!a)]={item,placed:false};
-      const entries=assigned.flatMap((a,slot)=>a?.placed?[{slot,diagram:a.item.diagram}]:[]);
-      const combined=entries.length?composeRink(layout,entries):{surface:'full',shapes:[]};
-      combined.shapes=combined.shapes.filter(o=>o.type!=='slotLabel');
-      pages.push(diagram(combined,options.zones)+stationGrid(assigned));
+      const capacity=({'3':3,'4':4,'5':5,'6':6,lanes:3})[options.zones]||6,batch=[];
+      while(i<items.length&&batch.length<capacity&&!items[i].groupLayout&&items[i].diagram&&items[i].diagram.surface!=='full') batch.push(items[i++]);
+      const combined=printArrangement(batch,options.zones);
+      pages.push('<article class="print-drill">'+diagram(combined.diagram)+stationGrid(combined.members)+'</article>');
     }
     if(!pages.length)pages.push('');
     if(content.notes)pages[pages.length-1]+=notes('Practice notes',content.notes);
