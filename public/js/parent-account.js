@@ -24,6 +24,9 @@ passwordChangeForm.innerHTML = `
 `;
 if (parentProfileForm) parentProfileForm.insertAdjacentElement('afterend', passwordChangeForm);
 const parentProfileSummary = document.querySelector('[data-parent-profile-summary]');
+const familyDeletion = document.querySelector('[data-family-deletion]');
+const familyDeleteForm = document.querySelector('[data-family-delete-form]');
+const familyDeleteStatus = document.querySelector('[data-family-delete-status]');
 const registrationsList = document.querySelector('[data-parent-registrations]');
 const myTeamsList = document.querySelector('[data-parent-my-teams]');
 const myTeamsSection = document.querySelector('[data-parent-my-teams-section]');
@@ -800,6 +803,7 @@ async function syncSessionState(session) {
   authArea.hidden = Boolean(session) || guestInviteNoticeActive;
   accountArea.hidden = !session;
   if (!session) {
+    if (familyDeletion) familyDeletion.hidden = true;
     document.querySelector('[data-parent-email]').textContent = '';
     if (rolePasswordSetup) rolePasswordSetup.hidden = true;
     if (teamViewLink) teamViewLink.hidden = true;
@@ -824,6 +828,9 @@ async function syncSessionState(session) {
   const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
   const isFamily = verifiedAccess.has_family_access === true;
   const isMasterAdmin = verifiedAccess.is_master_admin === true;
+  if (familyDeletion) familyDeletion.hidden = !isFamily || verifiedAccess.is_admin === true || isMasterAdmin
+    || (Array.isArray(verifiedAccess.admin_permissions) && verifiedAccess.admin_permissions.length > 0)
+    || (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length > 0);
 
   if (!accessError && isMasterAdmin) {
     window.location.replace('admin-dashboard.html');
@@ -1181,6 +1188,55 @@ document.querySelector('[data-parent-signout]')?.addEventListener('click', async
   showMessage('You have been signed out.', 'success');
 });
 
+familyDeleteForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!client || !familyDeleteStatus) return;
+  const values = new FormData(familyDeleteForm);
+  if (String(values.get('confirmation')).trim() !== 'DELETE') {
+    familyDeleteStatus.textContent = 'Type DELETE to confirm.';
+    return;
+  }
+  if (!window.confirm('Permanently delete your family account and saved player profiles? This cannot be undone.')) return;
+  const button = familyDeleteForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  familyDeleteStatus.textContent = 'Checking your account…';
+  let verification;
+  try {
+    const { data: current, error: currentError } = await client.auth.getUser();
+    if (currentError || !current.user?.email) throw new Error('Please sign in again.');
+    // Verify the password in a separate, non-persistent session.
+    verification = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const { data: verified, error: verifyError } = await verification.auth.signInWithPassword({
+      email: current.user.email, password: String(values.get('password'))
+    });
+    if (verifyError || !verified.session || verified.user?.id !== current.user.id)
+      throw new Error('Your password could not be verified. Please try again.');
+    const { data, error } = await verification.functions.invoke('delete-family-account', {
+      headers: { Authorization: 'Bearer ' + verified.session.access_token }, body: {}
+    });
+    if (error) {
+      let detail;
+      try { detail = await error.context?.json(); } catch { /* Use the fallback message. */ }
+      throw new Error(detail?.error || 'Account deletion is unavailable right now. Please contact the academy.');
+    }
+    if (!data?.ok) throw new Error('Account deletion could not be confirmed. Please contact the academy.');
+    familyDeleteForm.reset();
+    try { await client.auth.signOut({ scope: 'local' }); } catch { /* Continue to the signed-out page. */ }
+    window.location.replace('parent-account.html?account-deleted=1');
+  } catch (error) {
+    familyDeleteForm.elements.password.value = '';
+    familyDeleteStatus.textContent = error.message || 'Account deletion could not be completed.';
+  } finally {
+    button.disabled = false;
+    if (verification) {
+      try { await verification.auth.signOut({ scope: 'local' }); } catch { /* The session may already be deleted. */ }
+      verification.auth.stopAutoRefresh();
+    }
+  }
+});
+
 parentProfileForm?.addEventListener('submit', saveParentProfile);
 parentProfileSummary?.addEventListener('click', event => {
   if (!event.target.closest('[data-parent-profile-edit]')) return;
@@ -1256,5 +1312,9 @@ if (!client) {
 if (authQueryParams.get('password-reset') === 'success') {
   showAuthMode('signin');
   showMessage('Your password has been reset. Sign in with your new password.', 'success');
+}
+if (authQueryParams.get('account-deleted') === '1') {
+  showAuthMode('signin');
+  showMessage('Your family account has been deleted.', 'success');
 }
 prepareGuestRegistrationAccount();

@@ -211,3 +211,12 @@ body:has([data-parent-area]:not([hidden]) [data-parent-account-content]:not([hid
   .family-page-note { padding:10px 12px; font-size:12px; }
   .family-account-hub .parent-saved-players { margin-top:18px; padding-top:14px; }
 }
+
+.family-account-deletion {
+  margin-top:24px; padding:16px; border:1px solid #d8b9ae; background:#faf4ee;
+}
+.family-account-deletion[hidden] { display:none!important; }
+.family-account-deletion summary { cursor:pointer; color:#842d20; font-weight:700; }
+.family-account-deletion p { font-size:13px; line-height:1.6; color:#604c43; }
+.family-account-deletion a, .family-account-deletion [role="status"] { color:#842d20; }
+.family-account-deletion .parent-delete-button { justify-self:start; font-size:12px; }

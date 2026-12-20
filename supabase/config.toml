@@ -19,3 +19,6 @@ verify_jwt = false
 
 [functions.manage-admin-accounts]
 verify_jwt = false
+
+[functions.delete-family-account]
+verify_jwt = true
