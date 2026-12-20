@@ -44,11 +44,18 @@ export async function paginatePracticePrint(blocks,header,footer) {
     await Promise.all([...page.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
     const pages=[];
     for(const block of blocks) {
-      let cards=[],pending=[...block.cards];
-      const flush=()=>{if(cards.length){pages.push({block,cards});cards=[];}};
+      let cards=[],pending=[...block.cards],current=block,firstPage=null;
+      const flush=()=>{
+        if(!cards.length)return;
+        pages.push({block:current,cards});cards=[];
+        if(firstPage===null) {
+          firstPage=pages.length;
+          current={...block,diagram:'',meta:[block.meta,block.diagram?'Notes continued · Rink on page '+firstPage:'Notes continued'].filter(Boolean).join(' · ')};
+        }
+      };
       while(pending.length) {
         const card=pending[0];
-        if(fits(block,[...cards,card])) {cards.push(card);pending.shift();continue;}
+        if(fits(current,[...cards,card])) {cards.push(card);pending.shift();continue;}
         if(cards.length) {flush();continue;}
         // A single station can be longer than a page. Split its text while
         // keeping its heading and the rink visible on every continuation.
@@ -56,7 +63,7 @@ export async function paginatePracticePrint(blocks,header,footer) {
         let low=1,high=length,best=0;
         while(low<=high) {
           const mid=Math.floor((low+high)/2),[part]=splitCard(card,mid);
-          if(fits(block,[part])) {best=mid;low=mid+1;}else high=mid-1;
+          if(fits(current,[part])) {best=mid;low=mid+1;}else high=mid-1;
         }
         if(!best) { // Defensive fallback for an unusually large heading.
           cards.push(card);pending.shift();flush();continue;

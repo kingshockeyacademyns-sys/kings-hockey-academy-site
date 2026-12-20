@@ -4,7 +4,7 @@ import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlace
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 import { openBlankSheets } from './blank-practice-sheets.js?v=1';
 import { stationTiming, stationRounds, stationDuration, practiceTimeline } from './practice-timing.js?v=1';
-import { paginatePracticePrint } from './practice-print-pages.js?v=1';
+import { paginatePracticePrint } from './practice-print-pages.js?v=2';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
