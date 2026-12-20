@@ -12,7 +12,7 @@ const near=(a,b)=>Math.abs(a-b)<0.01;
 export function stationCandidates(item,boundsFor) {
   const b=boundsFor(item.diagram),surface=item.diagram.surface;
   const flipX=['zone','zoneHalf','quarter','half','endCenterHalf'].includes(surface);
-  const flipY=['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(surface);
+  const flipY=['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(surface)||b.height<500;
   const candidates=[];
   for(const xFlip of (flipX?[false,true]:[false])) for(const yFlip of (flipY?[false,true]:[false])) {
     const rect={x:xFlip?1000-b.x-b.width:b.x,y:yFlip?500-b.y-b.height:b.y,width:b.width,height:b.height};
@@ -46,22 +46,59 @@ function fitStations(items,boundsFor) {
   return items.map(item=>placed.find(p=>p.key===item.planKey));
 }
 export function arrangeStationSheets(items,boundsFor) {
-  const sheets=[];
-  for(const item of items) {
-    let placed=false;
-    for(const sheet of sheets) {
-      if(sheet.items.length>=STATIONS_PER_RINK)continue;
-      const expanded=fitStations([...sheet.items,item],boundsFor);
-      if(!expanded)continue;
-      sheet.items.push(item);sheet.placements=expanded;placed=true;break;
+  const rawBounds=boundsFor,boundsCache=new WeakMap();
+  boundsFor=diagram=>{
+    if(!boundsCache.has(diagram))boundsCache.set(diagram,rawBounds(diagram));
+    return boundsCache.get(diagram);
+  };
+  const index=new Map(items.map((item,i)=>[item.planKey,i])),cache=new Map();
+  const ordered=group=>[...group].sort((a,b)=>index.get(a.planKey)-index.get(b.planKey));
+  function fit(group) {
+    if(group.length>STATIONS_PER_RINK)return null;
+    const sorted=ordered(group),key=sorted.map(s=>index.get(s.planKey)).join(',');
+    if(!cache.has(key))cache.set(key,fitStations(sorted,boundsFor));
+    return cache.get(key);
+  }
+  function pack(order) {
+    const sheets=[];
+    for(const item of order) {
+      const sheet=sheets.find(s=>fit([...s,item]));
+      if(sheet)sheet.push(item);else sheets.push([item]);
     }
-    if(!placed) {
-      const placements=fitStations([item],boundsFor);
-      if(!placements)throw new Error('This drill cannot be placed on the rink.');
-      sheets.push({items:[item],placements});
+    return sheets;
+  }
+  const score=sheets=>[sheets.length,sheets.filter(s=>s.length===1).length,
+    sheets.reduce((n,s)=>n+s.length*s.length,0)];
+  function better(a,b) {
+    const x=score(a),y=score(b);
+    return x[0]!==y[0]?x[0]<y[0]:x[1]!==y[1]?x[1]<y[1]:x[2]<y[2];
+  }
+  const constrained=(a,b)=>stationCandidates(a,boundsFor).length-stationCandidates(b,boundsFor).length||
+    boundsFor(b.diagram).width*boundsFor(b.diagram).height-boundsFor(a.diagram).width*boundsFor(a.diagram).height||
+    index.get(a.planKey)-index.get(b.planKey);
+  const orders=[items,[...items].reverse(),[...items].sort(constrained),
+    [...items].sort((a,b)=>boundsFor(b.diagram).width*boundsFor(b.diagram).height-boundsFor(a.diagram).width*boundsFor(a.diagram).height)];
+  let sheets=pack(orders[0]);
+  for(const order of orders.slice(1)) {const candidate=pack(order);if(better(candidate,sheets))sheets=candidate;}
+  // Repartition pairs containing a single drill. This can move an earlier
+  // station to another sheet when the first pass left compatible space unused.
+  let improved=true;
+  while(improved) {
+    improved=false;
+    outer:for(let i=0;i<sheets.length;i++)for(let j=i+1;j<sheets.length;j++) {
+      if(sheets[i].length!==1&&sheets[j].length!==1)continue;
+      const union=ordered([...sheets[i],...sheets[j]]);
+      for(let mask=1;mask<(1<<union.length);mask++) {
+        if(!(mask&1))continue;
+        const a=union.filter((_,k)=>mask&(1<<k)),b=union.filter((_,k)=>!(mask&(1<<k)));
+        if(!fit(a)||(b.length&&!fit(b)))continue;
+        const next=sheets.filter((_,k)=>k!==i&&k!==j).concat([a],b.length?[b]:[]);
+        if(better(next,sheets)) {sheets=next;improved=true;break outer;}
+      }
     }
   }
-  return sheets.flatMap((sheet,index)=>sheet.placements.map(p=>({...p,sheet:index})));
+  sheets.sort((a,b)=>index.get(ordered(a)[0].planKey)-index.get(ordered(b)[0].planKey));
+  return sheets.flatMap((sheet,i)=>(fit(sheet)||[]).map(p=>({...p,sheet:i})));
 }
 
 // Suggest a non-overlapping rectangular station for every timeline drill.

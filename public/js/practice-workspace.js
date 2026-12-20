@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=42';
-import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlacement } from './practice-layout.js?v=4';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=43';
+import { arrangeStationSheets, stationCandidates, STATIONS_PER_RINK, orientPlacement } from './practice-layout.js?v=5';
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 
 const kind = document.body.dataset.practiceTool;
@@ -53,7 +53,7 @@ function stationCompatible(diagram,layout,slot) {
 }
 function stationSheetPlacements(placements,slots,version) {
   const valid=placements.filter(p=>slots.some(s=>s.planKey===p.key&&s.diagram));
-  if(version!==2)return arrangeStationSheets(valid.map(p=>slots.find(s=>s.planKey===p.key)),flexibleSourceBounds);
+  if(version!==3)return arrangeStationSheets(valid.map(p=>slots.find(s=>s.planKey===p.key)),flexibleSourceBounds);
   const counts=new Map();
   for(const p of valid) counts.set(p.sheet??0,(counts.get(p.sheet??0)||0)+1);
   if([...counts.values()].some(n=>n>STATIONS_PER_RINK)) {
@@ -464,7 +464,7 @@ function openPlanComposer(index=null) {
     '<button type="button" class="dashboard-refresh" data-apply-group>Save station block</button>';
   const adjust=panel.querySelector('[data-auto-adjust]');
   function preview() {
-    const combined=planStationGroup({layout:'auto',layoutVersion:2,placements},draft.slots);
+    const combined=planStationGroup({layout:'auto',layoutVersion:3,placements},draft.slots);
     panel.querySelector('[data-auto-preview]').innerHTML=combined?combined.pages.map((page,n)=>
       '<div class="practice-rink-sheet">'+(combined.pages.length>1?'<p class="dashboard-kicker">Rink diagram '+(n+1)+' / '+combined.pages.length+' · Stations '+page.members[0].number+'–'+page.members.at(-1).number+'</p>':'')+
       rinkSvg(page.diagram)+'</div>').join(''):'';
@@ -512,7 +512,7 @@ function openPlanComposer(index=null) {
   panel.querySelector('[data-auto-reset]').onclick=arrange;
   panel.querySelector('[data-close-group]').onclick=()=>{panel.hidden=true;};
   panel.querySelector('[data-apply-group]').onclick=()=>{
-    const group={title:panel.querySelector('[data-group-title]').value.trim()||'Station block',layout:'auto',layoutVersion:2,placements};
+    const group={title:panel.querySelector('[data-group-title]').value.trim()||'Station block',layout:'auto',layoutVersion:3,placements};
     if(index===null)draft.stationGroups.push(group);else draft.stationGroups[index]=group;
     dirty=true;panel.hidden=true;renderPlanGroups();message('Station block added to the practice draft. Save the practice to keep it.');
   };
@@ -651,7 +651,7 @@ function printArrangement(batch,zone) {
   if(!layout) {
     const keyed=batch.map((s,i)=>({...s,planKey:s.planKey||'print-'+i}));
     const placements=arrangeStationSheets(keyed,flexibleSourceBounds);
-    return planStationGroup({layout:'auto',layoutVersion:2,placements},keyed);
+    return planStationGroup({layout:'auto',layoutVersion:3,placements},keyed);
   }
   const free=new Set(layout.map((_,i)=>i)),members=[];
   for(const item of batch) {

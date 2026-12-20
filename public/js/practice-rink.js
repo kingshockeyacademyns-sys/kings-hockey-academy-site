@@ -22,6 +22,35 @@ function viewBounds(d) {
 // possible, expanding it to retain any drawings made outside the blue lines.
 export function flexibleSourceBounds(input) {
   const d=normalize(input),base=viewBounds(d);
+  // A drill drawn in a quarter or half may use only the end zone. Reduce
+  // its reserved space when every visible object fits inside that zone.
+  if(['quarter','half','endCenterHalf','zone'].includes(d.surface)) {
+    const shapes=d.shapes.filter(o=>o.type!=='slotLabel');
+    if(shapes.length) {
+      const extents=shapes.map(o=>{
+        const scale=Math.abs(Number(o.scale)||1),angle=(Number(o.rotation)||0)*Math.PI/180;
+        const points=[[0,0],...(o.points||[])].map(([x,y])=>{
+          const px=x*scale*(o.flipped?-1:1),py=y*scale;
+          return [Number(o.x)+px*Math.cos(angle)-py*Math.sin(angle),Number(o.y)+px*Math.sin(angle)+py*Math.cos(angle)];
+        });
+        let pad=(o.points?.length?18:o.type==='puck'?4:o.type==='cone'?13:
+          symbolsFor[o.type]?12:o.type==='net'?18:36)*scale;
+        if(o.type==='text')pad=Math.max(pad,(String(o.text||'Note').length*8+8)*(Number(o.labelScale)||1)*scale);
+        if(['borderH','borderV'].includes(o.type))pad=Math.max(pad,(Number(o.length)||64)*scale/2+10*scale);
+        return {left:Math.max(base.x,Math.min(...points.map(p=>p[0]))-pad),
+          right:Math.min(base.x+base.width,Math.max(...points.map(p=>p[0]))+pad),
+          top:Math.max(base.y,Math.min(...points.map(p=>p[1]))-pad),
+          bottom:Math.min(base.y+base.height,Math.max(...points.map(p=>p[1]))+pad)};
+      });
+      const candidates=[];
+      for(const x of [0,645])for(const [y,height] of [[0,250],[250,250],[0,500]]) {
+        const r={x,y,width:355,height};
+        if(r.x>=base.x&&r.y>=base.y&&r.x+r.width<=base.x+base.width&&r.y+r.height<=base.y+base.height&&
+          extents.every(e=>e.left>=r.x&&e.right<=r.x+r.width&&e.top>=r.y&&e.bottom<=r.y+r.height))candidates.push(r);
+      }
+      if(candidates.length)return candidates.sort((a,b)=>a.width*a.height-b.width*b.height)[0];
+    }
+  }
   if(d.surface!=='center')return base;
   let left=355,right=645;
   for(const o of d.shapes) {
