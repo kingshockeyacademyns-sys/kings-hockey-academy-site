@@ -19,6 +19,8 @@ function viewBounds(d) {
 }
 export const rinkLayouts={
   thirds:[['Left end',0,0,355,500,'zone'],['Center ice',250,0,500,500,'center'],['Right end',645,0,355,500,'zone']],
+  five:[['Left end · top',0,0,355,250,'zoneHalf'],['Left end · bottom',0,250,355,250,'zoneHalf'],
+    ['Center ice',355,0,290,500,'center'],['Right end · top',645,0,355,250,'zoneHalf'],['Right end · bottom',645,250,355,250,'zoneHalf']],
   six:[['Left end · top',0,0,355,250,'zoneHalf'],['Left end · bottom',0,250,355,250,'zoneHalf'],
     ['Center ice · top',355,0,290,250,'centerHalf'],['Center ice · bottom',355,250,290,250,'centerHalf'],
     ['Right end · top',645,0,355,250,'zoneHalf'],['Right end · bottom',645,250,355,250,'zoneHalf']],
@@ -43,6 +45,7 @@ export function composeRink(layout,entries,existing=null) {
     let [,tx,ty,tw,th]=slot;
     let b=viewBounds(source);
     if(slot[5]==='centerHalf'&&source.surface==='center') b={x:355,y:ty,width:290,height:250};
+    if(layout==='five'&&slot[5]==='center'&&source.surface==='center') b={x:355,y:0,width:290,height:500};
     let flipX=!!entry.flipX,flipY=!!entry.flipY;
     // Keep the rink markings and every object in the same coordinate system.
     // A quarter includes some neutral ice beyond the blue line.
@@ -332,10 +335,12 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
 }
 export function printRinkZones(input,zones) {
   const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
-  const xs=zones==='6'?[.355,.645]:zones==='3'?[.355,.645]:zones==='4'?[.5]:[];
+  const xs=zones==='6'||zones==='5'?[.355,.645]:zones==='3'?[.355,.645]:zones==='4'?[.5]:[];
   const ys=zones==='6'||zones==='4'?[.5]:zones==='lanes'?[1/3,2/3]:[];
-  const path=[...xs.map(f=>'M'+(x+w*f)+' '+y+'v'+h),...ys.map(f=>'M'+x+' '+(y+h*f)+'h'+w)].join(' ');
-  const positions=zones==='6'?[[.1775,.07],[.1775,.93],[.5,.07],[.5,.93],[.8225,.07],[.8225,.93]]:
+  const path=[...xs.map(f=>'M'+(x+w*f)+' '+y+'v'+h),...ys.map(f=>'M'+x+' '+(y+h*f)+'h'+w),
+    ...(zones==='5'?['M'+x+' '+(y+h*.5)+'h'+w*.355,'M'+(x+w*.645)+' '+(y+h*.5)+'h'+w*.355]:[])].join(' ');
+  const positions=zones==='5'?[[.1775,.07],[.1775,.93],[.5,.07],[.8225,.07],[.8225,.93]]:
+    zones==='6'?[[.1775,.07],[.1775,.93],[.5,.07],[.5,.93],[.8225,.07],[.8225,.93]]:
     zones==='4'?[[.25,.07],[.75,.07],[.25,.93],[.75,.93]]:
     zones==='lanes'?[[.08,1/6],[.08,.5],[.08,5/6]]:[[.1775,.07],[.5,.07],[.8225,.07]];
   const labels=d.shapes.some(s=>s.type==='slotLabel')?'':positions.map(([fx,fy],i)=>

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=35';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, nextDrillNumber, printRinkZones } from './practice-rink.js?v=36';
 
 const kind = document.body.dataset.practiceTool;
 const root = document.querySelector('[data-practice-workspace]');
@@ -12,7 +12,7 @@ const clone = v => structuredClone(v);
 const ages = ['All ages','U9','U11','U13','U15','U18'];
 const teams = ['Academy / unassigned','Nova Scotia Kings','Nova Scotia Vipers','Quebec Predators','Montreal Sentinels'];
 const skills = ['General','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
-const stationLayouts={thirds:'Three zones',quarters:'Four quarters',six:'Six areas',halves:'Two halves',
+const stationLayouts={thirds:'Three zones',quarters:'Four quarters',five:'Five areas · four end zones + center ice',six:'Six areas',halves:'Two halves',
   leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'};
 function stationSurface(layout,slot) {
   const [label,x,y,w,h,surface]=rinkLayouts[layout][slot];
@@ -269,7 +269,7 @@ function openComposer() {
   panel.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">Full-ice diagram</p><h3>Combine saved drills</h3></div><button type="button" data-compose-close>Close</button></div>'+
     '<p>Choose a layout and a saved drill for each area. Drills are mirrored to match the rink markings when moved to the opposite side. Use the flip options to reverse them further.</p>'+
     '<p>In six-area layouts, quarter-rink drills retain their full size and may extend past the blue line. Use Half end zone for a drill confined to the end zone.</p>'+
-    '<label>Layout<select data-layout>'+Object.entries({thirds:'Three zones',quarters:'Four quarters',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    '<label>Layout<select data-layout>'+Object.entries({thirds:'Three zones',quarters:'Four quarters',five:'Five areas · four end zones + center ice',six:'Six areas · four end zones + split center ice',halves:'Two halves',leftHalf:'Left half + two quarters',rightHalf:'Two quarters + right half'}).map(([v,l])=>'<option value="'+v+'" '+(v===layout?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
     (current.surface==='full'&&current.shapes?.length?'<label class="practice-template-check"><input type="checkbox" data-keep-current checked> Keep current full-rink drawings</label>':'')+
     '<div data-compose-slots></div><div class="print-rink" data-compose-preview></div><p data-compose-status role="status"></p>'+
     '<button type="button" class="dashboard-refresh" data-compose-apply>Use combined diagram</button>';
@@ -424,7 +424,7 @@ function printItem(name,content,type) {
   dialog.className='practice-print-options';
   dialog.innerHTML='<form><h2>Print layout</h2><p>Choose a Kings print sheet for your '+(type==='drill'?'drill':'practice plan')+'.</p>'+
     '<label>Sheet format<select name="format"><option value="detailed">Full detail · one drill per page</option><option value="two">Compact · two drills per page</option><option value="three">Compact · three drills per page</option><option value="stations">Rink and station notes</option></select></label>'+
-    '<label data-zone-options hidden>Rink divisions<select name="zones"><option value="3">Three zones</option><option value="4" selected>Four zones</option><option value="6">Six zones</option><option value="lanes">Three lanes</option></select></label>'+
+    '<label data-zone-options hidden>Rink divisions<select name="zones"><option value="3">Three zones</option><option value="4" selected>Four zones</option><option value="5">Five zones</option><option value="6">Six zones</option><option value="lanes">Three lanes</option></select></label>'+
     '<label class="practice-template-check"><input type="checkbox" name="writing" checked> Include space for handwritten notes</label>'+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Print / PDF</button><button type="button" data-cancel>Cancel</button></div></form>';
   document.body.appendChild(dialog);
@@ -504,10 +504,11 @@ async function renderPrintItem(name,content,type,options) {
   const pages=[];
   if(type==='plan'&&options.format==='stations') {
     const count=options.zones==='lanes'?3:Number(options.zones);
-    const layout=options.zones==='6'?'six':options.zones==='4'?'quarters':options.zones==='3'?'thirds':null;
+    const layout=options.zones==='6'?'six':options.zones==='5'?'five':options.zones==='4'?'quarters':options.zones==='3'?'thirds':null;
     const compatible=(d,slot)=>{
       if(!d||!layout)return false;
       if(layout==='six') return [2,3].includes(slot)?d.surface==='centerHalf':['quarter','zoneHalf'].includes(d.surface);
+      if(layout==='five') return slot===2?d.surface==='center':['quarter','zoneHalf'].includes(d.surface);
       if(layout==='quarters') return d.surface==='quarter';
       return slot===1?d.surface==='center':d.surface==='zone';
     };
@@ -515,12 +516,13 @@ async function renderPrintItem(name,content,type,options) {
       if(d?.surface==='quarter') {
         const q=d.quarter||'top-left';
         if(layout==='six') return ({'top-left':0,'bottom-left':1,'top-right':4,'bottom-right':5})[q];
+        if(layout==='five') return ({'top-left':0,'bottom-left':1,'top-right':3,'bottom-right':4})[q];
         return ({'top-left':0,'top-right':1,'bottom-left':2,'bottom-right':3})[q];
       }
       if(d?.surface==='centerHalf')return d.part==='bottom'?3:2;
-      if(d?.surface==='zoneHalf')return (d.side==='right'?4:0)+(d.part==='bottom'?1:0);
+      if(d?.surface==='zoneHalf')return (d.side==='right'?(layout==='five'?3:4):0)+(d.part==='bottom'?1:0);
       if(d?.surface==='zone')return d.side==='right'?2:0;
-      if(d?.surface==='center')return 1;
+      if(d?.surface==='center')return layout==='five'?2:1;
       return undefined;
     };
     const stationGrid=(assigned)=>'<div class="print-stations">'+Array.from({length:count},(_,slot)=>{
@@ -534,7 +536,7 @@ async function renderPrintItem(name,content,type,options) {
     for(let i=0;i<items.length;) {
       const first=items[i],d=first.diagram;
       if(first.groupLayout) {
-        const zone=({six:'6',quarters:'4',thirds:'3'})[first.groupLayout];
+        const zone=({six:'6',five:'5',quarters:'4',thirds:'3'})[first.groupLayout];
         pages.push('<article class="print-drill"><p class="print-kicker">Combined station block · '+esc(first.minutes)+' min</p><h2>'+esc(first.title)+'</h2>'+
           diagram(d,zone)+'<div class="print-stations">'+first.members.map((m,n)=>
             '<section><h3>Station '+(n+1)+' · '+esc(m.item.title)+'</h3>'+
