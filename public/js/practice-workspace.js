@@ -27,7 +27,7 @@ function ageChoices(content) {
     ages.map(age=>'<label><input type="checkbox" name="drill_ages" value="'+esc(age)+'" '+(selected.includes(age)?'checked':'')+'> '+esc(age)+'</label>').join('')+'</div></fieldset>';
 }
 const teams = ['Academy / unassigned','Nova Scotia Kings','Nova Scotia Vipers','Quebec Predators','Montreal Sentinels'];
-const skills = ['General','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
+const skills = ['General','Warm-up','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
 function drillSkills(content={}) {
   content ||= {};
   const values=Array.isArray(content.skill_focuses)&&content.skill_focuses.length
