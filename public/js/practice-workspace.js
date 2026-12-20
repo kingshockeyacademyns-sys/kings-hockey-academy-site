@@ -28,6 +28,19 @@ function ageChoices(content) {
 }
 const teams = ['Academy / unassigned','Nova Scotia Kings','Nova Scotia Vipers','Quebec Predators','Montreal Sentinels'];
 const skills = ['General','Skating','Puck control','Passing','Shooting','Defence','Goalie','Small area games','Conditioning'];
+function drillSkills(content={}) {
+  content ||= {};
+  const values=Array.isArray(content.skill_focuses)&&content.skill_focuses.length
+    ? content.skill_focuses : String(content.skill||'General').split(',').map(v=>v.trim());
+  const selected=skills.filter(s=>values.includes(s));
+  return selected.length?selected:['General'];
+}
+const drillSkillLabel = content => drillSkills(content).join(', ');
+function skillChoices(content) {
+  const selected=drillSkills(content);
+  return '<div class="practice-skill-select"><span>Skill focus</span><details><summary><b data-skill-label>'+esc(selected.join(', '))+'</b></summary>'+
+    '<div class="practice-skill-options">'+skills.map(s=>'<label><input type="checkbox" name="drill_skills" value="'+esc(s)+'" '+(selected.includes(s)?'checked':'')+'> '+esc(s)+'</label>').join('')+'</div></details></div>';
+}
 function stationSurface(layout,slot) {
   const [label,x,y,w,h,surface]=rinkLayouts[layout][slot];
   return surface||(h===250?'quarter':'half');
@@ -160,13 +173,13 @@ function renderLibrary() {
   const rows=items.filter(i=>(!templatesOnly||i.content?.template)&&
     (archiveView==='deleted'?!!i.deleted_at:archiveView==='all'?true:!i.deleted_at&&(archiveView==='archived'?i.archived:!i.archived)) &&
     (!isDrill||((libraryAge==='All ages'||drillAges(i.content).some(a=>a==='All ages'||a===libraryAge))&&
-      (libraryType==='All types'||(i.content?.skill||'General')===libraryType))) &&
-    [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,i.content?.skill,i.content?.team,
+      (libraryType==='All types'||drillSkills(i.content).includes(libraryType)))) &&
+    [i.title,isDrill?drillAgeLabel(i.content):i.content?.age,isDrill?drillSkillLabel(i.content):i.content?.skill,i.content?.team,
       practiceAccess.is_admin&&isDrill?i.creator_name:''].some(v=>String(v||'').toLowerCase().includes(filter)));
   const count=root.querySelector('[data-library-count]');if(count)count.textContent=rows.length+' '+(rows.length===1?'drill':'drills')+' shown';
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
-    const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'',
+    const subtitle=isDrill?[drillAgeLabel(c),drillSkillLabel(c),c.minutes?c.minutes+' min':'',
       practiceAccess.is_admin&&i.creator_name?'Created by '+i.creator_name:'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
     if(i.deleted_at&&practiceAccess.is_admin) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Deleted</small></div>'+
       '<div class="drill-row-actions"><button type="button" data-restore-deleted="'+esc(i.id)+'">Restore</button><button type="button" data-print="'+esc(i.id)+'">Print</button>'+(practiceAccess.delete_version>=3?'<button type="button" class="practice-delete" data-purge="'+esc(i.id)+'">Delete permanently</button>':'')+'</div></article>';
@@ -264,6 +277,8 @@ function syncFields() {
   if(isDrill) {
     draft.age_groups=drillAges({age_groups:new FormData(form).getAll('drill_ages')});
     draft.age=draft.age_groups.join(', ');
+    draft.skill_focuses=drillSkills({skill_focuses:new FormData(form).getAll('drill_skills')});
+    draft.skill=draft.skill_focuses.join(', ');
     draft.template=!!form.querySelector('[data-template]')?.checked;
   }
 }
@@ -276,7 +291,7 @@ function renderEditor() {
   host.hidden=false;
   const common=field('Title','title',draft.title,'required maxlength="160" placeholder="'+(isDrill?'Drill name':'Practice name')+'"');
   const fields=isDrill
-    ? select('Skill focus','skill',skills,draft.skill)+field('Duration (minutes)','minutes',draft.minutes,'type="number" min="1" max="240" required')
+    ? skillChoices(draft)+field('Duration (minutes)','minutes',draft.minutes,'type="number" min="1" max="240" required')
     : select('Team','team',teams,draft.team)+select('Age group','age',ages,draft.age)+field('Date','date',draft.date,'type="date" required')+field('Available time (minutes)','minutes',draft.minutes,'type="number" min="1" max="480" required');
   host.innerHTML='<div class="practice-heading"><div><p class="dashboard-kicker">'+(editing?'Edit saved item':'New draft')+'</p><h2>'+(editing?'Edit ':'New ')+(isDrill?'drill':'practice')+'</h2></div>'+
     '<button type="button" data-close>Close</button></div>'+
@@ -290,6 +305,17 @@ function renderEditor() {
     (editing?.content?._versions?.length?'<details class="practice-versions"><summary>Saved versions</summary>'+editing.content._versions.map((v,i)=>
       '<div><span>'+esc(new Date(v.at).toLocaleString('en-CA',{timeZone:'America/Halifax'}))+' · '+esc(v.title)+'</span><button type="button" data-version="'+i+'">Restore to draft</button></div>').join('')+'</details>':'');
   const form=host.querySelector('form');
+  const skillDropdown=form.querySelector('.practice-skill-select details');
+  if(skillDropdown) {
+    skillDropdown.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&skillDropdown.open) {
+        e.preventDefault();skillDropdown.open=false;skillDropdown.querySelector('summary').focus();
+      }
+    });
+    skillDropdown.addEventListener('focusout',e=>{
+      if(e.relatedTarget&&!skillDropdown.contains(e.relatedTarget))skillDropdown.open=false;
+    });
+  }
   const updateField=e=>{
     if(e.target.closest('[data-rink],[data-picker],[data-plan-composer]')) return;
     if(e.target.name==='drill_ages') {
@@ -300,6 +326,15 @@ function renderEditor() {
         else all.checked=false;
       }
       if(!choices.some(c=>c.checked)) all.checked=true;
+    }
+    if (e.target.name==='drill_skills') {
+      const choices=[...form.querySelectorAll('[name=drill_skills]')],general=choices[0];
+      if(e.target.checked) {
+        if(e.target===general) choices.slice(1).forEach(c=>c.checked=false);
+        else general.checked=false;
+      }
+      if(!choices.some(c=>c.checked))general.checked=true;
+      form.querySelector('[data-skill-label]').textContent=choices.filter(c=>c.checked).map(c=>c.value).join(', ');
     }
     dirty=true;syncFields();
     if(!isDrill && e.target.name==='minutes') updateTime();
@@ -343,7 +378,7 @@ function renderEditor() {
     };
     picker.querySelector('[data-add-picked]').onclick=()=>{
       const chosen=[...pickedDrills].map(id=>drills.find(d=>d.id===id)).filter(Boolean).slice(0,40-draft.slots.length);
-      for(const d of chosen) draft.slots.push({planKey:crypto.randomUUID(),drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
+      for(const d of chosen) draft.slots.push({planKey:crypto.randomUUID(),drill_id:d.id,title:d.title,skill:drillSkillLabel(d.content),minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
       picker.close();pickedDrills.clear();
       if(chosen.length) {dirty=true;renderSlots();message(chosen.length+' '+(chosen.length===1?'drill added':'drills added')+' to the practice.');}
     };
@@ -489,15 +524,15 @@ function renderPicker() {
   const q=picker.querySelector('[data-drill-search]').value.trim().toLowerCase();
   const templates=picker.querySelector('[data-pick-templates]').checked;
   const rows=drills.filter(d=>!d.archived && (!templates||d.content.template) &&
-    [d.title,d.content.skill,drillAgeLabel(d.content),d.content.setup,d.content.description].some(v=>String(v||'').toLowerCase().includes(q)) &&
-    (skillFilter==='All skills'||d.content.skill===skillFilter) &&
+    [d.title,drillSkillLabel(d.content),drillAgeLabel(d.content),d.content.setup,d.content.description].some(v=>String(v||'').toLowerCase().includes(q)) &&
+    (skillFilter==='All skills'||drillSkills(d.content).includes(skillFilter)) &&
     (ageFilter==='All ages'||drillAges(d.content).some(age=>age==='All ages'||age===ageFilter)))
     .sort((a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:'base',numeric:true}));
   const capacity=Math.max(0,40-(draft?.slots.length||0));
   host.innerHTML=rows.length?rows.map(d=>{
     const selected=pickedDrills.has(d.id),inPlan=(draft?.slots||[]).some(s=>s.drill_id===d.id);
     return '<article class="picker-card'+(selected?' is-selected':'')+'"><label><input type="checkbox" data-pick-id value="'+esc(d.id)+'" '+(selected?'checked':'')+'>'+
-      '<span><strong>'+esc(d.title)+'</strong><small>'+esc(d.content.skill||'General')+' · '+esc(drillAgeLabel(d.content))+' · '+esc(d.content.minutes||10)+' min</small></span></label>'+
+      '<span><strong>'+esc(d.title)+'</strong><small>'+esc(drillSkillLabel(d.content))+' · '+esc(drillAgeLabel(d.content))+' · '+esc(d.content.minutes||10)+' min</small></span></label>'+
       '<button type="button" class="picker-preview-button" data-preview-drill="'+esc(d.id)+'" aria-expanded="false">Preview</button>'+(inPlan?'<small class="picker-in-plan">Already in plan</small>':'')+
       '<div class="picker-card-preview" hidden></div></article>';
   }).join(''):'<p class="practice-empty">No matching drills. Try clearing the filters.</p>';
