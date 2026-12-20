@@ -77,6 +77,19 @@ const today = () => {
 let client, items=[], drills=[], draft=null, editing=null, rink=null, dirty=false, saving=false;
 let filter='', archiveView=false, skillFilter='All skills', ageFilter='All ages';
 let templatesOnly=false;
+let pickedDrills=new Set();
+function drillPickerMarkup() {
+  return '<dialog class="practice-picker" data-picker aria-label="Choose drills">'+
+    '<div class="picker-heading"><div><p class="dashboard-kicker">Drill library</p><h2>Choose drills</h2></div><button type="button" data-picker-close>Close</button></div>'+
+    '<div class="picker-filters"><label>Search<input type="search" data-drill-search placeholder="Name, skill or keyword"></label>'+
+    '<div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div>'+
+    '<div class="picker-filter-actions"><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><button type="button" data-clear-filters>Clear filters</button></div></div>'+
+    '<div class="picker-results-heading"><span data-result-count role="status"></span><button type="button" data-select-shown>Select shown</button></div>'+
+    '<div class="picker-results" data-drill-results></div>'+
+    '<div class="picker-footer"><div><strong data-pick-count aria-live="polite">0 selected</strong><button type="button" data-clear-picked>Clear selection</button></div>'+
+    '<button type="button" class="dashboard-refresh" data-add-picked>Add selected drills</button></div>'+
+    '<div class="picker-links"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></dialog>';
+}
 const message = (text,error=false) => {
   const box=root.querySelector('[data-message]');
   if(!box) return;
@@ -204,7 +217,7 @@ function renderEditor() {
     '<form data-editor-form><div class="practice-fields">'+common+(isDrill?ageChoices(draft):'')+'<div class="practice-field-grid">'+fields+'</div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-template '+(draft.template?'checked':'')+'> Save as reusable template</label>':'')+'</div>'+
     (isDrill?'<section class="practice-section"><div class="practice-heading"><h3>Rink diagram</h3></div><div data-rink></div></section>'+area('Drill setup','setup',draft.setup,25000)+area('Instructions and coaching points','description',draft.description,25000)
-      :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><div class="practice-actions"><button type="button" data-pick>Add drill +</button><button type="button" data-plan-combine>Combine plan drills</button></div></div><div class="practice-time" data-time></div><div data-plan-groups></div><div class="practice-composer" data-plan-composer hidden></div><div data-slots></div><div class="practice-picker" data-picker hidden><label>Find a drill<input type="search" data-drill-search placeholder="Search drills"></label><label class="practice-template-check"><input type="checkbox" data-pick-templates> Templates only</label><div class="practice-field-grid">'+select('Skill','pickSkill',['All skills',...skills],skillFilter)+select('Age group','pickAge',['All ages',...ages.slice(1)],ageFilter)+'</div><div data-drill-results></div><div class="practice-actions"><a href="admin-drill-maker.html" target="_blank" rel="noopener">Open Drill Maker ↗</a><button type="button" data-refresh-drills>Refresh drills</button></div></div></section>'+area('Practice notes','notes',draft.notes))+
+      :'<section class="practice-section"><div class="practice-heading"><div><p class="dashboard-kicker">Practice timeline</p><h3>Drills & timing</h3></div><div class="practice-actions"><button type="button" data-pick>Add drill +</button><button type="button" data-plan-combine>Combine plan drills</button></div></div><div class="practice-time" data-time></div><div data-plan-groups></div><div class="practice-composer" data-plan-composer hidden></div><div data-slots></div>'+drillPickerMarkup()+'</section>'+area('Practice notes','notes',draft.notes))+
     '<div class="practice-actions"><button type="submit" class="dashboard-refresh">Save '+(isDrill?'drill':'practice')+'</button>'+
     '<button type="button" data-print-draft>Print / PDF</button>'+(isDrill?'<button type="button" data-svg>Download SVG</button><button type="button" data-png>Download PNG</button>':'')+
     (editing?'<button type="button" data-copy>Save as copy</button>':'')+'</div></form>'+
@@ -244,15 +257,36 @@ function renderEditor() {
     renderSlots();
     host.querySelector('[data-plan-combine]').onclick=()=>openPlanComposer();
     host.querySelector('[data-pick]').onclick=()=>{
-      const picker=host.querySelector('[data-picker]');picker.hidden=!picker.hidden;
-      if(!picker.hidden) {renderPicker();picker.querySelector('input').focus();}
+      const picker=host.querySelector('[data-picker]');pickedDrills=new Set();
+      renderPicker();picker.showModal();picker.querySelector('[data-drill-search]').focus();
+    };
+    const picker=host.querySelector('[data-picker]');
+    picker.querySelector('[data-picker-close]').onclick=()=>picker.close();
+    picker.querySelector('[data-drill-search]').onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
+    picker.querySelector('[data-clear-filters]').onclick=()=>{
+      picker.querySelector('[data-drill-search]').value='';picker.querySelector('[data-pick-templates]').checked=false;
+      skillFilter='All skills';ageFilter='All ages';picker.querySelector('[name=pickSkill]').value=skillFilter;
+      picker.querySelector('[name=pickAge]').value=ageFilter;renderPicker();
+    };
+    picker.querySelector('[data-clear-picked]').onclick=()=>{pickedDrills.clear();renderPicker();};
+    picker.querySelector('[data-select-shown]').onclick=()=>{
+      const shown=[...picker.querySelectorAll('[data-pick-id]')];
+      const all=shown.length&&shown.every(c=>pickedDrills.has(c.value));
+      for(const c of shown) {if(all)pickedDrills.delete(c.value);else if(pickedDrills.size<40-draft.slots.length) pickedDrills.add(c.value);}
+      renderPicker();
+    };
+    picker.querySelector('[data-add-picked]').onclick=()=>{
+      const chosen=[...pickedDrills].map(id=>drills.find(d=>d.id===id)).filter(Boolean).slice(0,40-draft.slots.length);
+      for(const d of chosen) draft.slots.push({planKey:crypto.randomUUID(),drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
+      picker.close();pickedDrills.clear();
+      if(chosen.length) {dirty=true;renderSlots();message(chosen.length+' '+(chosen.length===1?'drill added':'drills added')+' to the practice.');}
     };
     host.querySelector('[data-drill-search]').oninput=renderPicker;
     host.querySelector('[data-pick-templates]').onchange=renderPicker;
     host.querySelector('[name=pickSkill]').onchange=e=>{skillFilter=e.target.value;renderPicker();};
     host.querySelector('[name=pickAge]').onchange=e=>{ageFilter=e.target.value;renderPicker();};
     host.querySelector('[data-refresh-drills]').onclick=async()=>{
-      try {drills=await list('drill');renderPicker();message('Drill list refreshed.');}
+      try {drills=await list('drill');pickedDrills=new Set([...pickedDrills].filter(id=>drills.some(d=>d.id===id&&!d.archived)));renderPicker();message('Drill list refreshed.');}
       catch {message('Could not refresh the drill list.',true);}
     };
   }
@@ -384,20 +418,48 @@ function renderSlots() {
   };
 }
 function renderPicker() {
-  const host=root.querySelector('[data-drill-results]');
-  const q=root.querySelector('[data-drill-search]').value.trim().toLowerCase();
-  const templates=root.querySelector('[data-pick-templates]').checked;
-  const rows=drills.filter(d=>!d.archived && (!templates||d.content.template) && d.title.toLowerCase().includes(q) &&
+  const picker=root.querySelector('[data-picker]');if(!picker)return;
+  const host=picker.querySelector('[data-drill-results]');
+  const q=picker.querySelector('[data-drill-search]').value.trim().toLowerCase();
+  const templates=picker.querySelector('[data-pick-templates]').checked;
+  const rows=drills.filter(d=>!d.archived && (!templates||d.content.template) &&
+    [d.title,d.content.skill,drillAgeLabel(d.content),d.content.setup,d.content.description].some(v=>String(v||'').toLowerCase().includes(q)) &&
     (skillFilter==='All skills'||d.content.skill===skillFilter) &&
-    (ageFilter==='All ages'||drillAges(d.content).some(age=>age==='All ages'||age===ageFilter)));
-  host.innerHTML=rows.length?rows.map(d=>'<button type="button" class="drill-pick" data-add="'+esc(d.id)+'"><strong>'+esc(d.title)+'</strong><small>'+esc(d.content.skill)+' · '+esc(drillAgeLabel(d.content))+' · '+esc(d.content.minutes)+' min</small><span>+</span></button>').join('')
-    :'<p class="practice-empty">No matching drills. Create a drill in Drill Maker first.</p>';
-  host.onclick=e=>{
-    const b=e.target.closest('[data-add]');if(!b)return;
-    const d=drills.find(x=>x.id===b.dataset.add);if(!d||draft.slots.length>=40)return;
-    draft.slots.push({planKey:crypto.randomUUID(),drill_id:d.id,title:d.title,skill:d.content.skill,minutes:d.content.minutes||10,diagram:clone(d.content.diagram),setup:d.content.setup||'',description:d.content.description||'',notes:''});
-    dirty=true;renderSlots();message('Drill added to the practice.');
+    (ageFilter==='All ages'||drillAges(d.content).some(age=>age==='All ages'||age===ageFilter)))
+    .sort((a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:'base',numeric:true}));
+  const capacity=Math.max(0,40-(draft?.slots.length||0));
+  host.innerHTML=rows.length?rows.map(d=>{
+    const selected=pickedDrills.has(d.id),inPlan=(draft?.slots||[]).some(s=>s.drill_id===d.id);
+    return '<article class="picker-card'+(selected?' is-selected':'')+'"><label><input type="checkbox" data-pick-id value="'+esc(d.id)+'" '+(selected?'checked':'')+'>'+
+      '<span><strong>'+esc(d.title)+'</strong><small>'+esc(d.content.skill||'General')+' · '+esc(drillAgeLabel(d.content))+' · '+esc(d.content.minutes||10)+' min</small></span></label>'+
+      '<button type="button" class="picker-preview-button" data-preview-drill="'+esc(d.id)+'" aria-expanded="false">Preview</button>'+(inPlan?'<small class="picker-in-plan">Already in plan</small>':'')+
+      '<div class="picker-card-preview" hidden></div></article>';
+  }).join(''):'<p class="practice-empty">No matching drills. Try clearing the filters.</p>';
+  picker.querySelector('[data-result-count]').textContent=rows.length+' '+(rows.length===1?'drill':'drills')+' found';
+  const updateCount=()=>{
+    picker.querySelector('[data-pick-count]').textContent=pickedDrills.size+' selected';
+    picker.querySelector('[data-add-picked]').disabled=!pickedDrills.size;
+    picker.querySelector('[data-clear-picked]').disabled=!pickedDrills.size;
+    const shown=[...host.querySelectorAll('[data-pick-id]')];
+    for(const c of shown)c.disabled=!c.checked&&pickedDrills.size>=capacity;
+    const selectShown=picker.querySelector('[data-select-shown]');
+    selectShown.textContent=shown.length&&shown.every(c=>c.checked)?'Deselect shown':'Select shown';
+    selectShown.disabled=!shown.length||(!shown.some(c=>c.checked)&&pickedDrills.size>=capacity);
   };
+  host.onchange=e=>{
+    const c=e.target;if(!c.matches('[data-pick-id]'))return;
+    if(c.checked&&pickedDrills.size<capacity)pickedDrills.add(c.value);
+    else pickedDrills.delete(c.value);
+    c.checked=pickedDrills.has(c.value);c.closest('.picker-card').classList.toggle('is-selected',c.checked);updateCount();
+  };
+  host.onclick=e=>{
+    const b=e.target.closest('[data-preview-drill]');if(!b)return;
+    const panel=b.closest('.picker-card').querySelector('.picker-card-preview'),d=drills.find(x=>x.id===b.dataset.previewDrill);
+    panel.hidden=!panel.hidden;
+    if(!panel.hidden&&d)panel.innerHTML=(d.content.diagram?rinkSvg(d.content.diagram):'')+(d.content.setup?'<p><strong>Setup</strong> '+esc(d.content.setup)+'</p>':'')+(d.content.description?'<p class="print-notes">'+esc(d.content.description)+'</p>':'');
+    b.setAttribute('aria-expanded',String(!panel.hidden));b.textContent=panel.hidden?'Preview':'Hide preview';
+  };
+  updateCount();
 }
 async function saveDraft(asCopy) {
   if(saving||!draft)return;

@@ -71,10 +71,30 @@
 .practice-slot-preview { margin:8px 0; color:#725116; font-size:12px; }
 .practice-slot-preview summary { cursor:pointer; font-weight:700; }
 .practice-slot-preview svg { display:block; max-width:420px; width:100%; margin:8px 0; }
-.practice-picker { border:1px solid #c7b692; background:#f0eadc; padding:16px; margin:12px 0; }
-.drill-pick { display:grid; grid-template-columns:1fr auto; width:100%; text-align:left; margin-top:7px; gap:3px 10px; }
-.drill-pick small { grid-column:1; }
-.drill-pick span { grid-column:2; grid-row:1 / 3; align-self:center; font-size:19px; }
+.practice-picker { width:min(850px,94vw); max-width:94vw; max-height:90vh; margin:auto; border:1px solid #c7b692; background:#f8f5ee; padding:18px; color:#25221b; }
+.practice-picker[open] { display:grid; grid-template-rows:auto auto auto minmax(70px,1fr) auto auto; gap:10px; }
+.practice-picker::backdrop { background:#15120c88; }
+.picker-heading, .picker-results-heading, .picker-footer, .picker-filter-actions, .picker-links, .picker-footer > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.picker-heading h2, .picker-heading p { margin:0; }
+.picker-filters .practice-field-grid { margin-top:8px; }
+.picker-filter-actions { margin-top:6px; }
+.picker-filter-actions .practice-template-check { margin:0; }
+.picker-results-heading { font-size:13px; color:#625742; }
+.picker-results { overflow:auto; min-height:70px; max-height:44vh; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:8px; padding:2px; }
+.picker-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; align-items:center; gap:5px; border:1px solid #d7cbb4; background:#fffdf8; padding:9px; min-width:0; }
+.picker-card.is-selected { border-color:#a47a25; background:#eee3c9; }
+.practice-workspace .picker-card label { display:flex; align-items:center; gap:9px; cursor:pointer; min-width:0; }
+.practice-workspace .picker-card input[type=checkbox], .practice-workspace .picker-filter-actions input[type=checkbox] { width:auto; padding:0; margin:0; accent-color:#916719; flex:none; }
+.picker-card strong, .picker-card small { display:block; overflow-wrap:anywhere; }
+.picker-card strong { font-size:15px; color:#211e16; }
+.picker-card small { font-size:11px; font-weight:400; color:#706657; margin-top:3px; }
+.picker-card-preview, .picker-in-plan { grid-column:1 / -1; }
+.picker-card-preview svg { display:block; width:100%; height:auto; }
+.picker-card-preview p { font-size:12px; white-space:pre-line; margin:5px 0; }
+.picker-footer { border-top:1px solid #d7cbb4; padding-top:10px; }
+.picker-links { justify-content:flex-start; font-size:12px; }
+.picker-results .practice-empty { grid-column:1 / -1; }
+@media (max-width:600px) { .picker-results { grid-template-columns:1fr; max-height:38vh; } .practice-picker { padding:12px; } }
 [data-rink] { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .rink-toolbar, .rink-inspector { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
 .rink-view-controls, .rink-edit-controls { display:flex; flex-wrap:wrap; align-items:end; gap:7px; }
