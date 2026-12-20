@@ -36,14 +36,6 @@ function persist(next) {
     return false;
   }
 }
-function rink() {
-  const circle = (x,y) => '<g fill="none" stroke="#c78999" stroke-width="1.5"><circle cx="'+x+'" cy="'+y+'" r="26"/><path d="M'+(x-10)+' '+y+'h7m6 0h7"/></g><circle cx="'+x+'" cy="'+y+'" r="2.5" fill="#c78999"/>';
-  return '<svg class="test-rink" viewBox="0 0 600 300" role="img" aria-label="Illustrative full rink warm-up layout with skating routes">' +
-    '<defs><clipPath id="test-rink-clip"><rect x="4" y="4" width="592" height="292" rx="65"/></clipPath><marker id="test-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="#22738a" stroke-width="1.3"/></marker></defs>' +
-    '<g clip-path="url(#test-rink-clip)"><rect width="600" height="300" fill="#f4f6f7"/><path d="M45 0v300M555 0v300" stroke="#c78999" stroke-width="2"/><path d="M210 0v300M390 0v300" stroke="#9caeb9" stroke-width="5"/><path d="M300 0v300" stroke="#c78999" stroke-width="5"/><circle cx="300" cy="150" r="35" fill="#f4f6f7" stroke="#c78999" stroke-width="2"/>' +
-    [[100,75],[100,225],[500,75],[500,225]].map(([x,y])=>circle(x,y)).join('') +
-    '<path d="M95 135 C120 18 235 30 300 55 S475 10 510 135 M505 165 C480 282 365 270 300 245 S125 290 90 165" fill="none" stroke="#22738a" stroke-width="3" marker-end="url(#test-arrow)"/></g><rect x="4" y="4" width="592" height="292" rx="65" fill="none" stroke="#33465b" stroke-width="4"/></svg>';
-}
 function render() {
   const list = find('[data-list]');
   list.innerHTML = drafts.length ? drafts.map(d => '<button type="button" class="test-list-item'+(d.id===selected?' selected':'')+'" data-select="'+escape(d.id)+'" aria-pressed="'+(d.id===selected)+'"><strong>'+escape(d.title)+'</strong><small>'+((d.type||'practice')==='practice'?escape(d.duration)+' min · ':'Website page · ')+d.sections.length+' sections</small></button>').join('') : '<p>No saved test pages yet.</p>';
@@ -56,7 +48,6 @@ function render() {
   const total = draft.sections.reduce((sum,s)=>sum+Number(s.minutes),0);
   const practice=(draft.type||'practice')==='practice';
   preview.innerHTML = '<p class="dashboard-kicker">'+(practice?'Practice planner concept':'Website page concept')+'</p><h2>'+escape(draft.title)+'</h2><p>'+escape(draft.description)+'</p>'+
-    (draft.id==='warm-up-example' ? '<figure>'+rink()+'<figcaption>Illustrative warm-up routes</figcaption></figure>' : '')+
     (practice?'<div class="test-timeline"><strong>'+total+' / '+escape(draft.duration)+' minutes</strong><div class="test-progress"><span style="width:'+Math.min(100,total/Math.max(1,draft.duration)*100)+'%"></span></div></div>':'')+
     draft.sections.map((s,i)=>'<article class="test-section"><span class="test-number">'+(i+1)+'</span><div><h3>'+escape(s.title)+'</h3>'+(practice?'<small>'+escape(s.minutes)+' min</small>':'')+'<p>'+escape(s.notes)+'</p></div></article>').join('');
 }
@@ -150,8 +141,9 @@ async function initialize() {
   storageKey='kha-test-pages-v1:'+session.user.id;
   try {
     const saved=localStorage.getItem(storageKey);
-    drafts=saved===null ? [clone(example)] : JSON.parse(saved);
+    drafts=saved===null ? [] : JSON.parse(saved);
     if(!Array.isArray(drafts)) throw new Error('Invalid drafts');
+    drafts=drafts.filter(d=>JSON.stringify(d)!==JSON.stringify(example));
   } catch {
     access.textContent='Saved test pages could not be read. Check browser storage settings.';
     return;

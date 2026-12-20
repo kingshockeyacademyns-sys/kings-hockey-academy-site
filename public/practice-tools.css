@@ -298,3 +298,6 @@
   .practice-print-sheet .print-writing { margin-top:8px; font-size:10pt; }
   .practice-print-sheet .print-format-three .print-rule-space > div { height:3mm; }
 }
+
+.practice-phase-heading{margin:1.2rem 0 .5rem;border-bottom:1px solid #d9cdb6;padding-bottom:.4rem;font-size:1.1rem}
+.print-phase{font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:10pt;border-bottom:1px solid #a9822f;padding-bottom:4pt;margin:0 0 8pt}
