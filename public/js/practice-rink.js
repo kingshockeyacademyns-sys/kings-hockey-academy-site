@@ -384,7 +384,7 @@ export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) 
   const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
   const zones=Array.isArray(d.zoneRects)?'<g fill="none" stroke="#777" stroke-width="2" stroke-dasharray="9 7" pointer-events="none">'+
     d.zoneRects.map(b=>'<rect x="'+Number(b.x)+'" y="'+Number(b.y)+'" width="'+Number(b.width)+'" height="'+Number(b.height)+'"/>').join('')+'</g>':'';
-  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'" tabindex="0"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf','endCenterHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
+  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf','endCenterHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
 export function printRinkZones(input,zones) {
   const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
@@ -469,6 +469,11 @@ export function mountRink(host,initial,onChange) {
     '<label data-label-size>Label size<select data-label-scale><option value="0.8">Small</option><option value="1">Standard</option><option value="1.4">Large</option></select></label>'+
     '<label data-text-label>Text<input data-text maxlength="60"></label><button type="button" data-remove>Remove selected</button></div>';
   const surface=host.querySelector('[data-surface-host]'),q=s=>host.querySelector(s);
+  // The SVG is replaced on every render. Keep keyboard focus on its stable
+  // container so shortcuts still work after selecting or moving a shape.
+  surface.tabIndex=0;
+  surface.setAttribute('role','region');
+  surface.setAttribute('aria-label','Rink editor. Select objects and press Delete to remove them.');
   const get=id=>d.shapes.find(o=>o.id===id);
   function snapshot(){undo.push(copy(d));if(undo.length>100)undo.shift();redo=[];}
   function changed(){onChange(copy(d));}
@@ -656,6 +661,7 @@ export function mountRink(host,initial,onChange) {
   });
   surface.addEventListener('pointerdown',e=>{
     if(gesture||e.button!==0)return;
+    surface.focus({preventScroll:true});
     if(tool==='pan') {
       const inverse=surface.querySelector('[data-rink-world]').getScreenCTM().inverse();
       const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(inverse);
@@ -737,9 +743,11 @@ export function mountRink(host,initial,onChange) {
   });
   surface.addEventListener('pointercancel',()=>finish(true));
   host.addEventListener('keydown',e=>{
-    if(e.target.matches('input,select,textarea'))return;
+    if(e.target.closest('input,select,textarea,[contenteditable="true"]'))return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z') {e.preventDefault();q(e.shiftKey?'[data-redo]':'[data-undo]').click();}
-    else if((e.key==='Delete'||e.key==='Backspace')&&get(selected)){e.preventDefault();q('[data-remove]').click();}
+    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='Delete'||e.key==='Backspace')&&selection.size&&!gesture) {
+      e.preventDefault();action('delete');
+    }
   });
   render();
   return {get:()=>copy(d)};
