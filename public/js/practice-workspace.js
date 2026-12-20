@@ -75,6 +75,7 @@ const today = () => {
   return p('year')+'-'+p('month')+'-'+p('day');
 };
 let client, items=[], drills=[], draft=null, editing=null, rink=null, dirty=false, saving=false;
+let practiceAccess={is_admin:false,is_head_coach:false};
 let filter='', archiveView=false, skillFilter='All skills', ageFilter='All ages';
 let libraryAge='All ages', libraryType='All types';
 let templatesOnly=false;
@@ -160,6 +161,8 @@ function renderLibrary() {
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
     const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
+    if(i.can_edit===false) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+' · Shared drill</small></div>'+
+      '<div class="drill-row-actions"><button type="button" data-duplicate="'+esc(i.id)+'">Use as copy</button><button type="button" data-print="'+esc(i.id)+'">Print</button></div></article>';
     if(isDrill) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small></div>'+
       '<div class="drill-row-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><details class="practice-row-menu"><summary aria-label="More actions for '+esc(i.title)+'">•••</summary><div>'+
       '<button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete</button></div></details></div></article>';
@@ -728,9 +731,23 @@ async function initialize() {
   const {data:{session},error}=await client.auth.getSession();
   if(error) throw error;
   if(!session) {location.replace('parent-account.html');return;}
+  const {data:role,error:roleError}=await client.rpc('kha_practice_access');
+  if(roleError) {
+    if(roleError.code!=='PGRST202') throw roleError;
+    const {data:isAdmin,error:adminError}=await client.rpc('kha_is_admin');
+    if(adminError||!isAdmin) throw roleError;
+    practiceAccess={is_admin:true,is_head_coach:false};
+  } else practiceAccess=role||{};
+  if(!practiceAccess.is_admin&&!practiceAccess.is_head_coach) {
+    access.textContent='Practice tools are available to administrators and assigned head coaches.';return;
+  }
   await refresh();
   shell();access.hidden=true;root.hidden=false;
+  if(!practiceAccess.is_admin&&practiceAccess.is_head_coach) {
+    const adminHeader=document.querySelector('.admin-head');if(adminHeader)adminHeader.style.display='none';
+    root.insertAdjacentHTML('afterbegin','<nav class="practice-tabs" aria-label="Coach navigation"><a href="parent-account.html?view=dashboard">Account dashboard</a></nav>');
+  }
   const requested=new URLSearchParams(location.search).get('id');
   if(requested) {const item=items.find(i=>i.id===requested);if(item)openEditor(item);else message('This item was not found.',true);}
 }
-initialize().catch(()=>{access.textContent='Administrator access is required, or the workspace could not be loaded. Please reload.';});
+initialize().catch(()=>{access.textContent='Practice access could not be verified. Please reload or contact the academy.';});

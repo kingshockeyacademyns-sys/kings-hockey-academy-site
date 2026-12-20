@@ -800,6 +800,8 @@ function syncSession(session) {
 }
 
 async function syncSessionState(session) {
+  const coachDashboard = document.querySelector('[data-dashboard-coach]');
+  if (coachDashboard) coachDashboard.hidden = true;
   authArea.hidden = Boolean(session) || guestInviteNoticeActive;
   accountArea.hidden = !session;
   if (!session) {
@@ -826,6 +828,11 @@ async function syncSessionState(session) {
   const { data: access, error: accessError } = await client.rpc('kha_my_access');
   if (sessionSyncUserId !== session.user.id) return;
   const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
+  if (coachDashboard && Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length) {
+    const { data: practiceAccess, error: practiceAccessError } = await client.rpc('kha_practice_access');
+    if (sessionSyncUserId !== session.user.id) return;
+    coachDashboard.hidden = !!practiceAccessError || practiceAccess?.is_head_coach !== true;
+  }
   const isFamily = verifiedAccess.has_family_access === true;
   const isMasterAdmin = verifiedAccess.is_master_admin === true;
   const deletionNeedsReview = verifiedAccess.is_admin === true || isMasterAdmin
