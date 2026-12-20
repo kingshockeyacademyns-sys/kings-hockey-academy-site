@@ -105,6 +105,8 @@
 .practice-composer [data-compose-preview] svg { display:block; width:100%; height:auto; max-width:600px; }
 .practice-composer [data-group-preview] svg, .practice-slot .print-rink svg { display:block; width:100%; height:auto; max-width:600px; }
 .practice-composer [data-auto-preview] svg { display:block; width:100%; height:auto; max-width:760px; }
+.practice-rink-sheet + .practice-rink-sheet { margin-top:18px; padding-top:12px; border-top:1px solid var(--line); }
+.practice-rink-sheet > .dashboard-kicker { margin:0 0 8px; }
 .practice-composer [data-auto-includes], .practice-composer [data-auto-adjust] { display:grid; gap:8px; margin-top:10px; }
 .practice-composer [data-auto-includes] label, .practice-composer [data-auto-controls] label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:8px; }
 .practice-composer input[type="checkbox"] { width:auto; }

@@ -5,6 +5,19 @@ export function orientPlacement(item,rect,boundsFor) {
     flipY:['zoneHalf','quarter','centerHalf','endCenterHalf'].includes(surface)&&((y<250)!==(cy<250))};
 }
 
+// Each sheet has its own full rink coordinate space. Keep timeline order
+// between sheets and let the existing arranger fit each set of stations.
+export const STATIONS_PER_RINK = 6;
+export function arrangeStationSheets(items,boundsFor) {
+  const placements=[];
+  for(let start=0;start<items.length;start+=STATIONS_PER_RINK) {
+    const sheet=Math.floor(start/STATIONS_PER_RINK);
+    placements.push(...arrangeRink(items.slice(start,start+STATIONS_PER_RINK),boundsFor)
+      .map(p=>({...p,sheet})));
+  }
+  return placements;
+}
+
 // Suggest a non-overlapping rectangular station for every timeline drill.
 // Coordinates use the same 1000 × 500 rink space as the diagram editor.
 export function arrangeRink(items, boundsFor) {
