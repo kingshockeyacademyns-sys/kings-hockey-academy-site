@@ -1,0 +1,31 @@
+# Team messaging
+
+The account dashboard links to Messages for accounts with current team assignments.
+Staff can post team announcements, start private family conversations and discuss
+team matters with other assigned staff. Families can start or reply to their own
+team conversations. Announcements are read-only for families.
+
+Access is checked by Supabase on every request. Family conversations are scoped to
+one family, team and age group. Staff discussions are visible only to staff assigned
+to that team and age group. Removing an assignment removes access to that scope.
+Administrators can pause messaging and review reported messages from Messages in
+the admin menu. Reports can be resolved or the reported message hidden.
+
+## Deployment
+
+Apply the migrations in order:
+
+1. `supabase/migrations/202612200005_team_messaging.sql`
+2. `supabase/migrations/202612200006_messaging_display_names.sql`
+3. `supabase/migrations/202612200007_messaging_family_names.sql`
+
+The site checks for the database functions before showing account links. The
+messaging switch is enabled on installation and can be paused in the admin page.
+The first release uses in-app unread indicators and periodic inbox refresh.
+Email and push notifications are not enabled.
+
+Before broad use, verify with test accounts from two different teams. Check that
+a family cannot read another family's messages or staff discussions, that staff
+cannot access another team's conversations, and that an administrator can review
+a report and pause and resume messaging. No test messages need to be sent to real
+families.

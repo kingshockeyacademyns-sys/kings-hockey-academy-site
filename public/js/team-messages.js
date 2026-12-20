@@ -1,0 +1,181 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const $ = id => document.getElementById(id);
+const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
+  ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
+const teams = {
+  'nova-scotia-kings':'Nova Scotia Kings', 'nova-scotia-vipers':'Nova Scotia Vipers',
+  'quebec-predators':'Quebec Predators', 'montreal-sentinels':'Montreal Sentinels'
+};
+const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion'};
+let access, threads = [], selected = null, messages = [], busy = false, readVersion = 0, familyVersion = 0;
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function status(text, error = false) {
+  $('msg-status').textContent = text;
+  $('msg-status').classList.toggle('msg-error', error);
+}
+async function rpc(name, args = {}) {
+  const {data,error} = await client.rpc(name,args);
+  if (error) throw new Error(error.message || 'Unable to complete the request.');
+  return data;
+}
+function option(value, text) {
+  const n = el('option',text); n.value = value; return n;
+}
+function scopeName(s) { return (teams[s.team_slug] || s.team_slug) + ' · ' + s.age_group; }
+function dateText(d) { return new Date(d).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}); }
+function button(text, handler) {
+  const b=el('button',text); b.type='button'; b.addEventListener('click',handler); return b;
+}
+function showError(e) { status(e.message || 'Something went wrong. Please try again.',true); }
+function renderThreads() {
+  const root=$('msg-threads'); root.replaceChildren();
+  const q=$('msg-search').value.trim().toLowerCase();
+  const unread=threads.filter(t=>t.unread).length;
+  $('msg-unread').textContent=unread ? '· '+unread+' unread' : '';
+  const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]).toLowerCase().includes(q));
+  if (!visible.length) root.append(el('p',q?'No matching conversations.':'No conversations yet.'));
+  for (const t of visible) {
+    const b=button(t.subject,()=>openThread(t.id).catch(showError));
+    b.className='msg-thread'; b.setAttribute('aria-current',String(t.id===selected));
+    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.unread?' · Unread':'')));
+    root.append(b);
+  }
+}
+async function refreshThreads() {
+  threads=await rpc('kha_message_threads'); renderThreads();
+}
+function renderReader() {
+  const root=$('msg-reader'); root.replaceChildren();
+  const t=threads.find(t=>t.id===selected);
+  if (!t) {root.append(el('p','Select a conversation to read it.')); return;}
+  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:''),'msg-meta'));
+  if (messages.length===100 || (messages.length>100 && hasOlder)) {
+    root.append(button('Load older messages',()=>loadOlder().catch(showError)));
+  }
+  const list=el('div');
+  for (const m of messages) {
+    const card=el('article',undefined,'msg-bubble'+(m.mine?' mine':''));
+    card.append(el('strong',m.mine?'You':m.author),el('small',dateText(m.created_at),'msg-meta'),el('p',m.body));
+    if (!m.mine) card.append(button('Report',()=>reportMessage(m.id).catch(showError)));
+    list.append(card);
+  }
+  root.append(list);
+  if (t.can_post) {
+    const form=el('form');
+    const label=el('label','Reply');
+    const input=el('textarea'); input.required=true; input.maxLength=4000; input.rows=3;
+    label.append(input); const send=el('button','Send reply'); send.type='submit';
+    form.append(label,send);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault(); if (!input.value.trim()) return;
+      send.disabled=true;
+      try {await rpc('kha_message_reply',{p_thread:t.id,p_body:input.value}); await refreshThreads(); await openThread(t.id); status('Reply sent.');}
+      catch(err){showError(err);send.disabled=false;}
+    });
+    root.append(form);
+  }
+}
+let hasOlder=false;
+async function openThread(id) {
+  const version=++readVersion; selected=id;
+  const data=await rpc('kha_message_read',{p_thread:id});
+  if(version!==readVersion) return;
+  messages=data; hasOlder=data.length===100; renderThreads(); renderReader();
+  if(data.length) await rpc('kha_message_mark_read',{p_thread:id,p_at:data[data.length-1].created_at});
+  await refreshThreads();
+}
+async function loadOlder() {
+  const first=messages[0]; if(!first) return;
+  const id=selected, data=await rpc('kha_message_read',{p_thread:id,p_before:first.created_at,p_before_id:first.id});
+  if(id!==selected) return;
+  messages=[...data,...messages]; hasOlder=data.length===100; renderReader();
+}
+async function reportMessage(id) {
+  const reason=window.prompt('Why are you reporting this message?'); if(!reason?.trim()) return;
+  await rpc('kha_message_report',{p_message:id,p_reason:reason.slice(0,1000)}); status('Report sent to the academy.');
+}
+function updateKinds() {
+  const s=access.scopes[Number($('msg-scope').value)];
+  $('msg-kind').replaceChildren();
+  const choices=s?.role==='staff'?['announcement','family','staff']:['family'];
+  for(const k of choices) $('msg-kind').append(option(k,kinds[k]));
+  updateFamilies().catch(showError);
+}
+async function updateFamilies() {
+  const version=++familyVersion;
+  const s=access.scopes[Number($('msg-scope').value)];
+  const needs=$('msg-kind').value==='family' && s?.role==='staff';
+  $('msg-family-label').hidden=!needs; $('msg-family').required=needs;
+  $('msg-family').replaceChildren();
+  if(!needs) return;
+  const families=await rpc('kha_message_families',{p_team:s.team_slug,p_age:s.age_group});
+  if(version!==familyVersion) return;
+  $('msg-family').append(option('',families.length?'Select a family':'No assigned families'));
+  for(const f of families) $('msg-family').append(option(f.id,f.name));
+}
+async function adminPanel() {
+  $('msg-admin').hidden=!access.is_admin; $('admin-back').hidden=!access.is_admin;
+  if(!access.is_admin) return;
+  const toggle=$('msg-toggle');
+  toggle.textContent=access.enabled?'Pause messaging':'Enable messaging';
+  toggle.onclick=async()=>{
+    if(access.enabled && !confirm('Pause messaging for all accounts? Existing conversations will remain stored.')) return;
+    toggle.disabled=true;
+    try {await rpc('kha_messaging_set_enabled',{p_enabled:!access.enabled}); await initialize();}
+    catch(e){showError(e);} finally{toggle.disabled=false;}
+  };
+  const reports=await rpc('kha_message_reports'); const root=$('msg-reports'); root.replaceChildren();
+  if(!reports.length) root.append(el('p','No open reports.'));
+  for(const r of reports) {
+    const card=el('article',undefined,'msg-report');
+    card.append(el('strong',r.subject+' · '+scopeName(r)),el('p','Reason: '+r.reason),el('p',r.body));
+    for(const hide of [false,true]) card.append(button(hide?'Hide message':'Resolve report',async()=>{
+      if(hide && !confirm('Hide this message from participants?')) return;
+      try {await rpc('kha_message_resolve',{p_report:r.id,p_hide:hide}); await adminPanel(); status('Report updated.');}
+      catch(e){showError(e);}
+    }));
+    root.append(card);
+  }
+}
+async function initialize() {
+  if(!client) {status('Messaging is unavailable.',true); return;}
+  const {data:{session}}=await client.auth.getSession();
+  if(!session) {status('Sign in to your account to use messaging.'); const a=el('a','Go to sign in'); a.href='parent-account.html'; $('msg-status').append(' ',a); return;}
+  access=await rpc('kha_messaging_access');
+  $('msg-workspace').hidden=!access.enabled || !access.scopes.length;
+  $('msg-new').hidden=!access.scopes.length;
+  await adminPanel();
+  if(!access.enabled) {status('Messaging is currently paused.'); return;}
+  if(!access.scopes.length) {status('No team assignments are available for messaging.'); return;}
+  $('msg-scope').replaceChildren();
+  access.scopes.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
+  updateKinds(); await refreshThreads(); status('');
+}
+$('msg-search').addEventListener('input',renderThreads);
+$('msg-new').onclick=()=>{ $('msg-compose').hidden=false; $('msg-subject').focus(); };
+$('msg-cancel').onclick=()=>{ $('msg-compose').hidden=true; $('msg-compose').reset(); };
+$('msg-scope').onchange=updateKinds;
+$('msg-kind').onchange=()=>updateFamilies().catch(showError);
+$('msg-compose').onsubmit=async e=>{
+  e.preventDefault(); if(busy) return;
+  const s=access.scopes[Number($('msg-scope').value)]; if(!s) return;
+  busy=true; const submit=e.currentTarget.querySelector('[type=submit]'); submit.disabled=true;
+  try {
+    const id=await rpc('kha_message_start',{p_kind:$('msg-kind').value,p_team:s.team_slug,p_age:s.age_group,
+      p_subject:$('msg-subject').value,p_body:$('msg-body').value,
+      p_family:$('msg-kind').value==='family' && s.role==='staff'?$('msg-family').value||null:null});
+    $('msg-compose').hidden=true; $('msg-compose').reset(); updateKinds();
+    await refreshThreads(); await openThread(id); status('Message sent.');
+  } catch(err){showError(err);} finally{busy=false;submit.disabled=false;}
+};
+initialize().catch(showError);
+setInterval(()=>{
+  if(!document.hidden && access?.enabled && access.scopes.length)
+    refreshThreads().catch(()=>{});
+},45000);

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Messages | Kings Hockey Academy</title>
+  <link rel="stylesheet" href="styles.css?mobile-review-1">
+  <link rel="stylesheet" href="team-messages.css?v=1">
+</head>
+<body>
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="teams.html">Teams</a><a href="schedule.html">Schedule</a><a href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <main class="msg-wrap">
+    <nav class="msg-links" aria-label="Account navigation"><a href="parent-account.html?view=dashboard">Account dashboard</a><a id="admin-back" href="admin-dashboard.html" hidden>Admin dashboard</a><span aria-current="page">Messages</span></nav>
+    <section class="msg-hero"><p>KINGS HOCKEY ACADEMY · PRIVATE ACCOUNT</p><h1>Team <em>messages.</em></h1><div>Announcements and conversations for your assigned teams.</div></section>
+    <p id="msg-status" role="status" aria-live="polite">Checking your account…</p>
+    <section id="msg-admin" class="msg-panel" hidden>
+      <h2>Messaging administration</h2>
+      <button id="msg-toggle" type="button"></button>
+      <h3>Reported messages</h3><div id="msg-reports"></div>
+    </section>
+    <section id="msg-workspace" hidden>
+      <div class="msg-toolbar"><h2>Inbox <span id="msg-unread"></span></h2><button id="msg-new" type="button">New conversation</button></div>
+      <form id="msg-compose" class="msg-panel" hidden>
+        <h3>New conversation</h3>
+        <label>Team and age group<select id="msg-scope" required></select></label>
+        <label>Conversation type<select id="msg-kind" required></select></label>
+        <label id="msg-family-label" hidden>Family<select id="msg-family"></select></label>
+        <p>Private family conversations are shared with assigned staff and reused for the same team and age group.</p>
+        <label>Subject<input id="msg-subject" maxlength="160" required></label>
+        <label>Message<textarea id="msg-body" maxlength="4000" rows="4" required></textarea></label>
+        <div class="msg-actions"><button type="submit">Send message</button><button id="msg-cancel" type="button">Cancel</button></div>
+      </form>
+      <div class="msg-grid">
+        <aside class="msg-panel"><label>Search conversations<input id="msg-search" type="search" placeholder="Search inbox"></label><div id="msg-threads"></div></aside>
+        <section class="msg-panel" id="msg-reader"><p>Select a conversation to read it.</p></section>
+      </div>
+    </section>
+  </main>
+  <script src="supabase-config.js"></script>
+  <script type="module" src="js/team-messages.js?v=1"></script>
+  <script src="js/navigation.js?mobile-nav-1"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+</body>
+</html>

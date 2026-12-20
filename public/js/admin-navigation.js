@@ -31,6 +31,7 @@
         <div class="admin-team-submenu"></div>
       </div>
       <a class="admin-top-link${['coaching-tools.html','admin-practice-planner.html','admin-drill-maker.html'].includes(page) ? ' is-current' : ''}" href="${url('coaching-tools.html')}" ${page==='coaching-tools.html'?'aria-current="page"':''}>COACHING TOOLS</a>
+      <a class="admin-top-link" href="${url('messages.html')}">MESSAGES</a>
       <a class="admin-top-link${['admin-notes.html','admin-test-pages.html'].includes(page) ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>SYSTEM IMPROVEMENTS</a>`;
 
     const programRoot = actions.querySelector('[data-admin-program-dropdown]');

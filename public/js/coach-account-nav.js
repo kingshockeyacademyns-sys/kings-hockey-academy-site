@@ -2,6 +2,7 @@
 export async function mountCoachAccountNav(root, client, session) {
   const { data, error } = await client.rpc('kha_my_access');
   const family = !error && data?.has_family_access === true;
+  const {data: messaging, error: messagingError} = await client.rpc('kha_messaging_access');
   const links = [
     ['Dashboard', 'parent-account.html?view=dashboard'],
     ...(family ? [
@@ -10,6 +11,7 @@ export async function mountCoachAccountNav(root, client, session) {
       ['Payments', 'parent-account.html?view=payments'],
       ['My Programs', 'parent-account.html?view=teams']
     ] : []),
+    ...( !messagingError && messaging?.enabled && messaging.scopes?.length ? [['Messages', 'messages.html']] : []),
     ['Coaching tools', 'coaching-tools.html']
   ];
   const bar = document.createElement('div');

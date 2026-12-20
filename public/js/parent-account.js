@@ -800,6 +800,8 @@ function syncSession(session) {
 }
 
 async function syncSessionState(session) {
+  document.querySelectorAll('[data-messages-nav],[data-dashboard-messages]').forEach(link => { link.hidden = true; });
+  document.querySelectorAll('[data-message-count]').forEach(n => { n.textContent = ''; });
   const coachDashboard = document.querySelector('[data-dashboard-coach]');
   const coachNav = document.querySelector('[data-coach-nav]');
   if (coachDashboard) coachDashboard.hidden = true;
@@ -830,6 +832,14 @@ async function syncSessionState(session) {
   const { data: access, error: accessError } = await client.rpc('kha_my_access');
   if (sessionSyncUserId !== session.user.id) return;
   const verifiedAccess = !accessError && access && typeof access === 'object' ? access : {};
+  client.rpc('kha_messaging_access').then(async ({data, error}) => {
+    if (error || sessionSyncUserId !== session.user.id || !data?.enabled || !data.scopes?.length) return;
+    document.querySelectorAll('[data-messages-nav],[data-dashboard-messages]').forEach(link => { link.hidden = false; });
+    const {data: threads, error: threadError} = await client.rpc('kha_message_threads');
+    if (threadError || sessionSyncUserId !== session.user.id) return;
+    const unread = (threads || []).filter(t => t.unread).length;
+    document.querySelectorAll('[data-message-count]').forEach(n => { n.textContent = unread ? '(' + unread + ')' : ''; });
+  }).catch(() => {});
   if (verifiedAccess.is_admin === true || (Array.isArray(verifiedAccess.team_staff) && verifiedAccess.team_staff.length)) {
     const { data: practiceAccess, error: practiceAccessError } = await client.rpc('kha_practice_access');
     if (sessionSyncUserId !== session.user.id) return;
