@@ -111,7 +111,7 @@ function shell() {
   root.innerHTML='<section class="dashboard-banner"><div><p class="dashboard-kicker">Kings Hockey Academy · Private tools</p><h1>'+(isDrill?'Drill <em>Maker.</em>':'Practice <em>Planner.</em>')+'</h1><p>'+(isDrill?'Draw, save and reuse Kings hockey drills.':'Build a timed practice using your saved Kings drills.')+'</p></div><div class="practice-actions"><button type="button" class="dashboard-refresh" data-new>New '+(isDrill?'drill':'practice')+' +</button></div></section>'+
     '<nav class="practice-tabs" aria-label="Practice tools"><a href="admin-practice-planner.html" '+(!isDrill?'aria-current="page"':'')+'>Practice Planner</a><a href="admin-drill-maker.html" '+(isDrill?'aria-current="page"':'')+'>Drill Maker</a></nav>'+
     '<p class="practice-message" data-message role="status" hidden></p><section class="practice-editor" data-editor hidden></section>'+
-    '<section class="practice-library"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
+    '<section class="practice-library '+(isDrill?'is-drill-library':'')+'"><div class="practice-heading"><div><p class="dashboard-kicker">Library</p><h2>Saved '+plural+'</h2></div></div>'+
     '<div class="practice-filters"><label>Search<input type="search" data-search placeholder="Search by name"></label><label>Show<select data-archive-view><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></label></div>'+
     (isDrill?'<label class="practice-template-check"><input type="checkbox" data-templates> Templates only</label>':'')+'<div data-library></div></section>';
   root.querySelector('[data-new]').onclick=()=>openEditor();
@@ -119,6 +119,8 @@ function shell() {
   root.querySelector('[data-archive-view]').onchange=e=>{archiveView=e.target.value;renderLibrary();};
   root.querySelector('[data-templates]')?.addEventListener('change',e=>{templatesOnly=e.target.checked;renderLibrary();});
   root.querySelector('[data-library]').onclick=async e=>{
+    const menu=e.target.closest('details.practice-row-menu');
+    root.querySelectorAll('.practice-row-menu[open]').forEach(m=>{if(m!==menu||e.target.closest('button'))m.open=false;});
     const b=e.target.closest('button[data-open],button[data-archive],button[data-print],button[data-duplicate],button[data-delete]');
     if(!b) return;
     const item=items.find(i=>i.id===(b.dataset.open||b.dataset.archive||b.dataset.print||b.dataset.duplicate||b.dataset.delete));
@@ -129,6 +131,12 @@ function shell() {
     else if(b.dataset.delete) await deleteItem(item);
     else await archive(item);
   };
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('.practice-row-menu')) root.querySelectorAll('.practice-row-menu[open]').forEach(m=>m.open=false);
+  });
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape') {const menu=e.target.closest('.practice-row-menu[open]');if(menu){menu.open=false;menu.querySelector('summary').focus();}}
+  });
   renderLibrary();
 }
 function renderLibrary() {
@@ -138,6 +146,9 @@ function renderLibrary() {
   host.innerHTML=rows.length?rows.map(i=>{
     const c=i.content||{};
     const subtitle=isDrill?[drillAgeLabel(c),c.skill,c.minutes?c.minutes+' min':'']: [c.team,c.age,c.date,c.minutes?c.minutes+' min':''];
+    if(isDrill) return '<article class="practice-library-card practice-drill-row"><div class="drill-row-info"><h3>'+esc(i.title)+'</h3><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small></div>'+
+      '<div class="drill-row-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><details class="practice-row-menu"><summary aria-label="More actions for '+esc(i.title)+'">•••</summary><div>'+
+      '<button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete</button></div></details></div></article>';
     return '<article class="practice-library-card"><div><small>'+esc(subtitle.filter(Boolean).join(' · '))+(c.template?' · Template':'')+(i.archived?' · Archived':'')+'</small><h3>'+esc(i.title)+'</h3></div>'+
       '<div class="practice-actions"><button type="button" data-open="'+esc(i.id)+'">Open</button><button type="button" data-duplicate="'+esc(i.id)+'">Duplicate</button><button type="button" data-print="'+esc(i.id)+'">Print</button><button type="button" data-archive="'+esc(i.id)+'">'+(i.archived?'Restore':'Archive')+'</button><button type="button" class="practice-delete" data-delete="'+esc(i.id)+'">Delete</button></div></article>';
   }).join(''):'<p class="practice-empty">No '+plural+' to show.</p>';
