@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=41';
+import { mountRink, rinkSvg, rinkLayouts, composeRink, printRinkZones, flexibleSourceBounds } from './practice-rink.js?v=42';
 import { arrangeRink, orientPlacement } from './practice-layout.js?v=2';
 import { mountCoachAccountNav } from './coach-account-nav.js?v=1';
 
@@ -660,7 +660,7 @@ function printItem(name,content,type) {
           }
           if(batch.length)diagram=printArrangement(batch,zone)?.diagram;
         }
-        if(diagram)preview.innerHTML='<small>First sheet preview</small>'+rinkSvg(diagram);
+        if(diagram)preview.innerHTML='<small>First sheet preview</small>'+rinkSvg(diagram,new Set(),false,null,true);
       }
     }
   };
@@ -677,7 +677,7 @@ function printItem(name,content,type) {
 async function renderPrintItem(name,content,type,options) {
   const sheet=document.querySelector('[data-print-sheet]')||document.body.appendChild(document.createElement('section'));
   sheet.dataset.printSheet='';sheet.className='practice-print-sheet';
-  const diagram=(d,zones)=>d?'<div class="print-rink">'+(zones?rinkSvg(d).replace('<g data-rink-shapes="">',printRinkZones(d,zones)+'<g data-rink-shapes="">'):rinkSvg(d))+'</div>':'';
+  const diagram=(d,zones)=>d?'<div class="print-rink">'+(zones?rinkSvg(d,new Set(),false,null,true).replace('<g data-rink-shapes="">',printRinkZones(d,zones)+'<g data-rink-shapes="">'):rinkSvg(d,new Set(),false,null,true))+'</div>':'';
   const notes=(label,value)=>value?'<section><h3>'+label+'</h3><p class="print-notes">'+esc(value)+'</p></section>':'';
   const teamLogos={'Nova Scotia Kings':'nova-scotia-kings.png','Nova Scotia Vipers':'nova-scotia-vipers.png','Quebec Predators':'quebec-predators-transparent.png','Montreal Sentinels':'montreal-sentinels-transparent.png'};
   const teamLogo=type==='plan'?teamLogos[content.team]:null;

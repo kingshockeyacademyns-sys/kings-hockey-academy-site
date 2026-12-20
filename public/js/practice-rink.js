@@ -377,14 +377,15 @@ function shapeLayer(d,selected=new Set(),interactive=false) {
     return '<defs><clipPath id="'+id+'"><rect x="'+b.x+'" y="'+b.y+'" width="'+b.width+'" height="'+b.height+'"/></clipPath></defs><g clip-path="url(#'+id+')">'+markup+'</g>';
   }).join('');
 }
-export function rinkSvg(input,selected=new Set(),interactive=false,camera=null) {
+export function rinkSvg(input,selected=new Set(),interactive=false,camera=null,printWatermark=false) {
   const d=normalize(input),base=viewBounds(d),{x,y,width,height}=camera||base,id='rink-clip-'+(++svgSequence);
   const vertical=d.orientation==='vertical',w=vertical?height:width,h=vertical?width:height;
   const box=vertical?'0 0 '+w+' '+h:x+' '+y+' '+w+' '+h;
   const transform=vertical?' transform="translate('+height+' 0) rotate(90) translate('+(-x)+' '+(-y)+')"':'';
   const zones=Array.isArray(d.zoneRects)?'<g fill="none" stroke="#777" stroke-width="2" stroke-dasharray="9 7" pointer-events="none">'+
     d.zoneRects.map(b=>'<rect x="'+Number(b.x)+'" y="'+Number(b.y)+'" width="'+Number(b.width)+'" height="'+Number(b.height)+'"/>').join('')+'</g>':'';
-  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,['full','center','centerHalf','endCenterHalf'].includes(d.surface))+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
+  const fullView=d.surface==='full'&&(!camera||(camera.width>=base.width&&camera.height>=base.height));
+  return '<svg xmlns="'+ns+'" width="'+w+'" height="'+h+'" viewBox="'+box+'" overflow="hidden" role="img" aria-label="Hockey rink diagram" '+(interactive?'class="rink-canvas" data-rink-view="'+d.surface+'"':'')+'><g data-rink-world=""'+transform+'>'+ice(id,printWatermark||fullView)+zones+'<g data-rink-shapes="">'+shapeLayer(d,selected,interactive)+'</g></g></svg>';
 }
 export function printRinkZones(input,zones) {
   const d=normalize(input),b=viewBounds(d),x=b.x,y=b.y,w=b.width,h=b.height;
