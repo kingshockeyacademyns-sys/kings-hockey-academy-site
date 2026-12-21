@@ -59,7 +59,7 @@ function option(value, text) {
 }
 function scopeName(s) { return (teams[s.team_slug] || s.team_slug) + ' · ' + s.age_group; }
 function recipientText(t) {
-  return t.kind==='peer' ? (t.peer_name||'Parent')+(t.peer_code?' · '+t.peer_code:'') :
+  return t.kind==='peer' ? (t.peer_name||'Parent') :
     (t.family_name||'')+(t.family_email?' · '+t.family_email:'');
 }
 function dateText(d) { return new Date(d).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}); }
@@ -184,7 +184,7 @@ async function updateFamilies() {
   if(version!==familyVersion) return;
   $('msg-family').append(option('',families.length?(peer?'Select one parent':'Select a family'):'No assigned families'));
   for(const f of families) $('msg-family').append(option(f.id,f.name+
-    (peer?(f.players?' · Player: '+f.players:'')+' · '+f.code:(f.email?' · '+f.email:''))));
+    (peer?(f.players?' · Player: '+f.players:''):(f.email?' · '+f.email:''))));
 }
 async function adminPanel() {
   $('msg-admin').hidden=!access.is_admin;
