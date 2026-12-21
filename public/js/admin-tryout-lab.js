@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, exampleEvent } from './tryout-lab-model.mjs';
 import {pruneScoring, criteriaFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=2';
+import {createScoring} from './tryout-scoring-ui.mjs?v=3';
 import {createResults} from './tryout-results-ui.mjs';
 import {createSelectionBoard} from './tryout-selection-ui.mjs';
 import {pruneSelection} from './tryout-selection-model.mjs';

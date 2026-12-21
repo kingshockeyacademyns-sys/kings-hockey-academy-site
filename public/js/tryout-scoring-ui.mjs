@@ -45,14 +45,43 @@ export function createScoring(root, getEvent, update) {
     controls.append(selector('Session',sessions.map(s=>[s.id,s.name+' · '+s.date]),sessionId,v=>{sessionId=v; evaluatorId='';}),
       selector('Player',players.map(p=>[p.id,'#'+p.number+' · '+p.position]),playerId,v=>{playerId=v;}));
     root.append(controls);
+    const assignment=el('details');
+    assignment.className='lab-assignment';
+    assignment.open=!evaluators.length;
+    assignment.append(el('summary',evaluators.length?'Manage session evaluators':'Assign evaluators to this session'));
+    if (!event.evaluators.length) {
+      assignment.append(el('p','Add evaluators under Setup → Evaluators first.'));
+    } else {
+      assignment.append(el('p','Choose who will evaluate this session, then save the assignment.'));
+      const checks=event.evaluators.map(e=>{
+        const label=el('label'), input=el('input'); input.type='checkbox';
+        input.checked=(session.evaluatorIds || []).includes(e.id);
+        label.append(input,document.createTextNode(e.name)); assignment.append(label);
+        return [e.id,input];
+      });
+      const actions=el('div'); actions.className='lab-actions';
+      actions.append(btn('Select all',()=>checks.forEach(([,input])=>{input.checked=true;})),
+        btn('Save evaluator assignments',()=>{
+          const ids=checks.filter(([,input])=>input.checked).map(([id])=>id);
+          const removed=(event.evaluations || []).some(r=>r.sessionId===sessionId && !ids.includes(r.evaluatorId));
+          if (removed && !confirm('Removing an evaluator will delete their scores for this session. Continue?')) return;
+          if (!canLeave()) return;
+          update(e=>{
+            e.sessions.find(s=>s.id===sessionId).evaluatorIds=ids;
+            e.evaluations=(e.evaluations || []).filter(r=>r.sessionId!==sessionId || ids.includes(r.evaluatorId));
+          },'Evaluator assignments saved.');
+        }));
+      assignment.append(actions);
+    }
+    root.append(assignment);
     if (evaluators.length) {
       root.append(selector('Evaluator',evaluators.map(e=>[e.id,e.name]),evaluatorId,v=>{evaluatorId=v;}));
-      const printActions=el('div'); printActions.className='lab-actions';
-      printActions.append(
-        btn('Print selected evaluator’s scorecards',()=>printScorecards(scorecardPages(event,sessionId,[evaluatorId]))),
-        btn('Print all assigned evaluators’ scorecards',()=>printScorecards(scorecardPages(event,sessionId,evaluators.map(e=>e.id)))));
-      root.append(printActions);
     }
+    const printActions=el('div'); printActions.className='lab-actions';
+    const printSelected=btn('Print selected evaluator’s scorecards',()=>printScorecards(scorecardPages(event,sessionId,[evaluatorId])));
+    const printAll=btn('Print all assigned evaluators’ scorecards',()=>printScorecards(scorecardPages(event,sessionId,evaluators.map(e=>e.id))));
+    printSelected.disabled=printAll.disabled=!evaluators.length;
+    printActions.append(printSelected,printAll); root.append(printActions);
     root.append(el('h3','Enter evaluator results'),
       el('p','Select the session, player and evaluator above. Mark attendance, then enter the scores and notes below. Save a draft or submit the completed evaluation.'));
     const status = attendanceFor(event,sessionId,playerId);
@@ -73,7 +102,10 @@ export function createScoring(root, getEvent, update) {
     const marked = players.filter(p=>attendanceFor(event,sessionId,p.id)!=='Unmarked').length;
     const scored = (event.evaluations || []).filter(r=>r.sessionId===sessionId && r.evaluatorId===evaluatorId && r.status==='Submitted').length;
     root.append(el('p',marked+' / '+players.length+' attendance marked'));
-    if (!evaluators.length) { root.append(el('p','Assign an evaluator to this session in Setup to score players.')); return; }
+    if (!evaluators.length) {
+      root.append(el('p','Save at least one evaluator assignment above to enable printing and score entry.'));
+      return;
+    }
     root.append(el('p',scored+' / '+players.length+' submitted evaluations for this evaluator'));
     const nav = el('div'); nav.className='lab-actions';
     const index = players.findIndex(p=>p.id===playerId);
