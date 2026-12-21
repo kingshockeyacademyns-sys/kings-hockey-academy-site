@@ -3,12 +3,14 @@ import { ages, positions, blankStore, newEvent, validate, removeItem, exampleEve
 import {pruneScoring, criteriaFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
 import {createScoring} from './tryout-scoring-ui.mjs';
 import {createResults} from './tryout-results-ui.mjs';
+import {createSelectionBoard} from './tryout-selection-ui.mjs';
+import {pruneSelection} from './tryout-selection-model.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
-let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup';
+let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '';
 const event = () => store.events.find(item => item.id === selected);
 const dialog = $('[data-dialog]'), form = $('[data-form]');
 const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
@@ -21,7 +23,12 @@ const results = createResults($('[data-results-content]'), event, (change, messa
   change(next.events.find(item => item.id === selected));
   return save(next, message);
 });
-const canLeave = () => scoring.canLeave() && results.canLeave();
+const selection = createSelectionBoard($('[data-selection-content]'), event, (change, message) => {
+  const next = copy();
+  change(next.events.find(item => item.id === selected));
+  return save(next, message);
+}, () => actor);
+const canLeave = () => scoring.canLeave() && results.canLeave() && selection.canLeave();
 function notice(message) {
   $('[data-notice]').textContent = message;
   $('[data-notice]').hidden = !message;
@@ -67,9 +74,11 @@ function render() {
   $('[data-setup]').hidden = mode !== 'setup';
   $('[data-evaluation]').hidden = mode !== 'evaluation';
   $('[data-results]').hidden = mode !== 'results';
+  $('[data-selection]').hidden = mode !== 'selection';
   for (const node of document.querySelectorAll('[data-mode]')) node.setAttribute('aria-current', String(node.dataset.mode === mode));
   if (mode === 'evaluation') scoring.render();
   if (mode === 'results') results.render();
+  if (mode === 'selection') selection.render();
   for (const node of document.querySelectorAll('[data-tab]')) {
     node.setAttribute('aria-current', String(node.dataset.tab === tab));
   }
@@ -95,11 +104,12 @@ function render() {
     info.append(element('small', details.filter(Boolean).join(' · ')));
     const actions = element('div', undefined, 'lab-actions');
     actions.append(button('Edit', () => openForm(tab, row)), button('Remove', () => {
-      if (!confirm('Remove this test '+singular[tab]+' and its associated scores or attendance?')) return;
+      if (!confirm('Remove this test '+singular[tab]+' and its associated scores, attendance or selection decisions?')) return;
       const next = copy();
       const target = next.events.find(e => e.id === selected);
       removeItem(target, tab, row.id);
       pruneScoring(target, tab, row.id);
+      pruneSelection(target, tab, row.id);
       save(next, 'Test '+singular[tab]+' removed.');
     }));
     line.append(info, actions);
@@ -271,6 +281,7 @@ async function initialize() {
     return;
   }
   key = 'kha-tryout-lab-v1:'+session.user.id;
+  actor = session.user.email || session.user.id;
   const saved = localStorage.getItem(key);
   if (saved !== null) {
     store = JSON.parse(saved);

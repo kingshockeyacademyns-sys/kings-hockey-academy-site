@@ -1,0 +1,41 @@
+export const statuses = ['Under review','Next evaluation','Alternate','Selected','Released'];
+export const finalStatuses = ['Alternate','Selected','Released'];
+export const selectionFor = event => event.selection || {teams:[],decisions:[],history:[]};
+export function ensureSelection(event) {
+  if (!event.selection) event.selection={teams:[],decisions:[],history:[]};
+  return event.selection;
+}
+export const decisionFor = (event,playerId) => selectionFor(event).decisions.find(d=>d.playerId===playerId);
+export const selectedCount = (event,teamId,exceptPlayer='') => selectionFor(event).decisions.filter(d=>d.status==='Selected' && d.teamId===teamId && d.playerId!==exceptPlayer).length;
+export function validateTeam(event,team) {
+  if(!team.name?.trim() || !Number.isInteger(team.capacity) || team.capacity<1 || team.capacity>100) return 'Enter a team name and a capacity from 1 to 100.';
+  if(selectionFor(event).teams.some(t=>t.id!==team.id && t.name.toLowerCase()===team.name.trim().toLowerCase())) return 'A test team already uses that name.';
+  if(team.id && selectedCount(event,team.id)>team.capacity) return 'Capacity is below the current selected player count.';
+  return '';
+}
+export function validateDecision(event,decision,approve=false) {
+  if(!event.players.some(p=>p.id===decision.playerId)) return 'Player not found.';
+  if(!statuses.includes(decision.status) || !decision.reason?.trim()) return 'Choose a status and enter a reason.';
+  if(approve && !finalStatuses.includes(decision.status)) return 'Only selected, alternate or released decisions can be approved.';
+  const team=selectionFor(event).teams.find(t=>t.id===decision.teamId);
+  if(decision.teamId && !team) return 'The selected test team does not exist.';
+  if(decision.status==='Selected' && !team) return 'Choose a test team for a selected player.';
+  if(!['Selected','Alternate'].includes(decision.status) && decision.teamId) return 'Only selected or alternate players can be assigned to a team.';
+  if(decision.status==='Selected' && selectedCount(event,team.id,decision.playerId)>=team.capacity) return 'This test team is at capacity.';
+  return '';
+}
+export function recordDecision(event,decision,actor,approve=false,at=new Date().toISOString()) {
+  const issue=validateDecision(event,decision,approve);
+  if(issue) return issue;
+  const board=ensureSelection(event);
+  const saved={playerId:decision.playerId,status:decision.status,teamId:decision.teamId || '',reason:decision.reason.trim(),
+    approved:approve,actor,updatedAt:at};
+  board.decisions=[...board.decisions.filter(d=>d.playerId!==saved.playerId),saved];
+  board.history.push({...saved,action:approve?'Approved':'Saved'});
+  return '';
+}
+export function pruneSelection(event,kind,id) {
+  if(kind!=='players' || !event.selection) return;
+  event.selection.decisions=event.selection.decisions.filter(d=>d.playerId!==id);
+  event.selection.history=event.selection.history.filter(d=>d.playerId!==id);
+}
