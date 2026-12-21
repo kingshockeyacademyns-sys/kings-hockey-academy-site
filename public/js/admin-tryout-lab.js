@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
 import {pruneScoring} from './tryout-scoring-model.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=5';
+import {createScoring} from './tryout-scoring-ui.mjs?v=6';
 import {createResults} from './tryout-results-ui.mjs';
 import {createSelectionBoard} from './tryout-selection-ui.mjs';
 import {pruneSelection} from './tryout-selection-model.mjs';
@@ -258,6 +258,7 @@ $('[data-event]').addEventListener('change', e => {
 for (const node of document.querySelectorAll('[data-mode]')) node.addEventListener('click', () => {
   if (node.dataset.mode === mode || !canLeave()) return;
   mode = node.dataset.mode; notice(''); render();
+  if (mode === 'evaluation') $('[data-evaluation]').scrollIntoView({block:'start',behavior:'smooth'});
 });
 for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => { tab = node.dataset.tab; notice(''); render(); });
 $('[data-add]').addEventListener('click', () => {
