@@ -1,13 +1,20 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, exampleEvent } from './tryout-lab-model.mjs';
+import {pruneScoring} from './tryout-scoring-model.mjs';
+import {createScoring} from './tryout-scoring-ui.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
-let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null;
+let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup';
 const event = () => store.events.find(item => item.id === selected);
 const dialog = $('[data-dialog]'), form = $('[data-form]');
+const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
+  const next = copy();
+  change(next.events.find(item => item.id === selected));
+  return save(next, message);
+});
 function notice(message) {
   $('[data-notice]').textContent = message;
   $('[data-notice]').hidden = !message;
@@ -50,6 +57,10 @@ function render() {
   $('[data-title]').textContent = item.name;
   $('[data-summary]').textContent = [item.age, item.season, item.level, 'Roster target: '+item.capacity].filter(Boolean).join(' · ');
   $('[data-stats]').replaceChildren(...Object.keys(labels).map(k => element('span', item[k].length+' '+labels[k].toLowerCase())));
+  $('[data-setup]').hidden = mode !== 'setup';
+  $('[data-evaluation]').hidden = mode !== 'evaluation';
+  for (const node of document.querySelectorAll('[data-mode]')) node.setAttribute('aria-current', String(node.dataset.mode === mode));
+  if (mode === 'evaluation') scoring.render();
   for (const node of document.querySelectorAll('[data-tab]')) {
     node.setAttribute('aria-current', String(node.dataset.tab === tab));
   }
@@ -75,9 +86,11 @@ function render() {
     info.append(element('small', details.filter(Boolean).join(' · ')));
     const actions = element('div', undefined, 'lab-actions');
     actions.append(button('Edit', () => openForm(tab, row)), button('Remove', () => {
-      if (!confirm('Remove this test '+singular[tab]+'?')) return;
+      if (!confirm('Remove this test '+singular[tab]+' and its associated scores or attendance?')) return;
       const next = copy();
-      removeItem(next.events.find(e => e.id === selected), tab, row.id);
+      const target = next.events.find(e => e.id === selected);
+      removeItem(target, tab, row.id);
+      pruneScoring(target, tab, row.id);
       save(next, 'Test '+singular[tab]+' removed.');
     }));
     line.append(info, actions);
@@ -160,7 +173,20 @@ form.addEventListener('submit', e => {
     if (id) Object.assign(next.events.find(item => item.id === id), values);
     else { nextSelected = makeId(); next.events.push(newEvent(values,nextSelected)); }
   } else {
-    const target = next.events.find(item => item.id === selected)[kind];
+    const event = next.events.find(item => item.id === selected);
+    const target = event[kind];
+    if (id && kind === 'players') {
+      const old = target.find(item => item.id === id);
+      if ((old.position === 'Goalie') !== (values.position === 'Goalie') && (event.evaluations || []).some(r => r.playerId === id)) {
+        if (!confirm('Changing between goalie and skater will remove this player’s incompatible test evaluations. Continue?')) return;
+        event.evaluations = event.evaluations.filter(r => r.playerId !== id);
+      }
+    }
+    if (id && kind === 'sessions') {
+      const removed = (event.evaluations || []).filter(r => r.sessionId === id && !values.evaluatorIds.includes(r.evaluatorId));
+      if (removed.length && !confirm('Removing assigned evaluators will also remove their scores for this session. Continue?')) return;
+      event.evaluations = (event.evaluations || []).filter(r => r.sessionId !== id || values.evaluatorIds.includes(r.evaluatorId));
+    }
     if (id) Object.assign(target.find(item => item.id === id), values);
     else target.push({id:makeId(), ...values});
   }
@@ -170,9 +196,10 @@ form.addEventListener('submit', e => {
   else { selected = previous; $('[data-form-error]').textContent = 'Could not save. Check browser storage.'; $('[data-form-error]').hidden = false; }
 });
 $('[data-cancel]').addEventListener('click', () => dialog.close());
-$('[data-new-event]').addEventListener('click', () => openForm('event'));
-$('[data-edit-event]').addEventListener('click', () => openForm('event', event()));
+$('[data-new-event]').addEventListener('click', () => { if (scoring.canLeave()) openForm('event'); });
+$('[data-edit-event]').addEventListener('click', () => { if (scoring.canLeave()) openForm('event', event()); });
 $('[data-delete-event]').addEventListener('click', () => {
+  if (!scoring.canLeave()) return;
   if (!event() || !confirm('Delete this test tryout and all its test entries?')) return;
   const next = copy();
   next.events = next.events.filter(item => item.id !== selected);
@@ -181,13 +208,21 @@ $('[data-delete-event]').addEventListener('click', () => {
   if (!save(next, 'Test tryout deleted.')) selected = previous;
 });
 $('[data-sample]').addEventListener('click', () => {
+  if (!scoring.canLeave()) return;
   const next = copy(), sample = exampleEvent(makeId);
   next.events.push(sample);
   const previous = selected;
   selected = sample.id;
   if (!save(next, 'Fictional example loaded.')) selected = previous;
 });
-$('[data-event]').addEventListener('change', e => { selected = e.target.value; notice(''); render(); });
+$('[data-event]').addEventListener('change', e => {
+  if (!scoring.canLeave()) { e.target.value = selected; return; }
+  selected = e.target.value; notice(''); render();
+});
+for (const node of document.querySelectorAll('[data-mode]')) node.addEventListener('click', () => {
+  if (node.dataset.mode === mode || !scoring.canLeave()) return;
+  mode = node.dataset.mode; notice(''); render();
+});
 for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => { tab = node.dataset.tab; notice(''); render(); });
 $('[data-add]').addEventListener('click', () => openForm(tab));
 

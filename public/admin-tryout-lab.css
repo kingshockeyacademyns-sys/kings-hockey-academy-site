@@ -15,6 +15,10 @@
 .lab-stats { margin-top:14px; }
 .lab-stats span { background:#eee5d5; padding:9px 14px; font-weight:600; }
 .lab-tabs button[aria-current="true"] { background:#242117; color:#e8bf66; }
+.lab-score-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:16px 0; }
+.lab [data-scoring] > label, .lab [data-scoring] form > label { margin:12px 0; max-width:600px; }
+.lab [data-scoring] h3 { border-top:1px solid #d8cebb; padding-top:16px; }
+.lab [data-scoring] button:disabled { opacity:.5; cursor:default; }
 .lab-item { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #ddd2bf; padding:14px 0; }
 .lab-item small { display:block; color:#665b49; margin-top:4px; }
 .lab-dialog { width:min(460px, 90vw); border:1px solid #bca77f; background:#faf8f2; color:#242117; padding:22px; }

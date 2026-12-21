@@ -1,0 +1,111 @@
+import {criteriaFor, attendanceOptions, checkScores, scoreKey, attendanceFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
+
+export function createScoring(root, getEvent, update) {
+  let sessionId = '', evaluatorId = '', playerId = '', dirty = false, eventId = '';
+  const el = (tag, text) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; };
+  const btn = (text, action) => { const n = el('button',text); n.type='button'; n.addEventListener('click',action); return n; };
+  function canLeave() {
+    if (!dirty) return true;
+    if (!confirm('Discard unsaved scoring changes?')) return false;
+    dirty = false;
+    render();
+    return true;
+  }
+  function selector(label, options, value, change) {
+    const wrap = el('label',label), select = el('select');
+    for (const [id,name] of options) select.append(new Option(name,id));
+    select.value = value;
+    select.addEventListener('change', () => {
+      if (!canLeave()) { select.value = value; return; }
+      change(select.value); render();
+    });
+    wrap.append(select); return wrap;
+  }
+  function render() {
+    root.replaceChildren();
+    const event = getEvent();
+    if (!event) return;
+    if (eventId !== event.id) { eventId=event.id; sessionId=''; evaluatorId=''; playerId=''; dirty=false; }
+    const sessions = [...event.sessions].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+    if (!sessions.some(s=>s.id===sessionId)) sessionId=sessions[0]?.id || '';
+    if (!sessionId || !event.players.length) {
+      root.append(el('p','Add at least one session and player in Setup to start.'));
+      return;
+    }
+    const session = sessions.find(s=>s.id===sessionId);
+    const evaluators = event.evaluators.filter(e=>(session.evaluatorIds || []).includes(e.id));
+    if (!evaluators.some(e=>e.id===evaluatorId)) evaluatorId=evaluators[0]?.id || '';
+    const players = [...event.players].sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}));
+    if (!players.some(p=>p.id===playerId)) playerId=players[0].id;
+    const player = players.find(p=>p.id===playerId);
+    const controls = el('div'); controls.className='lab-score-controls';
+    controls.append(selector('Session',sessions.map(s=>[s.id,s.name+' · '+s.date]),sessionId,v=>{sessionId=v; evaluatorId='';}),
+      selector('Player',players.map(p=>[p.id,'#'+p.number+' · '+p.name+' · '+p.position]),playerId,v=>{playerId=v;}));
+    root.append(controls);
+    const status = attendanceFor(event,sessionId,playerId);
+    const attendance = el('label','Attendance'), select = el('select');
+    for (const option of attendanceOptions) select.append(new Option(option,option));
+    select.value=status;
+    select.addEventListener('change', () => {
+      const next = select.value;
+      if (next !== 'Present' && (event.evaluations || []).some(r=>r.sessionId===sessionId && r.playerId===playerId)) {
+        select.value=status;
+        alert('Remove this player’s scores for this session before changing attendance away from Present.');
+        return;
+      }
+      if (!canLeave()) { select.value=status; return; }
+      if (!update(e=>setAttendance(e,sessionId,playerId,next),'Attendance saved.')) select.value=status;
+    });
+    attendance.append(select); root.append(attendance);
+    const marked = players.filter(p=>attendanceFor(event,sessionId,p.id)!=='Unmarked').length;
+    const scored = (event.evaluations || []).filter(r=>r.sessionId===sessionId && r.evaluatorId===evaluatorId && r.status==='Submitted').length;
+    root.append(el('p',marked+' / '+players.length+' attendance marked'));
+    if (!evaluators.length) { root.append(el('p','Assign an evaluator to this session in Setup to score players.')); return; }
+    root.append(selector('Test evaluator',evaluators.map(e=>[e.id,e.name]),evaluatorId,v=>{evaluatorId=v;}));
+    root.append(el('p',scored+' / '+players.length+' submitted evaluations for this evaluator'));
+    const nav = el('div'); nav.className='lab-actions';
+    const index = players.findIndex(p=>p.id===playerId);
+    const prev=btn('Previous player',()=>{if(canLeave()){playerId=players[index-1].id;render();}});
+    const next=btn('Next player',()=>{if(canLeave()){playerId=players[index+1].id;render();}});
+    prev.disabled=index===0; next.disabled=index===players.length-1;
+    nav.append(prev,next); root.append(nav);
+    if (status!=='Present') { root.append(el('p','Mark this player Present to enter scores.')); return; }
+    const key=scoreKey(sessionId,playerId,evaluatorId);
+    const saved=(event.evaluations || []).find(r=>scoreKey(r.sessionId,r.playerId,r.evaluatorId)===key);
+    root.append(el('h3',(player.position==='Goalie'?'Goalie':'Skater')+' evaluation · '+(saved?.status || 'Not started')));
+    root.append(el('p','Rate each criterion from 1 (needs development) to 10 (excellent). Leave unobserved skills blank and save a draft.'));
+    const form=el('form'), grid=el('div'); grid.className='lab-score-controls';
+    const inputs = {};
+    for (const [criterion,label] of criteriaFor(player)) {
+      const wrap=el('label',label), input=el('select');
+      input.append(new Option('Not scored',''));
+      for(let i=1;i<=10;i++) input.append(new Option(String(i),String(i)));
+      input.value=saved?.scores?.[criterion] == null ? '' : String(saved.scores[criterion]);
+      inputs[criterion]=input; wrap.append(input); grid.append(wrap);
+    }
+    const noteLabel=el('label','Evaluator notes'), notes=el('textarea');
+    notes.rows=4; notes.maxLength=2000; notes.value=saved?.notes || ''; noteLabel.append(notes);
+    const error=el('p'); error.setAttribute('role','alert');
+    form.append(grid,noteLabel,error);
+    form.addEventListener('input',()=>{dirty=true;});
+    form.addEventListener('change',()=>{dirty=true;});
+    form.addEventListener('submit',e=>e.preventDefault());
+    const actions=el('div'); actions.className='lab-actions';
+    function persist(status) {
+      const scores=Object.fromEntries(Object.entries(inputs).filter(([,v])=>v.value!=='').map(([k,v])=>[k,Number(v.value)]));
+      const issue=checkScores(player,scores,status==='Submitted');
+      if(issue){error.textContent=issue;return;}
+      const previous=dirty; dirty=false;
+      if(!update(e=>upsertEvaluation(e,{sessionId,playerId,evaluatorId,scores,notes:notes.value.trim(),status,updatedAt:new Date().toISOString()}),'Evaluation '+(status==='Submitted'?'submitted.':'draft saved.'))) dirty=previous;
+    }
+    actions.append(btn('Save draft',()=>persist('Draft')),btn('Submit evaluation',()=>persist('Submitted')));
+    if(saved) actions.append(btn('Delete evaluation',()=>{
+      if(!confirm('Delete this evaluator’s test scores and notes?')) return;
+      const previous=dirty; dirty=false;
+      if(!update(e=>{e.evaluations=(e.evaluations || []).filter(r=>scoreKey(r.sessionId,r.playerId,r.evaluatorId)!==key);},'Evaluation deleted.')) dirty=previous;
+    }));
+    form.append(actions); root.append(form);
+  }
+  window.addEventListener('beforeunload', e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+  return {render,canLeave};
+}
