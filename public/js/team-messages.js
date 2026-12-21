@@ -7,7 +7,7 @@ const teams = {
   'nova-scotia-kings':'Nova Scotia Kings', 'nova-scotia-vipers':'Nova Scotia Vipers',
   'quebec-predators':'Quebec Predators', 'montreal-sentinels':'Montreal Sentinels'
 };
-const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion'};
+const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion',peer:'Private parent conversation'};
 let access, activeSession, threads = [], selected = null, messages = [], busy = false, readVersion = 0, familyVersion = 0;
 function el(tag, text, cls) {
   const n = document.createElement(tag);
@@ -58,6 +58,10 @@ function option(value, text) {
   const n = el('option',text); n.value = value; return n;
 }
 function scopeName(s) { return (teams[s.team_slug] || s.team_slug) + ' · ' + s.age_group; }
+function recipientText(t) {
+  return t.kind==='peer' ? (t.peer_name||'Parent')+(t.peer_code?' · '+t.peer_code:'') :
+    (t.family_name||'')+(t.family_email?' · '+t.family_email:'');
+}
 function dateText(d) { return new Date(d).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}); }
 function button(text, handler) {
   const b=el('button',text); b.type='button'; b.addEventListener('click',handler); return b;
@@ -68,12 +72,12 @@ function renderThreads() {
   const q=$('msg-search').value.trim().toLowerCase();
   const unread=threads.filter(t=>t.unread).length;
   $('msg-unread').textContent=unread ? '· '+unread+' unread' : '';
-  const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]+' '+(t.family_name||'')+' '+(t.family_email||'')).toLowerCase().includes(q));
+  const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]+' '+recipientText(t)).toLowerCase().includes(q));
   if (!visible.length) root.append(el('p',q?'No matching conversations.':'No conversations yet.'));
   for (const t of visible) {
     const b=button(t.subject,()=>openThread(t.id).catch(showError));
     b.className='msg-thread'; b.setAttribute('aria-current',String(t.id===selected));
-    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.family_email?' · '+t.family_email:'')+(t.unread?' · Unread':'')));
+    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):'')+(t.unread?' · Unread':'')));
     root.append(b);
   }
 }
@@ -101,7 +105,7 @@ function renderReader() {
   root.replaceChildren(); root.dataset.threadId=selected || '';
   const t=threads.find(t=>t.id===selected);
   if (!t) {root.append(el('p','Select a conversation to read it.')); return;}
-  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(t.family_name?' · '+t.family_name:'')+(t.family_email?' · '+t.family_email:''),'msg-meta'));
+  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):''),'msg-meta'));
   if (messages.length===100 || (messages.length>100 && hasOlder)) {
     root.append(button('Load older messages',()=>loadOlder().catch(showError)));
   }
@@ -161,21 +165,26 @@ async function reportMessage(id) {
 function updateKinds() {
   const s=access.scopes[Number($('msg-scope').value)];
   $('msg-kind').replaceChildren();
-  const choices=s?.role==='staff'?['announcement','family','staff']:['family'];
+  const choices=s?.role==='staff'?['announcement','family','staff']:['family','peer'];
   for(const k of choices) $('msg-kind').append(option(k,kinds[k]));
   updateFamilies().catch(showError);
 }
 async function updateFamilies() {
   const version=++familyVersion;
   const s=access.scopes[Number($('msg-scope').value)];
-  const needs=$('msg-kind').value==='family' && s?.role==='staff';
+  const peer=$('msg-kind').value==='peer' && s?.role==='family';
+  const needs=peer || ($('msg-kind').value==='family' && s?.role==='staff');
+  $('msg-compose-help').textContent=peer
+    ? 'Choose one parent from this team and age group. Only the two parent accounts can read this conversation.'
+    : 'Private family conversations are shared with assigned staff and reused for the same team and age group.';
   $('msg-family-label').hidden=!needs; $('msg-family').required=needs;
   $('msg-family').replaceChildren();
   if(!needs) return;
-  const families=await rpc('kha_message_families',{p_team:s.team_slug,p_age:s.age_group});
+  const families=await rpc(peer?'kha_message_peer_families':'kha_message_families',{p_team:s.team_slug,p_age:s.age_group});
   if(version!==familyVersion) return;
-  $('msg-family').append(option('',families.length?'Select a family':'No assigned families'));
-  for(const f of families) $('msg-family').append(option(f.id,f.name+(f.email?' · '+f.email:'')));
+  $('msg-family').append(option('',families.length?(peer?'Select one parent':'Select a family'):'No assigned families'));
+  for(const f of families) $('msg-family').append(option(f.id,f.name+
+    (peer?(f.players?' · Player: '+f.players:'')+' · '+f.code:(f.email?' · '+f.email:''))));
 }
 async function adminPanel() {
   $('msg-admin').hidden=!access.is_admin;
@@ -225,13 +234,16 @@ $('msg-kind').onchange=()=>updateFamilies().catch(showError);
 $('msg-compose').onsubmit=async e=>{
   e.preventDefault(); if(busy) return;
   const s=access.scopes[Number($('msg-scope').value)]; if(!s) return;
-  if($('msg-kind').value==='family' && s.role==='staff') {
+  if(($('msg-kind').value==='family' && s.role==='staff') || $('msg-kind').value==='peer') {
     const recipient=$('msg-family').selectedOptions[0];
     if(!recipient?.value || !confirm('Send this private message to '+recipient.textContent+'?')) return;
   }
   busy=true; const submit=e.currentTarget.querySelector('[type=submit]'); submit.disabled=true;
   try {
-    const id=await rpc('kha_message_start',{p_kind:$('msg-kind').value,p_team:s.team_slug,p_age:s.age_group,
+    const id=$('msg-kind').value==='peer'
+      ? await rpc('kha_message_start_peer',{p_team:s.team_slug,p_age:s.age_group,p_recipient:$('msg-family').value,
+          p_subject:$('msg-subject').value,p_body:$('msg-body').value})
+      : await rpc('kha_message_start',{p_kind:$('msg-kind').value,p_team:s.team_slug,p_age:s.age_group,
       p_subject:$('msg-subject').value,p_body:$('msg-body').value,
       p_family:$('msg-kind').value==='family' && s.role==='staff'?$('msg-family').value||null:null});
     $('msg-compose').hidden=true; $('msg-compose').reset(); updateKinds();
