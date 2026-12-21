@@ -19,6 +19,12 @@
 .lab [data-scoring] > label, .lab [data-scoring] form > label { margin:12px 0; max-width:600px; }
 .lab [data-scoring] h3 { border-top:1px solid #d8cebb; padding-top:16px; }
 .lab [data-scoring] button:disabled { opacity:.5; cursor:default; }
+.lab-weight-panel, .lab-result-card { border:1px solid #d8cebb; padding:12px; margin:12px 0; background:#fffdf8; }
+.lab-weight-panel summary, .lab-result-card summary { cursor:pointer; font-weight:700; }
+.lab-result-session { border-top:1px solid #ded4c2; margin-top:12px; padding:10px 0; overflow-wrap:anywhere; }
+.lab-result-session h3 { margin:0; }
+.lab-warning { color:#8a4d0d; font-weight:600; }
+.lab-results-list { margin-top:16px; }
 .lab-item { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #ddd2bf; padding:14px 0; }
 .lab-item small { display:block; color:#665b49; margin-top:4px; }
 .lab-dialog { width:min(460px, 90vw); border:1px solid #bca77f; background:#faf8f2; color:#242117; padding:22px; }

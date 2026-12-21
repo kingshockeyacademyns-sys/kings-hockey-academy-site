@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, exampleEvent } from './tryout-lab-model.mjs';
-import {pruneScoring} from './tryout-scoring-model.mjs';
+import {pruneScoring, criteriaFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
 import {createScoring} from './tryout-scoring-ui.mjs';
+import {createResults} from './tryout-results-ui.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
@@ -15,6 +16,12 @@ const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
   change(next.events.find(item => item.id === selected));
   return save(next, message);
 });
+const results = createResults($('[data-results-content]'), event, (change, message) => {
+  const next = copy();
+  change(next.events.find(item => item.id === selected));
+  return save(next, message);
+});
+const canLeave = () => scoring.canLeave() && results.canLeave();
 function notice(message) {
   $('[data-notice]').textContent = message;
   $('[data-notice]').hidden = !message;
@@ -59,8 +66,10 @@ function render() {
   $('[data-stats]').replaceChildren(...Object.keys(labels).map(k => element('span', item[k].length+' '+labels[k].toLowerCase())));
   $('[data-setup]').hidden = mode !== 'setup';
   $('[data-evaluation]').hidden = mode !== 'evaluation';
+  $('[data-results]').hidden = mode !== 'results';
   for (const node of document.querySelectorAll('[data-mode]')) node.setAttribute('aria-current', String(node.dataset.mode === mode));
   if (mode === 'evaluation') scoring.render();
+  if (mode === 'results') results.render();
   for (const node of document.querySelectorAll('[data-tab]')) {
     node.setAttribute('aria-current', String(node.dataset.tab === tab));
   }
@@ -196,10 +205,10 @@ form.addEventListener('submit', e => {
   else { selected = previous; $('[data-form-error]').textContent = 'Could not save. Check browser storage.'; $('[data-form-error]').hidden = false; }
 });
 $('[data-cancel]').addEventListener('click', () => dialog.close());
-$('[data-new-event]').addEventListener('click', () => { if (scoring.canLeave()) openForm('event'); });
-$('[data-edit-event]').addEventListener('click', () => { if (scoring.canLeave()) openForm('event', event()); });
+$('[data-new-event]').addEventListener('click', () => { if (canLeave()) openForm('event'); });
+$('[data-edit-event]').addEventListener('click', () => { if (canLeave()) openForm('event', event()); });
 $('[data-delete-event]').addEventListener('click', () => {
-  if (!scoring.canLeave()) return;
+  if (!canLeave()) return;
   if (!event() || !confirm('Delete this test tryout and all its test entries?')) return;
   const next = copy();
   next.events = next.events.filter(item => item.id !== selected);
@@ -208,19 +217,44 @@ $('[data-delete-event]').addEventListener('click', () => {
   if (!save(next, 'Test tryout deleted.')) selected = previous;
 });
 $('[data-sample]').addEventListener('click', () => {
-  if (!scoring.canLeave()) return;
+  if (!canLeave()) return;
   const next = copy(), sample = exampleEvent(makeId);
   next.events.push(sample);
   const previous = selected;
   selected = sample.id;
   if (!save(next, 'Fictional example loaded.')) selected = previous;
 });
+$('[data-scored-sample]').addEventListener('click', () => {
+  if (!canLeave()) return;
+  const next = copy(), sample = exampleEvent(makeId);
+  sample.name += ' · scored example';
+  const second = {id:makeId(), name:'Jordan Example', role:'Independent evaluator'};
+  sample.evaluators.push(second);
+  for (const session of sample.sessions) {
+    session.evaluatorIds.push(second.id);
+    sample.players.forEach((player,index) => {
+      setAttendance(sample,session.id,player.id,'Present');
+      sample.evaluators.forEach((evaluator,i) => {
+        if (index === 1 && session === sample.sessions[1] && i === 1) return;
+        const value = Math.min(10, 6 + index + (session === sample.sessions[1] ? 1 : 0) + (index === 0 ? i*2 : i));
+        upsertEvaluation(sample,{sessionId:session.id,playerId:player.id,evaluatorId:evaluator.id,
+          status:'Submitted',scores:Object.fromEntries(criteriaFor(player).map(([key])=>[key,value])),
+          notes:'Fictional example evaluation.',updatedAt:new Date().toISOString()});
+      });
+    });
+  }
+  next.events.push(sample);
+  const previous = selected;
+  selected = sample.id;
+  if (save(next,'Scored fictional example loaded.')) { mode = 'results'; render(); }
+  else selected = previous;
+});
 $('[data-event]').addEventListener('change', e => {
-  if (!scoring.canLeave()) { e.target.value = selected; return; }
+  if (!canLeave()) { e.target.value = selected; return; }
   selected = e.target.value; notice(''); render();
 });
 for (const node of document.querySelectorAll('[data-mode]')) node.addEventListener('click', () => {
-  if (node.dataset.mode === mode || !scoring.canLeave()) return;
+  if (node.dataset.mode === mode || !canLeave()) return;
   mode = node.dataset.mode; notice(''); render();
 });
 for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => { tab = node.dataset.tab; notice(''); render(); });
