@@ -32,6 +32,7 @@ Apply the migrations in order:
 6. `supabase/migrations/202612200010_parent_private_messaging.sql`
 7. `supabase/migrations/202612200011_team_group_discussions.sql`
 8. `supabase/migrations/202612200012_chat_recipients.sql`
+9. `supabase/migrations/202612200013_message_role_priority.sql`
 
 Delete for me hides the conversation and its existing messages for the current
 account only. Other participants retain their history. A later message can

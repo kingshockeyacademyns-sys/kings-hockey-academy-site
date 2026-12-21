@@ -180,7 +180,16 @@ async function reportMessage(id) {
   const reason=window.prompt('Why are you reporting this message?'); if(!reason?.trim()) return;
   await rpc('kha_message_report',{p_message:id,p_reason:reason.slice(0,1000)}); status('Report sent to the academy.');
 }
-function currentScope() { return access?.scopes[Number($('msg-scope').value)]; }
+let scopeChoices=[];
+function mergeScopes(scopes) {
+  const byTeam=new Map();
+  for(const s of scopes) {
+    const key=s.team_slug+'|'+s.age_group;
+    if(!byTeam.has(key) || s.role==='staff') byTeam.set(key,s);
+  }
+  return [...byTeam.values()];
+}
+function currentScope() { return scopeChoices[Number($('msg-scope').value)]; }
 function renderPeople() {
   const root=$('msg-people'), query=$('msg-people-search').value.trim().toLowerCase();
   root.replaceChildren();
@@ -279,8 +288,9 @@ async function initialize() {
   if(!access.enabled) {threads=[]; clearReader(); renderThreads(); status('Messaging is currently paused.'); return;}
   if(!access.scopes.length) {threads=[]; clearReader(); renderThreads(); status('No team assignments are available for messaging.'); return;}
   $('msg-scope').replaceChildren();
-  access.scopes.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
-  const staffScope=access.scopes.findIndex(s=>s.role==='staff');
+  scopeChoices=mergeScopes(access.scopes);
+  scopeChoices.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
+  const staffScope=scopeChoices.findIndex(s=>s.role==='staff');
   if(staffScope>=0) $('msg-scope').value=String(staffScope);
   await refreshThreads(); status('');
 }
