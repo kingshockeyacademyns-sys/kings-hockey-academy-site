@@ -11,7 +11,18 @@ const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n;};
 let client, owner, sync, current='', event=null, mode='setup', section='sessions', state='', draft=false, loading=false;
-let listSignature='';
+let entries=[], filters={team:'',age:''};
+const scopeKey=t=>t.id+'|'+t.age;
+const teamNames={'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
+const teamName=t=>teamNames[t] || String(t||'Unassigned team').replace(/-/g,' ');
+function splitLegacy(saved,ids) {
+  if(!saved)return null;
+  const copy=structuredClone(saved), allowed=new Set(ids || []);
+  if(copy.players)copy.players=copy.players.filter(p=>allowed.has(p.id));
+  for(const key of ['evaluations','attendance'])if(copy[key])copy[key]=copy[key].filter(r=>allowed.has(r.playerId));
+  if(copy.selection)for(const key of ['decisions','history'])if(copy.selection[key])copy.selection[key]=copy.selection[key].filter(r=>allowed.has(r.playerId));
+  return copy;
+}
 const get=()=>event;
 const scoring=createScoring($('[data-scoring]'),get,change=>update(change));
 const results=createResults($('[data-results]'),get,change=>update(change));
@@ -77,7 +88,7 @@ function render() {
     const line=el('p','#'+p.number+' · '+p.position+(p.active===false?' · Inactive':'')+' ');
     const name=el('span');
     line.append(button('Reveal name',async()=>{
-      const {data,error}=await client.rpc('kha_academy_evaluations_identity',{p_id:current,p_number:p.number});
+      const {data,error}=await client.rpc('kha_academy_evaluations_identity',{p_id:current.split('|')[0],p_number:p.number});
       name.textContent=error?'Unable to retrieve.':data?.name || 'Registration unavailable.';
     }),name);identities.append(line);
   }
@@ -93,51 +104,96 @@ function render() {
       ' · '+r.status+' · '+Object.entries(r.scores || {}).map(([k,v])=>(criteriaFor(p).find(([key])=>key===k)?.[1] || k)+': '+v).join(', ')+(r.notes?' · '+r.notes:'')));
   }
 }
-async function open(id) {
+async function open(key) {
+  const [id,age]=key.split('|');
   loading=true;
   try {
-    current=id;event=null;mode='setup';section='sessions';
-    if(!id){status('No academy tryouts available yet.','saved');render();return;}
+    current=key;event=null;mode='setup';section='sessions';
+    showScopes();
+    if(!key){status('No academy tryouts match this view.','saved');render();return;}
     const adapter={rpc:async(name,args)=>{
       if(name==='kha_lab_workspace_get') {
-        const {data,error}=await client.rpc('kha_academy_evaluations_get',{p_id:id});
+        const {data,error}=await client.rpc('kha_academy_evaluation_scope_get',{p_id:id,p_age:age});
         if(error)return {error};
-        return {data:{revision:data.revision,payload:{version:1,events:[mergeLinked(data.source,data.saved)]}}};
+        return {data:{revision:data.revision,payload:{version:1,events:[mergeLinked(data.source,data.legacy?splitLegacy(data.saved,data.playerIds):data.saved)]}}};
       }
-      return client.rpc('kha_academy_evaluations_save',{p_id:id,p_event:args.p_payload.events[0],p_revision:args.p_revision});
+      return client.rpc('kha_academy_evaluation_scope_save',{p_id:id,p_age:age,p_event:args.p_payload.events[0],p_revision:args.p_revision});
     }};
-    sync=createWorkspaceSync(adapter,'kha-linked-preview-v1:'+owner+':'+id,status,value=>{event=value.events[0];render();});
+    sync=createWorkspaceSync(adapter,'kha-linked-scoped-v1:'+owner+':'+key,status,value=>{event=value.events[0];render();});
     const value=await sync.open();
     if(!value?.events?.[0])throw new Error('Could not load the evaluation.');
     event=value.events[0];void sync.start();render();
   } catch(err){$('[data-notice]').textContent=err.message;status('Could not load evaluations. Retry refresh.','error');}
   finally{loading=false;}
 }
-async function list() {
-  const {data,error}=await client.rpc('kha_academy_evaluations_list');
-  if(error)throw new Error('Could not load academy tryouts.');
-  const select=$('[data-tryout]'), previous=current || new URLSearchParams(location.search).get('tryout') || '';
-  const signature=JSON.stringify(data);
-  if(signature!==listSignature){
-    select.replaceChildren(...data.map(t=>new Option(t.name+' · '+t.age+(t.published?'':' · Private'),t.id)));
-    listSignature=signature;
+function showScopes(preferred=current) {
+  const team=$('[data-team-filter]').value, age=$('[data-age-filter]').value;
+  const visible=entries.filter(t=>(!team||t.team===team)&&(!age||t.age===age));
+  const select=$('[data-tryout]');
+  select.replaceChildren();
+  const groups=new Map();
+  for(const t of visible){
+    if(!groups.has(t.team)){const group=el('optgroup');group.label=teamName(t.team);groups.set(t.team,group);select.append(group);}
+    groups.get(t.team).append(new Option((t.age||'All ages')+' · '+t.name+(t.published?(t.open?' · Open':' · Closed'):' · Private'),scopeKey(t)));
   }
-  if(data.some(t=>t.id===previous))select.value=previous;
-  return select.value;
+  const requested=preferred || new URLSearchParams(location.search).get('tryout') || '';
+  const requestedAge=new URLSearchParams(location.search).get('age');
+  const match=visible.find(t=>scopeKey(t)===requested) ||
+    visible.find(t=>t.id===requested && (!requestedAge || t.age===requestedAge)) || visible[0];
+  if(match)select.value=scopeKey(match);
+  const cards=$('[data-scope-list]');
+  cards.replaceChildren(...visible.map(t=>{
+    const card=button('',async()=>{
+      const key=scopeKey(t);
+      if(key===current || loading)return;
+      if(state!=='saved' || !canLeave())return;
+      select.value=key;await open(key);showScopes();
+    });
+    card.setAttribute('aria-current',String(scopeKey(t)===(match?scopeKey(match):'')));
+    card.append(el('strong',(t.age||'All ages')+' · '+teamName(t.team)),
+      el('small',t.name+' · '+(t.published?(t.open?'Open':'Closed'):'Private')));
+    return card;
+  }));
+  select.disabled=!visible.length;
+  $('[data-scope-count]').textContent=visible.length+' of '+entries.length+' team and age evaluations';
+  return match?scopeKey(match):'';
 }
+async function list() {
+  const {data,error}=await client.rpc('kha_academy_evaluation_scopes_list');
+  if(error)throw new Error('Could not load academy tryouts.');
+  entries=data || [];
+  for(const [selector,values,label] of [
+    ['[data-team-filter]',[...new Set(entries.map(t=>t.team).filter(Boolean))].sort(),teamName],
+    ['[data-age-filter]',[...new Set(entries.map(t=>t.age).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),v=>v]
+  ]){
+    const node=$(selector), previous=node.value, first=node.options[0].cloneNode(true);
+    node.replaceChildren(first,...values.map(v=>new Option(label(v),v)));
+    if(values.includes(previous))node.value=previous;
+  }
+  return showScopes();
+}
+for(const selector of ['[data-team-filter]','[data-age-filter]'])$(selector).onchange=async()=>{
+  if(state!=='saved' || !canLeave()){
+    $('[data-team-filter]').value=filters.team;$('[data-age-filter]').value=filters.age;showScopes();return;
+  }
+  filters={team:$('[data-team-filter]').value,age:$('[data-age-filter]').value};
+  const key=showScopes();if(key!==current)await open(key);
+};
 $('[data-tryout]').onchange=async e=>{
   const id=e.target.value;
-  if(state!=='saved' || !canLeave()){e.target.value=current;return;}
-  await open(id);
+  if(loading || state!=='saved' || !canLeave()){e.target.value=current;return;}
+  await open(id);showScopes();
 };
 $('[data-refresh]').onclick=async()=>{
-  if(state==='saving' || !canLeave())return;
-  try {if(current && state==='saved'){
+  if(state==='saving' || loading || !canLeave())return;
+  try {
+    const key=await list();
+    if(key!==current || !event)await open(key);
+    else if(state==='error')await sync.retry();
+    else {
       const value=await sync.open();
       if(value?.events?.[0]){event=value.events[0];render();}
     }
-    else if(state==='error')await sync?.retry();
-    else {const id=await list();if(id!==current || !event)await open(id);}
     $('[data-notice]').textContent='Registrations refreshed.';
   }catch(err){$('[data-notice]').textContent=err.message;}
 };
@@ -172,7 +228,7 @@ async function initialize() {
     if(loading || state!=='saved' || draft || scoring.isDirty() || results.isDirty() || selection.isDirty())return;
     try {
       const id=await list();
-      if(!current){if(id)await open(id);return;}
+      if(!current || id!==current){if(!draft && !scoring.isDirty() && !results.isDirty() && !selection.isDirty())await open(id);return;}
       const value=await sync.open();
       if(value?.events?.[0] && JSON.stringify(value.events[0])!==JSON.stringify(event)){event=value.events[0];render();$('[data-notice]').textContent='Registration changes synced.';}
     }catch{/* Keep the current evaluation available. */}
