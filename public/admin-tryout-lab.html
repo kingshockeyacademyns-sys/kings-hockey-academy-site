@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Tryout Centre Test Workspace | Kings Hockey Academy</title>
+  <link rel="stylesheet" href="styles.css?mobile-review-1">
+  <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
+  <link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
+  <link rel="stylesheet" href="admin-test-pages.css?v=2">
+  <link rel="stylesheet" href="admin-tryout-lab.css">
+</head>
+<body class="admin-page admin-overview-page">
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="teams.html">Teams</a><a href="schedule.html">Schedule</a><a href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <header class="admin-head"><div class="admin-top-actions"><a class="admin-top-link" href="admin-dashboard.html">Dashboard</a></div></header>
+  <p class="test-status" data-access role="status">Checking administrator access…</p>
+  <main class="dashboard-workspace lab" data-workspace hidden>
+    <section class="dashboard-banner"><div><p class="dashboard-kicker">System improvements · Phase 1</p><h1>Tryout <em>Centre.</em></h1><p>Set up and review a test tryout before connecting it to Kings operations.</p></div></section>
+    <nav class="improvement-tabs" aria-label="System improvements">
+      <a href="admin-notes.html">Admin notes</a><a href="admin-test-pages.html">Website review · Test pages</a><a href="admin-tryout-lab.html" aria-current="page">Tryout Centre · Test workspace</a>
+    </nav>
+    <p class="test-note">Private test workspace. Changes are saved in this browser for your signed-in account. Use fictional names only. Nothing here changes registrations, teams or messages.</p>
+    <div class="lab-toolbar"><label>Test tryout<select data-event></select></label><button type="button" data-new-event>New tryout +</button><button type="button" data-sample>Load example</button></div>
+    <p data-notice role="status" class="test-status" hidden></p>
+    <section class="lab-panel" data-empty hidden><h2>Start a test tryout</h2><p>Create a tryout or load a fictional example to explore the setup.</p></section>
+    <div data-detail hidden>
+      <section class="lab-panel"><div class="lab-heading"><div><p class="dashboard-kicker">Tryout setup</p><h2 data-title></h2><p data-summary></p></div><div class="lab-actions"><button type="button" data-edit-event>Edit</button><button type="button" data-delete-event>Delete test tryout</button></div></div><div class="lab-stats" data-stats></div></section>
+      <nav class="lab-tabs" aria-label="Tryout setup sections"><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="players">Players</button><button type="button" data-tab="evaluators">Evaluators</button></nav>
+      <section class="lab-panel"><div class="lab-heading"><div><h2 data-section-title></h2><p data-help></p></div><button type="button" data-add></button></div><div data-items></div></section>
+    </div>
+    <dialog class="lab-dialog" data-dialog><form data-form><h2 data-form-title></h2><div data-fields></div><div class="lab-actions"><button type="submit">Save</button><button type="button" data-cancel>Cancel</button></div><p data-form-error role="alert" hidden></p></form></dialog>
+  </main>
+  <script src="supabase-config.js"></script>
+  <script type="module" src="js/admin-tryout-lab.js"></script>
+  <script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script><script src="js/admin-navigation.js?v=tryout-lab-1"></script>
+</body>
+</html>

@@ -32,7 +32,7 @@
       <a class="admin-top-link${page==='admin-accounting.html'?' is-current':''}" href="${url('admin-accounting.html')}" ${page==='admin-accounting.html'?'aria-current="page"':''}>ACCOUNTING</a>
       <a class="admin-top-link${['coaching-tools.html','admin-practice-planner.html','admin-drill-maker.html'].includes(page) ? ' is-current' : ''}" href="${url('coaching-tools.html')}" ${page==='coaching-tools.html'?'aria-current="page"':''}>COACHING TOOLS</a>
       <a class="admin-top-link" href="${url('messages.html')}">MESSAGES</a>
-      <a class="admin-top-link${['admin-notes.html','admin-test-pages.html'].includes(page) ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>SYSTEM IMPROVEMENTS</a>`;
+      <a class="admin-top-link${['admin-notes.html','admin-test-pages.html','admin-tryout-lab.html'].includes(page) ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>SYSTEM IMPROVEMENTS</a>`;
 
     const programRoot = actions.querySelector('[data-admin-program-dropdown]');
     const programButton = programRoot.querySelector('.admin-program-toggle');
