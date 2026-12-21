@@ -8,7 +8,7 @@ import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
 import {applyCriteria} from './tryout-linked-model.mjs';
-import {renderCriteriaSettings} from './tryout-criteria-ui.mjs';
+import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
