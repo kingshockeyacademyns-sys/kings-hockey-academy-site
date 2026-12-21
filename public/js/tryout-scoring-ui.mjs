@@ -40,7 +40,7 @@ export function createScoring(root, getEvent, update) {
     const player = players.find(p=>p.id===playerId);
     const controls = el('div'); controls.className='lab-score-controls';
     controls.append(selector('Session',sessions.map(s=>[s.id,s.name+' · '+s.date]),sessionId,v=>{sessionId=v; evaluatorId='';}),
-      selector('Player',players.map(p=>[p.id,'#'+p.number+' · '+p.name+' · '+p.position]),playerId,v=>{playerId=v;}));
+      selector('Player',players.map(p=>[p.id,'#'+p.number+' · '+p.position]),playerId,v=>{playerId=v;}));
     root.append(controls);
     const status = attendanceFor(event,sessionId,playerId);
     const attendance = el('label','Attendance'), select = el('select');

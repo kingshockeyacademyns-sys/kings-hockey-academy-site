@@ -73,7 +73,7 @@ export function createResults(root,getEvent,update) {
       if(!shown.length){list.append(el('p','No players match these filters.'));return;}
       for(const row of shown){
         const card=el('details');card.className='lab-result-card';
-        const title=el('summary','#'+row.player.number+' · '+row.player.name+' · '+row.category+' · '+(row.rank===null?'Unranked':'Rank '+row.rank)+' · '+fmt(row.average)+(row.rank===null&&row.average!==null?' provisional':'')+(row.disagreement?' · Review spread':''));
+        const title=el('summary','#'+row.player.number+' · '+row.category+' · '+(row.rank===null?'Unranked':'Rank '+row.rank)+' · '+fmt(row.average)+(row.rank===null&&row.average!==null?' provisional':'')+(row.disagreement?' · Review spread':''));
         card.append(title);
         for(const session of row.details){
           const section=el('section',undefined,'lab-result-session');

@@ -5,12 +5,13 @@ import {createScoring} from './tryout-scoring-ui.mjs';
 import {createResults} from './tryout-results-ui.mjs';
 import {createSelectionBoard} from './tryout-selection-ui.mjs';
 import {pruneSelection} from './tryout-selection-model.mjs';
+import {parsePlayerCsv,randomTestNumber} from './tryout-csv.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
-let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '';
+let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient;
 const event = () => store.events.find(item => item.id === selected);
 const dialog = $('[data-dialog]'), form = $('[data-form]');
 const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
@@ -85,10 +86,10 @@ function render() {
   $('[data-section-title]').textContent = labels[tab];
   $('[data-help]').textContent = {
     sessions:'Schedule each test skate and assign evaluators.',
-    players:'Use fictional players and unique tryout numbers.',
+    players:'Import a CSV to assign private, automatic numbers. Names and numbers cannot be edited here.',
     evaluators:'Add test evaluators, then assign them to sessions.'
   }[tab];
-  $('[data-add]').textContent = 'Add '+singular[tab]+' +';
+  $('[data-add]').textContent = tab === 'players' ? 'Import player CSV' : 'Add '+singular[tab]+' +';
   const list = $('[data-items]');
   list.replaceChildren();
   const items = [...item[tab]];
@@ -97,20 +98,27 @@ function render() {
   for (const row of items) {
     const line = element('article', undefined, 'lab-item');
     const info = element('div');
-    info.append(element('strong', (tab === 'players' ? '#'+row.number+' · ' : '')+row.name));
+    info.append(element('strong', tab === 'players' ? '#'+row.number : row.name));
     const details = tab === 'sessions'
       ? [row.date, row.start+'–'+row.end, row.activity, row.location, (row.evaluatorIds || []).length+' evaluators']
       : tab === 'players' ? [row.position, row.group && 'Group '+row.group] : [row.role];
     info.append(element('small', details.filter(Boolean).join(' · ')));
     const actions = element('div', undefined, 'lab-actions');
-    actions.append(button('Edit', () => openForm(tab, row)), button('Remove', () => {
+    if (tab !== 'players') actions.append(button('Edit', () => openForm(tab, row)));
+    const rowEventId = selected, rowKind = tab;
+    actions.append(button('Remove', async () => {
       if (!confirm('Remove this test '+singular[tab]+' and its associated scores, attendance or selection decisions?')) return;
+      if (rowKind === 'players' && row.privateImport) {
+        const {error} = await labClient.rpc('kha_lab_remove_player',{p_event:rowEventId,p_player:row.id});
+        if (error) { notice('Could not remove the private player record. Please try again.'); return; }
+      }
       const next = copy();
-      const target = next.events.find(e => e.id === selected);
-      removeItem(target, tab, row.id);
-      pruneScoring(target, tab, row.id);
-      pruneSelection(target, tab, row.id);
-      save(next, 'Test '+singular[tab]+' removed.');
+      const target = next.events.find(e => e.id === rowEventId);
+      if (!target) return;
+      removeItem(target, rowKind, row.id);
+      pruneScoring(target, rowKind, row.id);
+      pruneSelection(target, rowKind, row.id);
+      save(next, 'Test '+singular[rowKind]+' removed.');
     }));
     line.append(info, actions);
     list.append(line);
@@ -165,11 +173,6 @@ function openForm(kind, row = null) {
     }
     if (!event().evaluators.length) group.append(element('p','Add evaluators first to assign them.'));
     $('[data-fields]').append(group);
-  } else if (kind === 'players') {
-    field('name','Fictional player name',value.name);
-    field('number','Tryout number',value.number);
-    field('position','Position',value.position || 'Skater','text',positions);
-    field('group','Group',value.group,'text',null,false);
   } else {
     field('name','Fictional evaluator name',value.name);
     field('role','Role',value.role || 'Independent evaluator','text',['Independent evaluator','Head coach','Assistant coach','Coordinator']);
@@ -217,13 +220,18 @@ form.addEventListener('submit', e => {
 $('[data-cancel]').addEventListener('click', () => dialog.close());
 $('[data-new-event]').addEventListener('click', () => { if (canLeave()) openForm('event'); });
 $('[data-edit-event]').addEventListener('click', () => { if (canLeave()) openForm('event', event()); });
-$('[data-delete-event]').addEventListener('click', () => {
+$('[data-delete-event]').addEventListener('click', async () => {
   if (!canLeave()) return;
   if (!event() || !confirm('Delete this test tryout and all its test entries?')) return;
+  const targetId = selected;
+  if (event().hasPrivateImport || event().players.some(p=>p.privateImport)) {
+    const {error} = await labClient.rpc('kha_lab_delete_imports',{p_event:targetId});
+    if (error) { notice('Could not delete private player records. Please try again.'); return; }
+  }
   const next = copy();
-  next.events = next.events.filter(item => item.id !== selected);
+  next.events = next.events.filter(item => item.id !== targetId);
   const previous = selected;
-  selected = next.events[0]?.id || '';
+  if (selected === targetId) selected = next.events[0]?.id || '';
   if (!save(next, 'Test tryout deleted.')) selected = previous;
 });
 $('[data-sample]').addEventListener('click', () => {
@@ -268,10 +276,62 @@ for (const node of document.querySelectorAll('[data-mode]')) node.addEventListen
   mode = node.dataset.mode; notice(''); render();
 });
 for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => { tab = node.dataset.tab; notice(''); render(); });
-$('[data-add]').addEventListener('click', () => openForm(tab));
+$('[data-add]').addEventListener('click', () => {
+  if (tab === 'players') { openImport(); return; }
+  openForm(tab);
+});
+
+const importDialog = $('[data-import-dialog]'), importForm = $('[data-import-form]');
+let importPlayers = null, importBatch = '', importBusy = false;
+function openImport() {
+  importPlayers = null; importBatch = ''; importForm.reset();
+  $('[data-import-preview]').textContent = '';
+  $('[data-import-error]').hidden = true;
+  $('[data-import-submit]').disabled = true;
+  importDialog.showModal();
+}
+$('[data-import-file]').addEventListener('change', async e => {
+  importPlayers = null; importBatch = ''; $('[data-import-submit]').disabled = true;
+  const file = e.target.files[0], error = $('[data-import-error]');
+  error.hidden = true; $('[data-import-preview]').textContent = '';
+  if (!file) return;
+  try {
+    if (file.size > 1024*1024) throw new Error('Choose a CSV smaller than 1 MB.');
+    const rows = parsePlayerCsv(await file.text());
+    if (e.target.files[0] !== file) return;
+    importPlayers = rows; importBatch = makeId();
+    const goalies = rows.filter(p=>p.position==='Goalie').length;
+    $('[data-import-preview]').textContent = rows.length+' players · '+(rows.length-goalies)+' skaters · '+goalies+' goalies ready to import.';
+    $('[data-import-submit]').disabled = false;
+  } catch (err) { error.textContent = err.message; error.hidden = false; }
+});
+$('[data-import-cancel]').addEventListener('click', () => { if (!importBusy) importDialog.close(); });
+importDialog.addEventListener('cancel', e => { if (importBusy) e.preventDefault(); });
+importDialog.addEventListener('close', () => { importPlayers = null; importBatch = ''; importForm.reset(); });
+importForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!importPlayers || importBusy || !event()) return;
+  const targetId = selected;
+  importBusy = true;
+  $('[data-import-submit]').disabled = true;
+  $('[data-import-file]').disabled = true;
+  const errorBox = $('[data-import-error]'); errorBox.hidden = true;
+  try {
+    const {data,error} = await labClient.rpc('kha_lab_import_players',{p_event:targetId,p_batch:importBatch,p_players:importPlayers});
+    if (error || !Array.isArray(data)) throw new Error('Import could not be completed. Check your access and try again.');
+    const next = copy(), target = next.events.find(item=>item.id===targetId);
+    if (!target) throw new Error('This test tryout is no longer available.');
+    target.hasPrivateImport = true;
+    const existing = new Set(target.players.map(p=>p.id));
+    for (const row of data) if (!existing.has(row.id)) target.players.push({id:row.id,number:row.number,position:row.position,privateImport:true});
+    if (!save(next,'Players imported with private automatic numbers.')) throw new Error('Browser save failed. Retry this same import after checking storage.');
+    importDialog.close();
+  } catch (err) { errorBox.textContent = err.message; errorBox.hidden = false; }
+  finally { importBusy = false; $('[data-import-file]').disabled = false; $('[data-import-submit]').disabled = !importPlayers; }
+});
 
 async function initialize() {
-  const client = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY);
+  const client = labClient = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY);
   const {data:{session},error} = await client.auth.getSession();
   if (error) throw error;
   if (!session) { location.replace('parent-account.html'); return; }
@@ -286,6 +346,17 @@ async function initialize() {
   if (saved !== null) {
     store = JSON.parse(saved);
     if (store.version !== 1 || !Array.isArray(store.events)) throw new Error('Invalid saved workspace');
+    let changed = false;
+    for (const item of store.events) {
+      const used = new Set(item.players.map(p=>p.number));
+      for (const player of item.players) if ('name' in player) {
+        player.number = randomTestNumber(used);
+        player.position = player.position === 'Goalie' ? 'Goalie' : 'Skater';
+        delete player.name;
+        changed = true;
+      }
+    }
+    if (changed) localStorage.setItem(key,JSON.stringify(store));
   }
   selected = store.events[0]?.id || '';
   render();
