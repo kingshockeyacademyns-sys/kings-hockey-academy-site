@@ -10,7 +10,7 @@ import {createSelectionBoard} from './tryout-selection-ui.mjs?v=2';
 const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n;};
-let client, owner, sync, current='', event=null, mode='setup', state='', draft=false, loading=false;
+let client, owner, sync, current='', event=null, mode='setup', section='sessions', state='', draft=false, loading=false;
 let listSignature='';
 const get=()=>event;
 const scoring=createScoring($('[data-scoring]'),get,change=>update(change));
@@ -47,16 +47,21 @@ function render() {
   $('[data-warning]').textContent=warnings.join(' ');
   for(const n of document.querySelectorAll('[data-panel]'))n.hidden=n.dataset.panel!==mode;
   for(const n of document.querySelectorAll('[data-tab]'))n.setAttribute('aria-current',String(n.dataset.tab===mode));
+  for(const n of document.querySelectorAll('[data-section]'))n.setAttribute('aria-current',String(n.dataset.section===section));
+  for(const n of document.querySelectorAll('[data-linked-section]'))n.hidden=n.dataset.linkedSection!==section;
   if(mode==='scoring')scoring.render();
   if(mode==='results')results.render();
   if(mode==='selection')selection.render();
   if(mode!=='setup')return;
   const sessions=$('[data-sessions]');sessions.replaceChildren();
-  for(const s of event.sessions)sessions.append(el('p',s.name+' · '+s.date+' · '+s.start+'–'+s.end+' · '+(s.location || '')));
+  for(const s of event.sessions){
+    const row=el('div');row.className='lab-item';const info=el('div');
+    info.append(el('strong',s.name),el('small',[s.date,s.start+'–'+s.end,s.location].filter(Boolean).join(' · ')));row.append(info);sessions.append(row);
+  }
   if(!event.sessions.length)sessions.append(el('p','No active sessions in the registration.'));
   const evaluators=$('[data-evaluators]');evaluators.replaceChildren();
   for(const e of event.evaluators) {
-    const line=el('p',e.name+' ');
+    const line=el('div');line.className='lab-item';line.append(el('strong',e.name));
     line.append(button('Remove',()=>{
       if((event.evaluations || []).some(r=>r.evaluatorId===e.id)){alert('This evaluator has scores and must be retained.');return;}
       if(!canLeave() || !confirm('Remove this evaluator?'))return;
@@ -91,7 +96,7 @@ function render() {
 async function open(id) {
   loading=true;
   try {
-    current=id;event=null;mode='setup';
+    current=id;event=null;mode='setup';section='sessions';
     if(!id){status('No academy tryouts available yet.','saved');render();return;}
     const adapter={rpc:async(name,args)=>{
       if(name==='kha_lab_workspace_get') {
@@ -141,6 +146,9 @@ $('[data-local]').onclick=()=>{if(canLeave() && confirm('Replace the shared prev
 $('[data-cloud]').onclick=()=>{if(canLeave() && confirm('Use the shared preview copy?'))void sync.resolve(false);};
 for(const n of document.querySelectorAll('[data-tab]'))n.onclick=()=>{
   if(n.dataset.tab!==mode && canLeave()){mode=n.dataset.tab;render();}
+};
+for(const n of document.querySelectorAll('[data-section]'))n.onclick=()=>{
+  if(n.dataset.section!==section && canLeave()){section=n.dataset.section;render();}
 };
 $('[data-add-evaluator]').addEventListener('input',()=>{draft=true;});
 $('[data-criteria]').addEventListener('input',()=>{draft=true;});
