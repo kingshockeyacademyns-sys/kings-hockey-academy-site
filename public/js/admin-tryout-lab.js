@@ -1,17 +1,18 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { ages, positions, blankStore, newEvent, validate, removeItem, exampleEvent } from './tryout-lab-model.mjs';
-import {pruneScoring, criteriaFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=3';
+import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
+import {pruneScoring} from './tryout-scoring-model.mjs';
+import {createScoring} from './tryout-scoring-ui.mjs?v=4';
 import {createResults} from './tryout-results-ui.mjs';
 import {createSelectionBoard} from './tryout-selection-ui.mjs';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
+import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
-let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient;
+let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient, workspaceSync, syncState='';
 const event = () => store.events.find(item => item.id === selected);
 const dialog = $('[data-dialog]'), form = $('[data-form]');
 const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
@@ -36,16 +37,32 @@ function notice(message) {
 }
 function save(next, message) {
   try {
-    localStorage.setItem(key, JSON.stringify(next));
+    workspaceSync.save(next);
     store = next;
     render();
     notice(message);
     return true;
   } catch {
-    notice('Could not save in this browser. Check storage settings and try again.');
+    notice('Could not save the local recovery copy. Check browser storage and try again.');
     return false;
   }
 }
+function syncStatus(message,state) {
+  syncState=state;
+  $('[data-sync-status]').textContent=message;
+  $('[data-sync-retry]').hidden=state!=='error';
+  $('[data-sync-local]').hidden=state!=='conflict';
+  $('[data-sync-cloud]').hidden=state!=='conflict';
+}
+$('[data-sync-retry]').addEventListener('click',()=>{if(canLeave()) void workspaceSync.retry();});
+$('[data-sync-local]').addEventListener('click',()=>{if(canLeave() && confirm('Replace the account copy with this browser copy?')) void workspaceSync.resolve(true);});
+$('[data-sync-cloud]').addEventListener('click',()=>{if(canLeave() && confirm('Use the account copy? The browser copy will be backed up locally.')) void workspaceSync.resolve(false);});
+$('[data-sync-export]').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob), link=element('a');
+  link.href=url; link.download='kings-tryout-workspace.json'; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+window.addEventListener('beforeunload',e=>{if(syncState==='saving' || syncState==='error' || syncState==='conflict'){e.preventDefault();e.returnValue='';}});
 const copy = () => structuredClone(store);
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -234,39 +251,6 @@ $('[data-delete-event]').addEventListener('click', async () => {
   if (selected === targetId) selected = next.events[0]?.id || '';
   if (!save(next, 'Test tryout deleted.')) selected = previous;
 });
-$('[data-sample]').addEventListener('click', () => {
-  if (!canLeave()) return;
-  const next = copy(), sample = exampleEvent(makeId);
-  next.events.push(sample);
-  const previous = selected;
-  selected = sample.id;
-  if (!save(next, 'Fictional example loaded.')) selected = previous;
-});
-$('[data-scored-sample]').addEventListener('click', () => {
-  if (!canLeave()) return;
-  const next = copy(), sample = exampleEvent(makeId);
-  sample.name += ' · scored example';
-  const second = {id:makeId(), name:'Jordan Example', role:'Independent evaluator'};
-  sample.evaluators.push(second);
-  for (const session of sample.sessions) {
-    session.evaluatorIds.push(second.id);
-    sample.players.forEach((player,index) => {
-      setAttendance(sample,session.id,player.id,'Present');
-      sample.evaluators.forEach((evaluator,i) => {
-        if (index === 1 && session === sample.sessions[1] && i === 1) return;
-        const value = Math.min(10, 6 + index + (session === sample.sessions[1] ? 1 : 0) + (index === 0 ? i*2 : i));
-        upsertEvaluation(sample,{sessionId:session.id,playerId:player.id,evaluatorId:evaluator.id,
-          status:'Submitted',scores:Object.fromEntries(criteriaFor(player).map(([key])=>[key,value])),
-          notes:'Fictional example evaluation.',updatedAt:new Date().toISOString()});
-      });
-    });
-  }
-  next.events.push(sample);
-  const previous = selected;
-  selected = sample.id;
-  if (save(next,'Scored fictional example loaded.')) { mode = 'results'; render(); }
-  else selected = previous;
-});
 $('[data-event]').addEventListener('change', e => {
   if (!canLeave()) { e.target.value = selected; return; }
   selected = e.target.value; notice(''); render();
@@ -377,11 +361,17 @@ async function initialize() {
   }
   key = 'kha-tryout-lab-v1:'+session.user.id;
   actor = session.user.email || session.user.id;
-  const saved = localStorage.getItem(key);
+  workspaceSync=createWorkspaceSync(client,key,syncStatus,value=>{
+    store=value; selected=store.events[0]?.id || ''; render();
+  });
+  const saved = await workspaceSync.open();
   if (saved !== null) {
-    store = JSON.parse(saved);
+    store = saved;
     if (store.version !== 1 || !Array.isArray(store.events)) throw new Error('Invalid saved workspace');
     let changed = false;
+    const retained=store.events.filter(item=>!isUntouchedExample(item));
+    const removedExamples=store.events.length-retained.length;
+    if(removedExamples) { store.events=retained; changed=true; }
     for (const item of store.events) {
       const used = new Set(item.players.map(p=>p.number));
       for (const player of item.players) if ('name' in player) {
@@ -391,8 +381,10 @@ async function initialize() {
         changed = true;
       }
     }
-    if (changed) localStorage.setItem(key,JSON.stringify(store));
+    if (changed) workspaceSync.save(store);
+    if(removedExamples) notice('Built-in example tryouts removed.');
   }
+  void workspaceSync.start();
   selected = store.events[0]?.id || '';
   render();
   $('[data-access]').hidden = true;

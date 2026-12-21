@@ -41,6 +41,7 @@
 .lab-board-editor label { margin:10px 0; }
 .lab-print-report { display:none; }
 @media print {
+  @page labRoster { size:landscape; margin:8mm; }
   body > :not(.lab-print-report) { display:none !important; }
   body > .lab-print-report { display:block !important; color:#111; background:white; padding:12mm; }
   .lab-print-report h1, .lab-print-report h2 { break-after:avoid; }
@@ -55,6 +56,17 @@
   .lab-scorecard-table th, .lab-scorecard-table td { border:1px solid #555; padding:3mm; text-align:left; }
   .lab-scorecard-table tr { break-inside:avoid; }
   .lab-scorecard-line { border-bottom:1px solid #999; height:8mm; }
+  body > .lab-roster-print { page:labRoster; padding:0; }
+  .lab-roster-sheet { break-after:page; }
+  .lab-roster-sheet:last-child { break-after:auto; }
+  .lab-roster-sheet h1 { font-size:16pt; margin:0 0 2mm; }
+  .lab-roster-sheet h2 { font-size:10pt; margin:2mm 0 1mm; }
+  .lab-roster-sheet p { font-size:9pt; margin:1mm 0; }
+  .lab-roster-panels { display:grid; gap:3mm; }
+  .lab-roster-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:var(--table-font,8pt); }
+  .lab-roster-table th, .lab-roster-table td { border:1px solid #555; text-align:center; padding:0 1mm; }
+  .lab-roster-table tr { break-inside:avoid; }
+  .lab-roster-table td, .lab-roster-table tr:not(:first-child) th { height:var(--row-height); }
 }
 .lab-item { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #ddd2bf; padding:14px 0; }
 .lab-item small { display:block; color:#665b49; margin-top:4px; }
