@@ -119,45 +119,81 @@ function renderReader() {
   const root=$('msg-reader');
   const previous=root.dataset.threadId===selected ? root.querySelector('textarea') : null;
   const draft=previous?.value || '', focused=previous && document.activeElement===previous;
-  const cursor=previous?.selectionStart;
+  const cursor=previous?.selectionStart, cursorEnd=previous?.selectionEnd;
+  const oldLog=root.dataset.threadId===selected ? root.querySelector('.msg-chat-log') : null;
+  const oldTop=oldLog?.scrollTop || 0;
+  const follow= !oldLog || oldLog.scrollHeight-oldLog.clientHeight-oldTop<48;
   root.replaceChildren(); root.dataset.threadId=selected || '';
   const t=threads.find(t=>t.id===selected);
+  $('msg-workspace').classList.toggle('msg-chat-open',Boolean(t));
   if (!t) {root.append(el('p','Select a conversation to read it.')); return;}
-  root.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):''),'msg-meta'));
-  if (messages.length===100 || (messages.length>100 && hasOlder)) {
-    root.append(button('Load older messages',()=>loadOlder().catch(showError)));
+  const header=el('header',undefined,'msg-chat-header');
+  const back=button('← Inbox',()=>{
+    clearReader(); renderThreads();
+    $('msg-search').closest('aside').scrollIntoView({block:'start'});
+  });
+  back.className='msg-chat-back';
+  const heading=el('div',undefined,'msg-chat-heading');
+  heading.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):''),'msg-meta'));
+  const menu=el('details',undefined,'msg-chat-menu');
+  menu.append(el('summary','Options'));
+  const remove=button('Delete for me',()=>deleteForMe(t.id).catch(showError));
+  remove.className='msg-delete-personal';
+  menu.append(remove); header.append(back,heading,menu); root.append(header);
+  const list=el('div',undefined,'msg-chat-log');
+  list.setAttribute('role','log'); list.setAttribute('aria-label','Conversation messages');
+  if (hasOlder) {
+    const older=button('Load older messages',()=>loadOlder().catch(showError));
+    older.className='msg-older'; list.append(older);
   }
-  const list=el('div');
+  let day='';
   for (const m of messages) {
+    const date=new Date(m.created_at);
+    const dayKey=date.toLocaleDateString();
+    if(dayKey!==day) {
+      day=dayKey;
+      list.append(el('div',date.toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}),'msg-day'));
+    }
+    const row=el('div',undefined,'msg-chat-row'+(m.mine?' mine':''));
     const card=el('article',undefined,'msg-bubble'+(m.mine?' mine':''));
-    card.append(el('strong',m.mine?'You':m.author),el('small',dateText(m.created_at),'msg-meta'),el('p',m.body));
-    if (!m.mine) card.append(button('Report',()=>reportMessage(m.id).catch(showError)));
-    list.append(card);
+    card.append(el('strong',m.mine?'You':m.author),el('p',m.body));
+    const meta=el('div',undefined,'msg-bubble-meta');
+    const time=el('time',date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
+    time.dateTime=m.created_at; time.title=dateText(m.created_at); meta.append(time);
+    if (!m.mine) meta.append(button('Report',()=>reportMessage(m.id).catch(showError)));
+    card.append(meta); row.append(card); list.append(row);
   }
+  if(!messages.length) list.append(el('p','No messages yet.','msg-day'));
   root.append(list);
   if (t.can_post) {
-    const form=el('form');
-    const label=el('label','Reply');
-    const input=el('textarea'); input.required=true; input.maxLength=4000; input.rows=3;
+    const form=el('form',undefined,'msg-chat-compose');
+    const label=el('label','Reply','msg-sr-only');
+    const input=el('textarea'); input.required=true; input.maxLength=4000; input.rows=2; input.placeholder='Write a message…';
     input.value=draft;
-    label.append(input); const send=el('button','Send reply'); send.type='submit';
-    form.append(label,send);
+    label.htmlFor='msg-reply'; input.id='msg-reply';
+    const send=el('button','Send'); send.type='submit';
+    form.append(label,input,send);
     form.addEventListener('submit',async e=>{
       e.preventDefault(); if (!input.value.trim()) return;
       send.disabled=true;
-      try {await rpc('kha_message_reply',{p_thread:t.id,p_body:input.value}); input.value=''; await refreshThreads(); await openThread(t.id); status('Reply sent.');}
+      try {
+        await rpc('kha_message_reply',{p_thread:t.id,p_body:input.value}); input.value='';
+        await refreshThreads(); await openThread(t.id);
+        const log=$('msg-reader').querySelector('.msg-chat-log');
+        if(log) log.scrollTop=log.scrollHeight;
+        status('');
+      }
       catch(err){showError(err);send.disabled=false;}
     });
     root.append(form);
-    if(focused) {input.focus(); input.setSelectionRange(cursor,cursor);}
+    if(focused) {input.focus({preventScroll:true}); input.setSelectionRange(cursor,cursorEnd);}
   }
-  const remove=button('Delete for me',()=>deleteForMe(t.id).catch(showError));
-  remove.className='msg-delete-personal';
-  root.append(remove);
+  list.scrollTop=follow ? list.scrollHeight : oldTop;
 }
 let hasOlder=false;
 async function openThread(id) {
-  if(selected!==id) {
+  const changed=selected!==id;
+  if(changed) {
     messages=[]; $('msg-reader').dataset.threadId='';
     $('msg-reader').replaceChildren(el('p','Loading conversation…'));
   }
@@ -167,6 +203,8 @@ async function openThread(id) {
   catch(error) {if(version===readVersion) clearReader(); throw error;}
   if(version!==readVersion) return;
   messages=data; hasOlder=data.length===100; renderThreads(); renderReader();
+  if(changed && window.matchMedia('(max-width:700px)').matches)
+    $('msg-reader').scrollIntoView({block:'start'});
   if(data.length) await rpc('kha_message_mark_read',{p_thread:id,p_at:data[data.length-1].created_at});
   await refreshThreads();
 }
@@ -174,7 +212,11 @@ async function loadOlder() {
   const first=messages[0]; if(!first) return;
   const id=selected, data=await rpc('kha_message_read',{p_thread:id,p_before:first.created_at,p_before_id:first.id});
   if(id!==selected) return;
+  const log=$('msg-reader').querySelector('.msg-chat-log');
+  const oldHeight=log?.scrollHeight||0, oldTop=log?.scrollTop||0;
   messages=[...data,...messages]; hasOlder=data.length===100; renderReader();
+  const next=$('msg-reader').querySelector('.msg-chat-log');
+  if(next) next.scrollTop=oldTop+next.scrollHeight-oldHeight;
 }
 async function reportMessage(id) {
   const reason=window.prompt('Why are you reporting this message?'); if(!reason?.trim()) return;
