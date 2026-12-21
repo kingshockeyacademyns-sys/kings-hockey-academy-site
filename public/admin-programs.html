@@ -7,7 +7,7 @@
   <title>Programs & Forms Admin | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-review-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="admin-programs.css?v=program-workspace-2"></head>
+  <link rel="stylesheet" href="admin-programs.css?v=automatic-calendar-1"></head>
 <body class="admin-page admin-programs-page" data-admin-page="programs">
   <header class="site-header">
     <div class="wrap brand-wrap">
@@ -63,7 +63,25 @@
               <label>Program start date <b>*</b><input name="program_start_date" type="date" required></label>
               <label>Registration closes on<input name="registration_closes_on" type="date"><small>Optional. Registration closes at the end of this date.</small></label>
             </div>
-            <label class="program-editor-wide">Program schedule and time<input name="session_schedule" maxlength="160" placeholder="Saturdays, 6:30–8:40 PM"></label>
+            <fieldset class="program-editor-wide calendar-creation-fields" data-calendar-fields>
+              <legend>Automatic calendar schedule</legend>
+              <p>Sessions will be created from the start date, selected weekdays and session count.</p>
+              <div class="schedule-admin-fields">
+                <label>Start time <b>*</b><input name="calendar_start_time" type="time" required></label>
+                <label>End time <b>*</b><input name="calendar_end_time" type="time" required></label>
+                <fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>
+                  <label><input type="checkbox" name="calendar_weekdays" value="0"> Sun</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="1"> Mon</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="2"> Tue</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="3"> Wed</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="4"> Thu</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="5"> Fri</label>
+                  <label><input type="checkbox" name="calendar_weekdays" value="6"> Sat</label>
+                </fieldset>
+              </div>
+              <p data-calendar-preview role="status">Choose a start date and session count to preview dates.</p>
+              <label class="program-optional-field"><input name="calendar_publish" type="checkbox" checked> Show sessions on the General Schedule after creation</label>
+            </fieldset>
             <label>Location<input name="location" maxlength="160" placeholder="Arena or community"></label>
             <div class="program-editor-wide program-age-group-picker">
               <span class="program-age-group-label">Age groups <b>*</b></span>
@@ -109,9 +127,32 @@
       <div id="closed-program-panel" role="tabpanel" aria-labelledby="closed-program-tab" data-closed-programs hidden><div class="admin-program-list" data-closed-program-list></div></div>
     </section>
   </main>
+  <dialog class="calendar-create-dialog" data-calendar-dialog>
+    <form data-calendar-existing-form>
+      <h2>Create program calendar</h2><p data-calendar-program-name></p>
+      <label>First date<input name="start_date" type="date" required></label>
+      <label>Number of sessions<input name="count" type="number" min="1" max="1000" required></label>
+      <label>Start time<input name="start_time" type="time" required></label>
+      <label>End time<input name="end_time" type="time" required></label>
+      <label>Location<input name="location" maxlength="160"></label>
+      <fieldset class="schedule-weekdays"><legend>Repeat on</legend>
+        <label><input type="checkbox" name="weekdays" value="0"> Sun</label>
+        <label><input type="checkbox" name="weekdays" value="1"> Mon</label>
+        <label><input type="checkbox" name="weekdays" value="2"> Tue</label>
+        <label><input type="checkbox" name="weekdays" value="3"> Wed</label>
+        <label><input type="checkbox" name="weekdays" value="4"> Thu</label>
+        <label><input type="checkbox" name="weekdays" value="5"> Fri</label>
+        <label><input type="checkbox" name="weekdays" value="6"> Sat</label>
+      </fieldset>
+      <label><input name="publish" type="checkbox" checked> Show on General Schedule</label>
+      <p data-calendar-existing-preview role="status"></p>
+      <button class="button button-gold" type="submit">CREATE CALENDAR</button>
+      <button class="button button-light" data-calendar-close type="button">Cancel</button>
+    </form>
+  </dialog>
   <script src="supabase-config.js"></script>
 
-  <script type="module" src="js/admin.js?v=accounting-1"></script>
+  <script type="module" src="js/admin.js?v=automatic-calendar-1"></script>
 <script type="module" src="js/program-pricing-admin.js?v=accounting-1"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>

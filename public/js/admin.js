@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ageGroupForBirthDate } from './age-groups.js';
 import { renderSubmissionWorkspace } from './submission-workspace.js?v=2';
 import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=2';
+import { mountCalendarWizard, mountExistingCalendar, wizardCalendarPlan, saveCalendar } from './program-calendar.js?v=1';
 
 const configured = window.KHA_SUPABASE_URL?.startsWith('https://') && window.KHA_SUPABASE_PUBLISHABLE_KEY && !window.KHA_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_');
 const client = configured ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
@@ -646,6 +647,7 @@ function programCard(program, submissionCount) {
     </div>
     <div class="admin-program-actions">${action}
       <button class="schedule-manage-button" type="button" data-edit-program-pricing="${esc(program.id)}">Edit pricing</button>
+      <button class="schedule-manage-button" type="button" data-create-program-calendar="${esc(program.id)}">Create calendar</button>
       <button class="schedule-manage-button" type="button" data-manage-program-schedule="${esc(program.id)}">Manage schedule</button>
       <details class="program-card-more"><summary>More actions</summary><div>
         <a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a>
@@ -816,6 +818,8 @@ async function initializePage() {
 
 const programWizard = document.querySelector('[data-program-wizard]');
 const programForm = document.querySelector('[data-program-form]');
+mountCalendarWizard(programForm);
+mountExistingCalendar(client,setProgramMessage,loadPrograms);
 const waiverAdminList = document.querySelector('[data-waiver-admin-list]');
 function showProgramStep(step) {
   programWizard?.querySelectorAll('[data-program-step]').forEach(section => {
@@ -931,13 +935,19 @@ programForm?.addEventListener('submit', async event => {
     setProgramMessage('Add no more than 12 extra questions.', 'error');
     return;
   }
+  let calendar;
+  try { calendar=wizardCalendarPlan(form); }
+  catch(error){setProgramMessage(error.message,'error');return;}
+  const submit=form.querySelector('[type="submit"]');
+  submit.disabled=true;
+  let createdId;
   try {
-    const { error } = await client.from('programs').insert({
+    const { data: created, error } = await client.from('programs').insert({
       title: values.title.trim(), season: values.season.trim() || null, description: values.description.trim() || null,
       dates: values.dates.trim() || null, location: values.location.trim() || null,
       age_groups: ageGroups.join(', '), program_start_date: values.program_start_date || null,
       registration_closes_on: values.registration_closes_on || null,
-      session_schedule: values.session_schedule.trim() || null,
+      session_schedule: calendar.summary.slice(0,160),
       session_count: values.session_count ? Number.parseInt(values.session_count, 10) : null,
       single_session_available: values.single_session_available === '1', fee: values.fee.trim() || null, questions,
       session_price_cents: Math.round(Number(values.session_price)*100),
@@ -946,15 +956,23 @@ programForm?.addEventListener('submit', async event => {
       sibling_discount_enabled: values.sibling_enabled === '1',
       sibling_discount_tiers: values.sibling_tiers.split(',').map(x => Number(x.trim())),
       jersey_size_enabled: values.jersey_size_enabled === '1', jersey_number_enabled: values.jersey_number_enabled === '1', is_open: true
-    });
+    }).select('id').single();
     if (error) throw error;
+    createdId=created.id;
   } catch (error) {
     setProgramMessage(error.message || 'The program could not be saved.', 'error');
+    submit.disabled=false;
     return;
   }
+  let calendarError;
+  try { await saveCalendar(client,createdId,calendar); }
+  catch(error){calendarError=error;}
   form.reset();
   if (programWizard) programWizard.hidden = true;
-  setProgramMessage('Registration form created and now open on the Camps & Programs page.');
+  submit.disabled=false;
+  setProgramMessage(calendarError
+    ? 'Program saved. Calendar setup needs attention. '+(calendarError.message||'')+' Use Create calendar on the program card to retry, or approve the schedule if sessions already exist.'
+    : 'Registration form and calendar sessions created.'+(calendar.publish?' Sessions are on the General Schedule.':''),calendarError?'error':'success');
   await loadPrograms();
 });
 

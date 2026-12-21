@@ -340,3 +340,12 @@
 .admin-programs-page .program-library-tabs button[aria-selected=true] span:not(:empty){background:#41351d;color:#e7bd61}
 .admin-programs-page [role=tabpanel][hidden]{display:none!important}
 .admin-programs-page [role=tabpanel] .admin-program-list{margin-top:0}
+.calendar-creation-fields,.calendar-create-dialog fieldset{min-width:0;border:1px solid #d8ceba;padding:14px}
+.calendar-creation-fields legend,.calendar-create-dialog legend{font-weight:700;color:#594a2d;padding:0 5px}
+.calendar-creation-fields p{font-size:13px;color:#655f54;margin:8px 0 12px}
+.calendar-creation-fields .program-optional-field{display:flex;align-items:center;gap:8px}
+.calendar-create-dialog{width:min(480px,92vw);border:1px solid #c8b991;background:#fffefa;color:#25251f;padding:22px}
+.calendar-create-dialog::backdrop{background:rgba(20,18,12,.55)}
+.calendar-create-dialog form,.calendar-create-dialog form>label{display:grid;gap:8px}
+.calendar-create-dialog form>label:has(input[type=checkbox]){display:flex;align-items:center}
+.calendar-create-dialog input:not([type=checkbox]){min-height:40px;padding:8px;border:1px solid #d8ceba;background:white}
