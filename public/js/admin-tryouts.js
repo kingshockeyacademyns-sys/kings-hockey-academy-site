@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=2';
+import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=3';
 import { createRegistrationReplacement } from './registration-replacement.js?v=1';
 
 const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
@@ -26,7 +26,22 @@ const editorUrl = id => {
   return 'admin-tryout-editor.html' + (params.size ? '?' + params : '');
 };
 let step = 0, records = [], waivers = [], editing = null, sessions = [], waiverError = false;
-const notice = text => { const box=$('[data-message]'); box.textContent=text; box.hidden=!text; };
+let noticeToast;
+const notice = text => {
+  const box=$('[data-message]'); box.textContent=text; box.hidden=!text;
+  if (!form && text) {
+    if (!noticeToast) {
+      noticeToast=document.createElement('div');
+      noticeToast.setAttribute('role','alert');
+      noticeToast.style.cssText='position:fixed;bottom:20px;right:20px;z-index:10000;max-width:min(440px,90vw);padding:14px 18px;background:#24231c;color:#fff;border:1px solid #c79a40;box-shadow:0 4px 16px #0003;border-radius:4px;cursor:pointer';
+      noticeToast.title='Click to dismiss';
+      noticeToast.onclick=()=>noticeToast.remove();
+      document.body.append(noticeToast);
+    }
+    if (!noticeToast.isConnected) document.body.append(noticeToast);
+    noticeToast.textContent=text+'  ×';
+  }
+};
 const blankSession = () => ({session_title:'',session_date:'',start_time:'',end_time:'',location:'',notes:''});
 const field = (label,name,type='text',extra='') => '<label>'+label+'<input name="'+name+'" type="'+type+'" '+extra+'></label>';
 
@@ -183,7 +198,7 @@ function renderTryouts() {
       '<a class="tryout-evaluation-link" href="admin-academy-evaluations.html?tryout='+encodeURIComponent(t.id)+'">Evaluations</a>'+
       '<button type="button" data-action="edit" data-id="'+esc(t.id)+'">Edit</button>'+
       '<details class="tryout-more"><summary>More actions</summary><div>'+
-      ['publish','open',...(t.is_published||t.is_open?['archive']:['delete','purge'])].map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',archive:'Close & archive',delete:'Delete permanently',purge:'Delete test with financial records'}[action])+'</button>').join('')+
+      ['publish','open',...(t.is_published?['archive']:t.is_open?['archive','delete']:['delete','purge'])].map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',archive:'Close & archive',delete:'Delete permanently',purge:'Delete test with financial records'}[action])+'</button>').join('')+
       '</div></details></div></article>';
   }).join(''):'<p class="tryout-empty">No tryouts match this view.</p>';
   root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
@@ -193,11 +208,14 @@ function renderTryouts() {
     if(action==='view')return showSubmissions(t);
     b.disabled=true;
     if(action==='delete'||action==='purge'){
-      const result=await (action==='purge'?purgeLibraryTest:deleteLibraryTest)(client,'tryout',t);
-      b.disabled=false;
-      if(result.error){notice(result.error.message);return;}
-      if(result.cancelled)return;
-      await load();notice('Tryout permanently deleted.');return;
+      try {
+        const result=await (action==='purge'?purgeLibraryTest:deleteLibraryTest)(client,'tryout',t);
+        if(result.error){notice(result.error.message);return;}
+        if(result.cancelled)return;
+        await load();notice('Tryout permanently deleted.');
+      } catch(error) { notice(error.message||'The tryout could not be deleted.'); }
+      finally { b.disabled=false; }
+      return;
     }
     const result=await client.rpc('kha_set_tryout_state',{
       p_id:t.id,p_published:action==='archive'?false:action==='publish'?!t.is_published:t.is_published,

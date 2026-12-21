@@ -28,6 +28,14 @@ export async function deleteLibraryTest(client, kind, item) {
     'This cannot be undone. Type the exact title to continue.\n\n' + item.title
   );
   if (confirmation === null || confirmation !== item.title) return { cancelled: true };
+  if (kind === 'tryout') {
+    const result = await client.rpc('kha_delete_tryout_draft', {
+      p_id: item.id, p_confirmation: confirmation
+    });
+    return { error: result.error?.code === 'PGRST202'
+      ? { message: 'The tryout deletion update is unavailable. Please refresh and try again.' }
+      : result.error };
+  }
   const result = await client.rpc('kha_delete_library_test', {
     p_kind: kind, p_id: item.id, p_confirmation: confirmation
   });
