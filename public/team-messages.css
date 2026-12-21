@@ -20,3 +20,8 @@
 .msg-error{color:#922c20}.msg-report{border-top:1px solid #d6cbb6;padding:12px 0;overflow-wrap:anywhere}
 .msg-wrap .msg-delete-personal{display:block;margin-top:16px;background:transparent;color:#8a3028;border-color:#b99487}
 @media(max-width:700px){.msg-wrap{padding:18px 0 45px}.msg-grid{grid-template-columns:1fr}.msg-hero{padding:22px}.msg-panel{padding:12px}}
+@media(max-width:760px){
+  .msg-admin-head{flex-direction:row;align-items:center;justify-content:flex-end;padding:6px 4%;gap:8px;min-height:0}
+  .msg-admin-head .admin-program-submenu,.msg-admin-head .admin-team-submenu{display:none!important}
+  .msg-admin-head .admin-program-dropdown.is-open .admin-program-submenu,.msg-admin-head .admin-team-dropdown.is-open .admin-team-submenu{display:block!important;position:static;width:100%;max-width:100%}
+}

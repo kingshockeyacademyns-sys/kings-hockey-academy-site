@@ -27,6 +27,21 @@ async function rpc(name, args = {}) {
 async function mountAccountNavigation(session) {
   const {data: account, error} = await client.rpc('kha_my_access');
   const role = error ? {} : account || {};
+  const isAdmin = access.is_admin || role.is_admin || role.is_master_admin;
+  if (isAdmin) {
+    const header = $('msg-admin-head');
+    const actions = header.querySelector('.admin-top-actions');
+    const current = actions.querySelector('a[href$="messages.html"]');
+    current?.classList.add('is-current');
+    current?.setAttribute('aria-current','page');
+    const signout = button('Sign out', async () => {
+      await client.auth.signOut();
+      location.replace('parent-account.html');
+    });
+    signout.className = 'admin-logout';
+    actions.append(signout);
+    header.hidden = false;
+  }
   const links = [['Dashboard','parent-account.html?view=dashboard']];
   if (role.has_family_access) links.push(
     ['Family account','parent-account.html?view=account'],
@@ -46,6 +61,7 @@ async function mountAccountNavigation(session) {
   $('msg-account-email').textContent = session.user.email || '';
   const nav = $('msg-account-nav');
   nav.replaceChildren();
+  nav.hidden = Boolean(isAdmin && !role.has_family_access && !role.team_staff?.length);
   for (const [title, href] of links) {
     const link = el('a',title);
     link.href = href;
