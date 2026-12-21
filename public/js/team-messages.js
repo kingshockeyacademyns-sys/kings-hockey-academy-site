@@ -7,9 +7,10 @@ const teams = {
   'nova-scotia-kings':'Nova Scotia Kings', 'nova-scotia-vipers':'Nova Scotia Vipers',
   'quebec-predators':'Quebec Predators', 'montreal-sentinels':'Montreal Sentinels'
 };
-const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion',peer:'Private parent conversation'};
+const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion',peer:'Private parent conversation',discussion:'Group discussion'};
 const composeKinds = {
-  announcement:'Team announcement · all families in this age group',
+  discussion:'Group discussion · all families and staff can reply',
+  announcement:'Team announcement · families read only',
   family:'Private family conversation · one family and staff',
   staff:'Staff discussion · assigned staff only',
   peer:'Private parent conversation · one parent'
@@ -187,7 +188,7 @@ async function reportMessage(id) {
 function updateKinds() {
   const s=access.scopes[Number($('msg-scope').value)];
   $('msg-kind').replaceChildren();
-  const choices=s?.role==='staff'?['announcement','family','staff']:['family','peer'];
+  const choices=s?.role==='staff'?['discussion','announcement','family','staff']:['family','peer'];
   for(const k of choices) $('msg-kind').append(option(k,composeKinds[k]));
   updateFamilies().catch(showError);
 }
@@ -197,8 +198,11 @@ async function updateFamilies() {
   const peer=$('msg-kind').value==='peer' && s?.role==='family';
   const needs=peer || ($('msg-kind').value==='family' && s?.role==='staff');
   const help = {
+    discussion:'All current families and assigned staff in this team and age group can read and reply.',
     announcement:'All families and assigned staff for the selected team and age group can see this announcement.',
-    family:'Only the selected family and assigned staff can see this conversation. It is reused for the same team and age group.',
+    family:s?.role==='family'
+      ? 'This sends a private message to assigned staff. To join a group, open a group discussion started by staff in your inbox.'
+      : 'Only the selected family and assigned staff can see this conversation. It is reused for the same team and age group.',
     staff:'Only assigned staff for the selected team and age group can see this discussion.',
     peer:'Choose one parent from this team and age group. Only the two parent accounts can read this conversation.'
   };
@@ -250,6 +254,8 @@ async function initialize() {
   if(!access.scopes.length) {threads=[]; clearReader(); renderThreads(); status('No team assignments are available for messaging.'); return;}
   $('msg-scope').replaceChildren();
   access.scopes.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
+  const staffScope=access.scopes.findIndex(s=>s.role==='staff');
+  if(staffScope>=0) $('msg-scope').value=String(staffScope);
   updateKinds(); await refreshThreads(); status('');
 }
 $('msg-search').addEventListener('input',renderThreads);
@@ -260,8 +266,8 @@ $('msg-kind').onchange=()=>updateFamilies().catch(showError);
 $('msg-compose').onsubmit=async e=>{
   e.preventDefault(); if(busy) return;
   const s=access.scopes[Number($('msg-scope').value)]; if(!s) return;
-  if($('msg-kind').value==='announcement' &&
-    !confirm('Send this announcement to all families and assigned staff in '+scopeName(s)+'?')) return;
+  if(['announcement','discussion'].includes($('msg-kind').value) &&
+    !confirm('Send this '+kinds[$('msg-kind').value].toLowerCase()+' to all families and assigned staff in '+scopeName(s)+'?')) return;
   if(($('msg-kind').value==='family' && s.role==='staff') || $('msg-kind').value==='peer') {
     const recipient=$('msg-family').selectedOptions[0];
     if(!recipient?.value || !confirm('Send this private message to '+recipient.textContent+'?')) return;

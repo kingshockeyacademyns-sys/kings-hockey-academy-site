@@ -4,6 +4,8 @@ The account dashboard links to Messages for accounts with current team assignmen
 Staff can post team announcements, start private family conversations and discuss
 team matters with other assigned staff. Families can start or reply to their own
 team conversations. Announcements are read-only for families.
+Assigned staff can also start group discussions. Current families and assigned
+staff in the selected team and age group can read and reply to them.
 Families can also start a private conversation with one other parent assigned to
 the same team and age group. These conversations are visible to the two parent
 accounts only. Both accounts must retain their assignment for access to continue.
@@ -24,6 +26,7 @@ Apply the migrations in order:
 4. `supabase/migrations/202612200008_messaging_recipient_disambiguation.sql`
 5. `supabase/migrations/202612200009_personal_conversation_delete.sql`
 6. `supabase/migrations/202612200010_parent_private_messaging.sql`
+7. `supabase/migrations/202612200011_team_group_discussions.sql`
 
 Delete for me hides the conversation and its existing messages for the current
 account only. Other participants retain their history. A later message can
