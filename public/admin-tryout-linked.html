@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Academy Evaluation Preview | Kings Hockey Academy</title>
+<link rel="stylesheet" href="styles.css?mobile-review-1">
+<link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
+<link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
+<link rel="stylesheet" href="admin-test-pages.css?v=2">
+<link rel="stylesheet" href="admin-tryout-lab.css?v=10">
+</head><body class="admin-page admin-overview-page">
+<header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
+<div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="teams.html">Teams</a><a href="schedule.html">Schedule</a><a href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+<header class="admin-head"><div class="admin-top-actions"><a class="admin-top-link" href="admin-dashboard.html">Dashboard</a></div></header>
+<p class="test-status" data-access role="status">Checking administrator access…</p>
+<main class="dashboard-workspace lab" data-workspace hidden>
+<section class="dashboard-banner"><div><p class="dashboard-kicker">System improvements · Private preview</p><h1>Academy <em>evaluations.</em></h1><p>Registration-linked evaluation workspaces.</p></div></section>
+<nav class="improvement-tabs"><a href="admin-notes.html">Admin notes</a><a href="admin-test-pages.html">Website review · Test pages</a><a href="admin-tryout-lab.html">Independent evaluations</a><a aria-current="page" href="admin-tryout-linked.html">Academy evaluations</a></nav>
+<p class="test-note">Private administrator preview. Registrations and schedules are read automatically. Evaluation scores and proposed decisions stay in this preview. No teams or parent notifications are changed.</p>
+<div class="lab-toolbar"><label>Academy tryout<select data-tryout></select></label><button type="button" data-refresh>Refresh registrations</button></div>
+<div class="lab-actions"><span data-status role="status"></span><button type="button" data-retry hidden>Retry sync</button><button type="button" data-local hidden>Keep browser copy</button><button type="button" data-cloud hidden>Use account copy</button></div>
+<p data-notice role="status"></p>
+<div data-detail hidden>
+<section class="lab-panel"><h2 data-title></h2><div class="lab-stats" data-stats></div><p data-warning class="lab-warning"></p></section>
+<nav class="lab-tabs" aria-label="Evaluation preview"><button type="button" data-tab="setup">Setup</button><button type="button" data-tab="scoring">Attendance &amp; scoring</button><button type="button" data-tab="results">Results &amp; comparisons</button><button type="button" data-tab="selection">Selection board</button></nav>
+<section class="lab-panel" data-panel="setup"><h2>Evaluation settings</h2>
+<h3>Linked sessions</h3><div data-sessions></div>
+<h3>Evaluators</h3><p>Assign evaluators to sessions under Attendance &amp; scoring.</p><div data-evaluators></div>
+<form data-add-evaluator><label>Evaluator name<input name="name" required maxlength="100"></label><button type="submit">Add evaluator</button></form>
+<h3>Scoring criteria</h3><div data-criteria></div>
+<details class="lab-assignment"><summary>Registration review · administrator only</summary><p>Reveal a player’s name only when needed for administrative review.</p><div data-identities></div></details>
+<details class="lab-assignment"><summary>Archived scores · administrator review</summary><div data-archive></div></details>
+</section>
+<section class="lab-panel" data-panel="scoring" hidden><h2>Attendance &amp; scoring</h2><div data-scoring></div></section>
+<section class="lab-panel" data-panel="results" hidden><h2>Results &amp; comparisons</h2><div data-results></div></section>
+<section class="lab-panel" data-panel="selection" hidden><h2>Proposed team selection</h2><p>Decisions remain in the private preview.</p><div data-selection></div></section>
+</div></main>
+<script src="supabase-config.js"></script>
+<script type="module" src="js/admin-tryout-linked.mjs?v=1"></script>
+<script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script><script src="js/admin-navigation.js?v=tryout-lab-1"></script>
+</body></html>

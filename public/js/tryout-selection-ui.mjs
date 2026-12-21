@@ -1,5 +1,5 @@
 import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs';
-import {calculateResults} from './tryout-results-model.mjs';
+import {calculateResults} from './tryout-results-model.mjs?v=2';
 
 export function createSelectionBoard(root,getEvent,update,getActor) {
   let editing=null, dirty=false, search='', position='All', eventId='';
@@ -52,7 +52,7 @@ export function createSelectionBoard(root,getEvent,update,getActor) {
       columns.replaceChildren();
       for(const status of ['Unassigned',...statuses]){
         const column=el('section',undefined,'lab-board-column');
-        const players=event.players.filter(p=>(decisionFor(event,p.id)?.status || 'Unassigned')===status &&
+        const players=event.players.filter(p=>p.active!==false && (decisionFor(event,p.id)?.status || 'Unassigned')===status &&
           (position==='All'||p.position===position) && p.number.includes(search.trim()));
         column.append(el('h3',status+' · '+players.length));
         for(const player of players){
@@ -132,7 +132,7 @@ export function createSelectionBoard(root,getEvent,update,getActor) {
     report.append(el('h1','Kings Hockey Academy · Test selection report'),el('h2',event.name),
       el('p',event.age+' · '+event.season+' · Printed '+new Date().toLocaleDateString()));
     for(const status of ['Selected','Alternate','Under review','Next evaluation','Released','Unassigned']){
-      const players=event.players.filter(p=>(decisionFor(event,p.id)?.status || 'Unassigned')===status);
+      const players=event.players.filter(p=>p.active!==false && (decisionFor(event,p.id)?.status || 'Unassigned')===status);
       if(!players.length)continue;
       report.append(el('h2',status));
       for(const p of players){
@@ -150,5 +150,5 @@ export function createSelectionBoard(root,getEvent,update,getActor) {
     window.print();
   }
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
-  return {render,canLeave};
+  return {render,canLeave,isDirty:()=>dirty};
 }

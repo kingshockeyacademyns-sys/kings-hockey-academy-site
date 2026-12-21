@@ -1,5 +1,5 @@
-import {equalWeights,weightsFor,validateWeights,calculateResults} from './tryout-results-model.mjs';
-import {criteriaFor} from './tryout-scoring-model.mjs';
+import {equalWeights,weightsFor,validateWeights,calculateResults} from './tryout-results-model.mjs?v=2';
+import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 
 export function createResults(root,getEvent,update) {
   let dirty=false, category='All', filter='All', eventId='';
@@ -93,5 +93,5 @@ export function createResults(root,getEvent,update) {
     renderList();
   }
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
-  return {render,canLeave};
+  return {render,canLeave,isDirty:()=>dirty};
 }

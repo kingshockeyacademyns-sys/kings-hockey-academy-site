@@ -1,4 +1,4 @@
-import {checkScores, criteriaFor, attendanceFor} from './tryout-scoring-model.mjs';
+import {checkScores, criteriaFor, attendanceFor} from './tryout-scoring-model.mjs?v=2';
 
 export function equalWeights(sessions) {
   const base = Math.floor(100 / Math.max(1,sessions.length));
@@ -25,7 +25,7 @@ export function calculateResults(event) {
   const weights=weightsFor(event);
   const validWeights=!validateWeights(event.sessions,weights);
   const sessions=event.sessions.filter(s=>weights[s.id]>0).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
-  const rows=event.players.map(player=>{
+  const rows=event.players.filter(p=>p.active!==false).map(player=>{
     const details=sessions.map(session=>{
       const attendance=attendanceFor(event,session.id,player.id);
       const evaluators=event.evaluators.filter(e=>(session.evaluatorIds || []).includes(e.id));

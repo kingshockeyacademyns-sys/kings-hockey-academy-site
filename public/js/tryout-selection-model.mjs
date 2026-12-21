@@ -6,7 +6,8 @@ export function ensureSelection(event) {
   return event.selection;
 }
 export const decisionFor = (event,playerId) => selectionFor(event).decisions.find(d=>d.playerId===playerId);
-export const selectedCount = (event,teamId,exceptPlayer='') => selectionFor(event).decisions.filter(d=>d.status==='Selected' && d.teamId===teamId && d.playerId!==exceptPlayer).length;
+export const selectedCount = (event,teamId,exceptPlayer='') => selectionFor(event).decisions.filter(d=>d.status==='Selected' && d.teamId===teamId &&
+  d.playerId!==exceptPlayer && event.players.some(p=>p.id===d.playerId && p.active!==false)).length;
 export function validateTeam(event,team) {
   if(!team.name?.trim() || !Number.isInteger(team.capacity) || team.capacity<1 || team.capacity>100) return 'Enter a team name and a capacity from 1 to 100.';
   if(selectionFor(event).teams.some(t=>t.id!==team.id && t.name.toLowerCase()===team.name.trim().toLowerCase())) return 'A test team already uses that name.';
@@ -14,7 +15,7 @@ export function validateTeam(event,team) {
   return '';
 }
 export function validateDecision(event,decision,approve=false) {
-  if(!event.players.some(p=>p.id===decision.playerId)) return 'Player not found.';
+  if(!event.players.some(p=>p.id===decision.playerId && p.active!==false)) return 'Active player not found.';
   if(!statuses.includes(decision.status) || !decision.reason?.trim()) return 'Choose a status and enter a reason.';
   if(approve && !finalStatuses.includes(decision.status)) return 'Only selected, alternate or released decisions can be approved.';
   const team=selectionFor(event).teams.find(t=>t.id===decision.teamId);

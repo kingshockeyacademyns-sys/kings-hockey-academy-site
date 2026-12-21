@@ -22,6 +22,7 @@
       <a href="admin-notes.html">Admin notes</a><a href="admin-test-pages.html">Website review · Test pages</a><a href="admin-tryout-lab.html" aria-current="page">Tryout Centre · Test workspace</a>
     </nav>
     <p class="test-note">Private test workspace. Scores and decisions are saved to your administrator account. CSV identities are stored separately with restricted access. Live teams and messages remain unchanged.</p>
+    <p><a class="admin-top-link" href="admin-tryout-linked.html">Academy registration evaluations · Private preview</a> · Independent evaluations remain below.</p>
     <div class="lab-actions"><span data-sync-status role="status">Checking saved workspace…</span>
       <button type="button" data-sync-retry hidden>Retry sync</button>
       <button type="button" data-sync-local hidden>Keep browser copy</button>
@@ -34,7 +35,7 @@
       <section class="lab-panel"><div class="lab-heading"><div><p class="dashboard-kicker">Tryout setup</p><h2 data-title></h2><p data-summary></p></div><div class="lab-actions"><button type="button" data-edit-event>Edit</button><button type="button" data-delete-event>Delete test tryout</button></div></div><div class="lab-stats" data-stats></div></section>
       <nav class="lab-tabs" aria-label="Tryout workspace"><button type="button" data-mode="setup">Setup</button><button type="button" data-mode="evaluation">Attendance &amp; scoring</button><button type="button" data-mode="results">Results &amp; comparisons</button><button type="button" data-mode="selection">Team selection board</button></nav>
       <div data-setup>
-        <nav class="lab-tabs" aria-label="Tryout setup sections"><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="players">Players</button><button type="button" data-tab="evaluators">Evaluators</button></nav>
+        <nav class="lab-tabs" aria-label="Tryout setup sections"><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="players">Players</button><button type="button" data-tab="evaluators">Evaluators</button><button type="button" data-tab="criteria">Scoring criteria</button></nav>
         <section class="lab-panel"><div class="lab-heading"><div><h2 data-section-title></h2><p data-help></p></div><button type="button" data-add></button></div><div data-items></div></section>
       </div>
       <section class="lab-panel" data-evaluation hidden><h2>Attendance &amp; scoring</h2><p>Practice scoring with test evaluators. Scores are saved to your private workspace.</p><div data-scoring></div></section>
@@ -53,7 +54,7 @@
     </form></dialog>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-tryout-lab.js?v=11"></script>
+  <script type="module" src="js/admin-tryout-lab.js?v=12"></script>
   <script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script><script src="js/admin-navigation.js?v=tryout-lab-1"></script>
 </body>
 </html>

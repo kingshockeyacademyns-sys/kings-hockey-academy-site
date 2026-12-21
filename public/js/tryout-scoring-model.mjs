@@ -6,7 +6,8 @@ export const goalieCriteria = [
   ['angles','Positioning and angles'], ['movement','Footwork'], ['tracking','Puck tracking'],
   ['rebounds','Rebound control'], ['recovery','Recovery'], ['selection','Save selection'], ['handling','Puck handling']
 ];
-export const criteriaFor = player => player?.position === 'Goalie' ? goalieCriteria : skaterCriteria;
+export const criteriaFor = player => Array.isArray(player?.criteria) && player.criteria.length
+  ? player.criteria : player?.position === 'Goalie' ? goalieCriteria : skaterCriteria;
 export const attendanceOptions = ['Unmarked','Present','Absent','Excused','Injured'];
 export const scoreKey = (sessionId, playerId, evaluatorId) => [sessionId,playerId,evaluatorId].join(':');
 export function checkScores(player, scores, complete = false) {

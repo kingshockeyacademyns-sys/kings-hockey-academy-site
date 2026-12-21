@@ -1,19 +1,21 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
-import {pruneScoring} from './tryout-scoring-model.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=6';
-import {createResults} from './tryout-results-ui.mjs';
-import {createSelectionBoard} from './tryout-selection-ui.mjs';
+import {pruneScoring} from './tryout-scoring-model.mjs?v=2';
+import {createScoring} from './tryout-scoring-ui.mjs?v=7';
+import {createResults} from './tryout-results-ui.mjs?v=2';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=2';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
+import {applyCriteria} from './tryout-linked-model.mjs';
+import {renderCriteriaSettings} from './tryout-criteria-ui.mjs';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
-let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient, workspaceSync, syncState='';
-const event = () => store.events.find(item => item.id === selected);
+let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient, workspaceSync, syncState='', criteriaDirty=false;
+const event = () => {const item=store.events.find(item => item.id === selected);return item && applyCriteria(item);};
 const dialog = $('[data-dialog]'), form = $('[data-form]');
 const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
   const next = copy();
@@ -30,7 +32,11 @@ const selection = createSelectionBoard($('[data-selection-content]'), event, (ch
   change(next.events.find(item => item.id === selected));
   return save(next, message);
 }, () => actor);
-const canLeave = () => scoring.canLeave() && results.canLeave() && selection.canLeave();
+const canLeave = () => {
+  if(criteriaDirty && !confirm('Discard unsaved scoring criteria?'))return false;
+  if(!scoring.canLeave() || !results.canLeave() || !selection.canLeave())return false;
+  criteriaDirty=false;return true;
+};
 function notice(message) {
   $('[data-notice]').textContent = message;
   $('[data-notice]').hidden = !message;
@@ -100,6 +106,17 @@ function render() {
   for (const node of document.querySelectorAll('[data-tab]')) {
     node.setAttribute('aria-current', String(node.dataset.tab === tab));
   }
+  if(tab==='criteria') {
+    $('[data-section-title]').textContent='Scoring criteria';
+    $('[data-help]').textContent='Customize this independent evaluation form.';
+    $('[data-add]').hidden=true;
+    renderCriteriaSettings($('[data-items]'),item,criteria=>{
+      const next=copy(), target=next.events.find(e=>e.id===selected);
+      target.scoringCriteria=criteria;applyCriteria(target);criteriaDirty=false;save(next,'Scoring criteria saved.');
+    });
+    return;
+  }
+  $('[data-add]').hidden=false;
   $('[data-section-title]').textContent = labels[tab];
   $('[data-help]').textContent = {
     sessions:'Schedule each test skate and assign evaluators.',
@@ -260,7 +277,12 @@ for (const node of document.querySelectorAll('[data-mode]')) node.addEventListen
   mode = node.dataset.mode; notice(''); render();
   if (mode === 'evaluation') $('[data-evaluation]').scrollIntoView({block:'start',behavior:'smooth'});
 });
-for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => { tab = node.dataset.tab; notice(''); render(); });
+for (const node of document.querySelectorAll('[data-tab]')) node.addEventListener('click', () => {
+  if(node.dataset.tab===tab || !canLeave())return;
+  tab = node.dataset.tab; notice(''); render();
+});
+$('[data-items]').addEventListener('input',()=>{if(tab==='criteria')criteriaDirty=true;});
+window.addEventListener('beforeunload',e=>{if(criteriaDirty){e.preventDefault();e.returnValue='';}});
 $('[data-add]').addEventListener('click', () => {
   if (tab === 'players') { openImport(); return; }
   openForm(tab);

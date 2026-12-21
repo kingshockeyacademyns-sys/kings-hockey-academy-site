@@ -1,15 +1,15 @@
-import {criteriaFor, attendanceOptions, attendanceFor, setAttendance, upsertEvaluation, scoreKey} from './tryout-scoring-model.mjs';
-import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=3';
-import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs';
+import {criteriaFor, attendanceOptions, attendanceFor, setAttendance, upsertEvaluation, scoreKey} from './tryout-scoring-model.mjs?v=2';
+import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=4';
+import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs?v=2';
 
 export function createScoring(root,getEvent,update) {
-  let sessionId='', evaluatorId='', eventId='', dirty=false;
+  let sessionId='', evaluatorId='', eventId='', dirty=false, assignmentDirty=false;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   const btn=(text,action)=>{const n=el('button',text);n.type='button';n.addEventListener('click',action);return n;};
   function canLeave() {
-    if(!dirty)return true;
-    if(!confirm('Discard unsaved changes in the score grid?'))return false;
-    dirty=false; render(); return true;
+    if(!dirty && !assignmentDirty)return true;
+    if(!confirm('Discard unsaved scoring or assignment changes?'))return false;
+    dirty=false;assignmentDirty=false;render();return true;
   }
   function selectControl(label,options,value,change) {
     const wrap=el('label',label), input=el('select');
@@ -26,10 +26,10 @@ export function createScoring(root,getEvent,update) {
     root.replaceChildren();
     const event=getEvent();
     if(!event)return;
-    if(eventId!==event.id){eventId=event.id;sessionId='';evaluatorId='';dirty=false;}
+    if(eventId!==event.id){eventId=event.id;sessionId='';evaluatorId='';dirty=false;assignmentDirty=false;}
     const sessions=[...event.sessions].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
     if(!sessions.some(s=>s.id===sessionId))sessionId=sessions[0]?.id || '';
-    if(!sessionId || !event.players.length){root.append(el('p','Add a session and players in Setup to start.'));return;}
+    if(!sessionId || !event.players.some(p=>p.active!==false)){root.append(el('p','A session and active players are required to score.'));return;}
     const session=sessions.find(s=>s.id===sessionId);
     const evaluators=event.evaluators.filter(e=>(session.evaluatorIds || []).includes(e.id));
     if(!evaluators.some(e=>e.id===evaluatorId))evaluatorId=evaluators[0]?.id || '';
@@ -44,15 +44,17 @@ export function createScoring(root,getEvent,update) {
     else {
       const checks=event.evaluators.map(e=>{
         const label=el('label'), input=el('input');input.type='checkbox';input.checked=(session.evaluatorIds || []).includes(e.id);
+        input.addEventListener('change',()=>{assignmentDirty=true;});
         label.append(input,document.createTextNode(e.name));assignment.append(label);return [e.id,input];
       });
       const actions=el('div',null,'lab-actions');
-      actions.append(btn('Select all',()=>checks.forEach(([,n])=>{n.checked=true;})),
+      actions.append(btn('Select all',()=>{checks.forEach(([,n])=>{n.checked=true;});assignmentDirty=true;}),
         btn('Save assignments',()=>{
           const ids=checks.filter(([,n])=>n.checked).map(([id])=>id);
           if((event.evaluations || []).some(r=>r.sessionId===sessionId && !ids.includes(r.evaluatorId)) &&
             !confirm('Removing an evaluator deletes their scores for this session. Continue?'))return;
-          if(!canLeave())return;
+          if(dirty && !confirm('Discard unsaved score grid changes before saving assignments?'))return;
+          dirty=false;assignmentDirty=false;
           update(e=>{e.sessions.find(s=>s.id===sessionId).evaluatorIds=ids;
             e.evaluations=(e.evaluations || []).filter(r=>r.sessionId!==sessionId || ids.includes(r.evaluatorId));},'Assignments saved.');
         }));
@@ -175,6 +177,6 @@ export function createScoring(root,getEvent,update) {
     bottom.append(btn('Save changes as drafts',()=>persist(false)),btn('Submit completed scores',()=>persist(true)),message);
     root.append(bottom);
   }
-  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
-  return {render,canLeave};
+  window.addEventListener('beforeunload',e=>{if(dirty || assignmentDirty){e.preventDefault();e.returnValue='';}});
+  return {render,canLeave,isDirty:()=>dirty || assignmentDirty};
 }
