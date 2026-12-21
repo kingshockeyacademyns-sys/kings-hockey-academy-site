@@ -114,7 +114,8 @@
       </a>
     </nav>
 
-    <section class="team-admin-panel team-roster-manager">
+    <section class="team-admin-panel" data-roster-export hidden><div class="team-admin-panel-heading"><div><p class="eyebrow red">ADMIN EXPORT</p><h2>ROSTER <em>CSV.</em></h2></div><button class="button button-gold" type="button">Download roster CSV</button></div><p class="account-admin-note" role="status">Download player names, teams, age groups, jersey numbers, positions and leadership roles.</p></section>
+<section class="team-admin-panel team-roster-manager">
 
       <div class="team-admin-panel-heading">
         <div>
@@ -262,5 +263,6 @@
 (function(){const root=document.getElementById('admin-program-dropdown');if(!root)return;const btn=root.querySelector('.admin-program-toggle');btn.addEventListener('click',function(e){e.preventDefault();const open=root.classList.toggle('is-open');btn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',function(e){if(!root.contains(e.target)){root.classList.remove('is-open');btn.setAttribute('aria-expanded','false');}});})();
 </script>
 <script src="js/admin-navigation.js?v=accounting-1"></script>
+<script type="module" src="js/admin-roster-export.js?v=1"></script>
 </body>
 </html>
