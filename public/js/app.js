@@ -56,7 +56,7 @@ function wireRegistrationForm(form) {
     if (error) {
       console.error('Registration submission failed:', error);
       const reference = typeof error === 'object' && error?.code ? ` Reference: ${error.code}.` : '';
-      message(form, `We couldn’t save your form just now. Please email kingshockeyacademyns@gmail.com for help.${reference}`, 'error');
+      message(form, error.message || `We couldn’t save your form just now. Please email kingshockeyacademyns@gmail.com for help.${reference}`, 'error');
       return;
     }
     form.reset();
@@ -80,7 +80,7 @@ function wireMultistepRegistrationForm(form) {
     form.querySelector('[data-step-back]').hidden = activeStep === 0;
     form.querySelector('[data-step-next]').hidden = activeStep === steps.length - 1;
     form.querySelector('[data-step-submit]').hidden = activeStep !== steps.length - 1;
-    if (activeStep === steps.length - 1) renderRegistrationReview(form);
+    if (activeStep === steps.length - 1) { renderRegistrationReview(form); form.dispatchEvent(new Event('pricing-review')); }
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   form.querySelectorAll('[data-step-next]').forEach(button => button.addEventListener('click', () => {
@@ -150,6 +150,7 @@ function wireMultistepRegistrationForm(form) {
       const submission = {
         program_id: data.program_id, program_type: data.program_type,
         selected_session_ids: selectedSessionIds,
+        discount_code: form.elements.discount_code?.value.trim().toUpperCase() || null,
         player_first: data.player_first.trim(), player_last: data.player_last.trim(), birth_year: birthYear,
         date_of_birth: data.date_of_birth, player_address: data.player_address.trim(), player_postal_code: data.player_postal_code.trim(), player_province: data.player_province.trim(), allergies: data.allergies.trim() || null,
         jersey_number: data.jersey_number?.trim() || null,
@@ -170,6 +171,8 @@ function wireMultistepRegistrationForm(form) {
         waiver_consents: Object.fromEntries([...form.querySelectorAll('[data-waiver-consent]')].map(input => [input.dataset.waiverConsent, input.checked]))
       };
       if (guestClaim) submission.account_claim_token_hash = guestClaim.hash;
+      const quote = await refreshPriceQuote(form);
+      if (!quote) { message(form, 'Please check the discount code and pricing before sending.', 'error'); return; }
       ({ error } = await client.from('registrations').insert(submission));
     } catch (caughtError) { error = caughtError; }
     if (error) {
@@ -235,7 +238,7 @@ async function loadPublicPrograms() {
   if (!lists.length) return;
   if (!client) return;
   const today = localDateString();
-  const { data, error } = await client.from('programs').select('id,title,season,description,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee,jersey_size_enabled,jersey_number_enabled').eq('is_open', true).or(`registration_closes_on.is.null,registration_closes_on.gte.${today}`).order('created_at', { ascending: false });
+  const { data, error } = await client.from('programs').select('id,title,season,description,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee,session_price_cents,full_program_discount_pct,full_program_price_cents,sibling_discount_enabled,sibling_discount_tiers,jersey_size_enabled,jersey_number_enabled').eq('is_open', true).or(`registration_closes_on.is.null,registration_closes_on.gte.${today}`).order('created_at', { ascending: false });
   const openPrograms = error ? [] : (data || []);
   const getSeasonGroup = program => {
     const season = String(program?.season || '').toLowerCase();
@@ -270,6 +273,11 @@ function formatCAD(value) {
 }
 
 function programCost(program) {
+  if (program.session_price_cents != null && Number(program.session_count) > 0) {
+    const base = Number(program.session_price_cents) * Number(program.session_count);
+    return (program.full_program_price_cents != null ? Math.min(base, Number(program.full_program_price_cents)) :
+      base - Math.round(base * Number(program.full_program_discount_pct || 0) / 100)) / 100;
+  }
   const raw = String(program.fee ?? '').trim();
   const numeric = raw.replace(/,/g, '').replace(/[^\d.-]/g, '');
   const parsed = Number(numeric);
@@ -300,6 +308,7 @@ function formatProgramCost(program) {
 }
 
 function singleSessionPrice(program) {
+  if (program?.single_session_available && program.session_price_cents != null) return Number(program.session_price_cents) / 100;
   const total = programCost(program);
   const sessions = Number(program?.session_count);
   return program?.single_session_available && total !== null && Number.isInteger(sessions) && sessions > 0
@@ -355,13 +364,15 @@ function renderRegistrationReview(form) {
     : [];
   const selectedSessions = (form._availableSessions || []).filter(session => selectedSessionIds.includes(session.id));
   const perSessionPrice = singleSessionPrice(program || {});
-  const effectiveTotal = registrationMode === 'individual_sessions' && perSessionPrice !== null
+  const estimatedTotal = registrationMode === 'individual_sessions' && perSessionPrice !== null
     ? Math.round((perSessionPrice * selectedSessionIds.length + Number.EPSILON) * 100) / 100
     : total;
+  const effectiveTotal = form._priceQuote?.total_cents != null ? form._priceQuote.total_cents / 100 : estimatedTotal;
   const cost = effectiveTotal === null ? (program?.fee || 'Contact the academy') : formatCAD(effectiveTotal);
-  const minimumPayment = registrationMode === 'individual_sessions'
+  const rawMinimumPayment = registrationMode === 'individual_sessions'
     ? perSessionPrice
     : minimumProgramPayment(program || {});
+  const minimumPayment = rawMinimumPayment === null ? null : Math.min(rawMinimumPayment, effectiveTotal ?? rawMinimumPayment);
   const balance = effectiveTotal === null || minimumPayment === null ? 'Contact the academy to confirm' : formatCAD(Math.max(0, effectiveTotal - minimumPayment));
   const paymentCopy = minimumPayment === null
     ? 'Contact the academy to confirm the required minimum payment'
@@ -381,6 +392,46 @@ function renderRegistrationReview(form) {
       : 'Any remaining balance may be paid by e-transfer or cash no later than the second selected session.'
     : 'Any remaining balance may be paid by e-transfer or cash no later than the second program session.';
   review.innerHTML = `<div class="review-program"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="color:#746f63;font-size:8px;font-weight:700;letter-spacing:.12em">SELECTED PROGRAM</span>${editButton(0, 'program and selected sessions')}</div><strong>${escapeHtml(program?.title || '')}</strong><span>${escapeHtml(program?.season || '')}</span>${programFacts ? `<small>${escapeHtml(programFacts)}</small>` : ''}</div>${registrationSummary}${section('PLAYER DETAILS', playerRows, 0)}${section('PARENT / GUARDIAN DETAILS', parentRows, 1)}${section('EMERGENCY CONTACT', emergencyRows, 1)}${waivers.length ? section('WAIVER APPROVALS', waivers, 2) : ''}<section class="review-payment"><p class="eyebrow dark">PROGRAM COST & PAYMENT</p><div><span>${costHeading}</span><strong>${escapeHtml(cost)}</strong></div><div><span>Minimum payment to reserve a spot</span><strong>${escapeHtml(minimumPaymentText)}</strong></div><div><span>Remaining balance after minimum payment</span><strong>${escapeHtml(balance)}</strong></div><p>${paymentCopy} to <a href="mailto:kingshockeyacademyns@gmail.com">kingshockeyacademyns@gmail.com</a>. ${paymentTerms}</p></section>`;
+}
+
+async function refreshPriceQuote(form) {
+  const program = form._selectedProgram;
+  if (!program || !client) return null;
+  const seq = (form._quoteSequence || 0) + 1;
+  form._quoteSequence = seq;
+  const mode = form.querySelector('[name="registration_mode"]:checked')?.value;
+  const count = mode === 'individual_sessions' ? form.querySelectorAll('[data-session-option]:checked').length : null;
+  const status = form.querySelector('[data-price-status]');
+  if (count === 0) { if (status) status.textContent = 'Choose at least one session.'; return null; }
+  const e = form.elements;
+  if (status) status.textContent = 'Calculating price…';
+  const { data, error } = await client.rpc('kha_program_price_preview', {
+    p_program: program.id, p_count: count, p_code: e.discount_code?.value.trim() || null,
+    p_first: e.player_first?.value.trim() || null, p_last: e.player_last?.value.trim() || null,
+    p_dob: e.date_of_birth?.value || null
+  });
+  if (seq !== form._quoteSequence) return null;
+  form._priceQuote = error ? null : data;
+  if (status) {
+    status.textContent = '';
+    if (error) status.textContent = error.message;
+    else if (data) {
+      const rows = [['Before discounts', data.base_cents], ['Full program discount', data.full_discount_cents],
+        ['Multi-player discount', data.sibling_discount_cents], ['Code discount', data.code_discount_cents]]
+        .filter(([label, value]) => value != null && (label === 'Before discounts' || value > 0));
+      rows.forEach(([label, value]) => {
+        const line = document.createElement('span');
+        line.textContent = label + ': ' + (label === 'Before discounts' ? '' : '−') + formatCAD(value / 100);
+        line.style.display = 'block';
+        status.append(line);
+      });
+      const note = document.createElement('small');
+      note.textContent = 'Multi-player discounts apply to signed-in families in registration order.';
+      status.append(note);
+    }
+  }
+  renderRegistrationReview(form);
+  return error ? null : data;
 }
 
 function formatSessionDate(value) {
@@ -490,6 +541,12 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     parentTitle?.after(accountNotice);
   }
   const select = form.querySelector('[data-program-select]');
+  const priceArea = document.createElement('section');
+  priceArea.className = 'review-payment';
+  priceArea.innerHTML = '<label>Discount code (optional)<input name="discount_code" maxlength="40" autocomplete="off" placeholder="Enter code"></label><p data-price-status role="status"></p>';
+  form.querySelector('[data-registration-review]')?.after(priceArea);
+  form.addEventListener('pricing-review', () => void refreshPriceQuote(form));
+  priceArea.querySelector('input').addEventListener('change', () => void refreshPriceQuote(form));
   const sessionPicker = document.createElement('section');
   sessionPicker.className = 'session-registration-picker';
   sessionPicker.dataset.sessionRegistration = '';
@@ -545,6 +602,7 @@ function renderDynamicForm(programs, waivers, selectedProgramId, savedChildren =
     const program = programs.find(item => item.id === select.value);
     if (!program) return;
     form._selectedProgram = program;
+    form._priceQuote = null;
     void loadSessionChoices(form, sessionPicker, program);
     form.querySelector('[data-program-type]').value = program.title;
     renderProgramDetails(program);
@@ -571,7 +629,7 @@ async function loadDynamicRegistration() {
   const root = document.querySelector('[data-dynamic-form-root]');
   if (!client) { root.textContent = 'The registration form is not available right now. Please email kingshockeyacademyns@gmail.com for help.'; return; }
   const [{ data, error }, { data: waiverRows, error: waiverError }] = await Promise.all([
-    client.from('programs').select('id,title,season,description,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee,questions,jersey_size_enabled,jersey_number_enabled').eq('is_open', true).or(`registration_closes_on.is.null,registration_closes_on.gte.${localDateString()}`).order('created_at', { ascending: false }),
+    client.from('programs').select('id,title,season,description,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee,session_price_cents,full_program_discount_pct,full_program_price_cents,sibling_discount_enabled,sibling_discount_tiers,questions,jersey_size_enabled,jersey_number_enabled').eq('is_open', true).or(`registration_closes_on.is.null,registration_closes_on.gte.${localDateString()}`).order('created_at', { ascending: false }),
     client.from('waivers').select('id,title,body').eq('is_active', true).order('created_at', { ascending: true })
   ]);
   if (error || waiverError) { root.textContent = 'The registration form is being updated. Please contact the academy for help.'; return; }

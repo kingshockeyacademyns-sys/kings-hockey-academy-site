@@ -280,7 +280,9 @@ function registrationEntry(row, type) {
     const start = program?.program_start_date ? 'Starts ' + new Date(program.program_start_date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
     const count = selected ? selected.length + ' selected session' + (selected.length === 1 ? '' : 's') : program?.session_count ? program.session_count + ' sessions' : '';
     const fee = Number(String(program?.fee ?? '').replace(/,/g, ''));
-    const sessionPrice = Number(program?.session_count) > 0 && Number.isFinite(fee) && program?.fee
+    const sessionPrice = program?.session_price_cents != null
+      ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(program.session_price_cents) / 100)
+      : Number(program?.session_count) > 0 && Number.isFinite(fee) && program?.fee
       ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(fee / Number(program.session_count)) : '';
     const availability = program?.single_session_available && !selected
       ? 'Single sessions available' + (sessionPrice ? ' · ' + sessionPrice + ' per session' : ' · Contact the academy for the per-session price') : '';
@@ -720,7 +722,7 @@ async function loadApprovedPrograms(userId) {
 async function loadRegistrations(userId) {
   registrationsList.innerHTML = '<p>Loading registrations…</p>';
   const { data, error } = await client.from('registrations')
-    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,admin_approved,selected_session_ids,guardian_first,guardian_last,guardian_name,email,phone,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee)')
+    .select('id,program_id,program_type,player_first,player_last,date_of_birth,created_at,admin_approved,selected_session_ids,guardian_first,guardian_last,guardian_name,email,phone,program:programs(title,season,is_open,dates,program_start_date,session_schedule,session_count,single_session_available,registration_closes_on,location,age_groups,fee,session_price_cents)')
     .eq('family_user_id', userId).not('program_id', 'is', null).order('created_at', { ascending: false });
   if (error) {
     registrationsList.innerHTML = '<p class="parent-empty-state">Your registrations could not be loaded. Please refresh and try again.</p>';

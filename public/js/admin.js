@@ -645,6 +645,7 @@ function programCard(program, submissionCount) {
       </details>
     </div>
     <div class="admin-program-actions">${action}
+      <button class="schedule-manage-button" type="button" data-edit-program-pricing="${esc(program.id)}">Edit pricing</button>
       <button class="schedule-manage-button" type="button" data-manage-program-schedule="${esc(program.id)}">Manage schedule</button>
       <details class="program-card-more"><summary>More actions</summary><div>
         <a href="program-registration.html?id=${encodeURIComponent(program.id)}" target="_blank" rel="noopener">Preview form ↗</a>
@@ -655,7 +656,7 @@ function programCard(program, submissionCount) {
             : `<button class="admin-delete-button" type="button" data-program-delete="${esc(program.id)}">Delete permanently</button>
                <button class="admin-delete-button" type="button" data-program-purge="${esc(program.id)}">Delete test with financial records</button>`}
       </div></details>
-    </div><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
+    </div><section class="program-schedule-admin" data-program-pricing-editor hidden></section><section class="program-schedule-admin" data-program-schedule-editor hidden><div class="program-schedule-admin-heading"><div><p class="eyebrow red">CALENDAR SESSIONS</p><h4>Manage program sessions</h4><p>Sessions added here appear on the public calendar only after this program is approved.</p></div></div><div class="schedule-admin-forms"><form class="schedule-admin-form" data-recurring-session-form><h5>Generate recurring sessions</h5><div class="schedule-admin-fields"><label>First date<input type="date" name="start_date" required></label><label>Last date<input type="date" name="end_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label><fieldset class="schedule-weekdays schedule-admin-wide"><legend>Repeat on</legend>${weekdayLabels.map(([value,label]) => `<label><input type="checkbox" name="weekdays" value="${value}" ${value === '6' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset></div><button class="button button-gold" type="submit">GENERATE SESSIONS</button></form><form class="schedule-admin-form" data-single-session-form><h5>Add one session</h5><div class="schedule-admin-fields"><label>Date<input type="date" name="session_date" required></label><label>Start time<input type="time" name="start_time" required></label><label>End time<input type="time" name="end_time"></label><label class="schedule-admin-wide">Location<input name="location" maxlength="160" value="${esc(program.location || '')}" placeholder="Use program location"></label></div><button class="button button-light" type="submit">ADD INDIVIDUAL SESSION</button></form></div><div class="schedule-admin-session-list"><h5>Scheduled dates</h5><div data-program-session-list><p>Loading sessions…</p></div></div></section></article>`;
 }
 
 function localDateString() {
@@ -886,24 +887,21 @@ const programFeeInput = programForm?.querySelector('[name="fee"]');
 const sessionCountHelp = programForm?.querySelector('[data-session-count-help]');
 const sessionPricePreview = programForm?.querySelector('[data-session-price-preview]');
 const updateSessionPricePreview = () => {
-  const enabled = Boolean(singleSessionToggle?.checked);
-  if (sessionCountInput) sessionCountInput.required = enabled;
-  if (sessionCountHelp) sessionCountHelp.textContent = enabled ? 'Required when single-session registration is available.' : 'Optional.';
-  const fee = Number(programFeeInput?.value);
-  const count = Number(sessionCountInput?.value);
-  if (!sessionPricePreview) return;
-  if (!enabled) {
-    sessionPricePreview.textContent = 'Minimum payment to reserve a spot is CAD $100.';
-  } else if (Number.isFinite(fee) && fee >= 0 && Number.isInteger(count) && count > 0) {
-    const price = Math.round((fee / count + Number.EPSILON) * 100) / 100;
-    sessionPricePreview.textContent = `Single-session price and minimum payment: ${formatCAD(price)} (${formatCAD(fee)} ÷ ${count} sessions).`;
-  } else {
-    sessionPricePreview.textContent = 'Enter the session count and full program cost to calculate the single-session price.';
-  }
+  const e=programForm?.elements;
+  if (!e) return;
+  const count=Number(e.session_count.value), price=Number(e.session_price.value);
+  const discount=Number(e.full_discount.value);
+  const total=e.full_override.value !== '' ? Number(e.full_override.value) : Math.round(price*count*(1-discount/100)*100)/100;
+  e.fee.value=e.session_price.value !== '' && count>0 ? total.toFixed(2) : '';
+  e.session_count.required=true;
+  if (sessionCountHelp) sessionCountHelp.textContent='Required for program pricing.';
+  if (sessionPricePreview) sessionPricePreview.textContent=e.fee.value
+    ? `Full program: ${formatCAD(total)} · Individual session: ${formatCAD(price)}.`
+    : 'Enter the session count and price to preview the full program cost.';
 };
-[singleSessionToggle, sessionCountInput, programFeeInput].forEach(input => input?.addEventListener('input', updateSessionPricePreview));
-singleSessionToggle?.addEventListener('change', updateSessionPricePreview);
-programForm?.addEventListener('reset', () => setTimeout(updateSessionPricePreview));
+['session_count','session_price','full_discount','full_override'].forEach(name =>
+  programForm?.elements[name]?.addEventListener('input',updateSessionPricePreview));
+programForm?.addEventListener('reset',()=>setTimeout(updateSessionPricePreview));
 updateSessionPricePreview();
 
 programForm?.addEventListener('submit', async event => {
@@ -924,6 +922,10 @@ programForm?.addEventListener('submit', async event => {
     return;
   }
   sessionCountInput?.setCustomValidity('');
+  const tiers = values.sibling_tiers.split(',').map(x => Number(x.trim()));
+  if (!tiers.length || tiers.length > 20 || tiers.some(x => !Number.isFinite(x) || x < 0 || x > 100) || values.sibling_tiers.split(',').some(x => !x.trim())) {
+    setProgramMessage('Enter up to 20 percentages between 0 and 100.', 'error'); return;
+  }
   const questions = values.questions.split('\n').map(question => question.trim()).filter(Boolean);
   if (questions.length > 12) {
     setProgramMessage('Add no more than 12 extra questions.', 'error');
@@ -938,6 +940,11 @@ programForm?.addEventListener('submit', async event => {
       session_schedule: values.session_schedule.trim() || null,
       session_count: values.session_count ? Number.parseInt(values.session_count, 10) : null,
       single_session_available: values.single_session_available === '1', fee: values.fee.trim() || null, questions,
+      session_price_cents: Math.round(Number(values.session_price)*100),
+      full_program_discount_pct: Number(values.full_discount),
+      full_program_price_cents: values.full_override ? Math.round(Number(values.full_override)*100) : null,
+      sibling_discount_enabled: values.sibling_enabled === '1',
+      sibling_discount_tiers: values.sibling_tiers.split(',').map(x => Number(x.trim())),
       jersey_size_enabled: values.jersey_size_enabled === '1', jersey_number_enabled: values.jersey_number_enabled === '1', is_open: true
     });
     if (error) throw error;

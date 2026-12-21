@@ -328,7 +328,7 @@ async function removeAccount(event) {
 }
 
 async function loadRegistrationOptions() {
-  const programResult = await client.from('programs').select('id,title,season,fee,session_count,single_session_available,registration_closes_on,questions,jersey_size_enabled,jersey_number_enabled,is_open').order('created_at', { ascending: false });
+  const programResult = await client.from('programs').select('id,title,season,fee,session_price_cents,session_count,single_session_available,registration_closes_on,questions,jersey_size_enabled,jersey_number_enabled,is_open').order('created_at', { ascending: false });
   if (programResult.error) {
     if (programSelect) programSelect.innerHTML = '<option value="">Programs could not be loaded</option>';
     show(feedback, 'Open programs could not be loaded for registration requests.');
@@ -463,9 +463,10 @@ function updateProgramSummary() {
   const numericFee = feeText.replace(/,/g, '').replace(/[^\d.-]/g, '');
   const fullCost = numericFee && Number.isFinite(Number(numericFee)) ? Number(numericFee) : null;
   const sessionCount = Number(program?.session_count);
-  const singleSessionPrice = program?.single_session_available && fullCost !== null && Number.isInteger(sessionCount) && sessionCount > 0
-    ? Math.round((fullCost / sessionCount + Number.EPSILON) * 100) / 100
-    : null;
+  const singleSessionPrice = program?.single_session_available && program.session_price_cents != null
+    ? Number(program.session_price_cents) / 100
+    : program?.single_session_available && fullCost !== null && Number.isInteger(sessionCount) && sessionCount > 0
+      ? Math.round((fullCost / sessionCount + Number.EPSILON) * 100) / 100 : null;
   const money = value => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(value);
   const programCost = fullCost === null ? feeText || 'Contact the academy' : money(fullCost);
   const minimumPayment = program?.single_session_available ? singleSessionPrice : 100;
