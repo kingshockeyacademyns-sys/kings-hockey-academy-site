@@ -1,4 +1,5 @@
 import {criteriaFor, attendanceOptions, checkScores, scoreKey, attendanceFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
+import {scorecardPages, printScorecards} from './tryout-scorecards.mjs';
 
 export function createScoring(root, getEvent, update) {
   let sessionId = '', evaluatorId = '', playerId = '', dirty = false, eventId = '';
@@ -38,10 +39,22 @@ export function createScoring(root, getEvent, update) {
     const players = [...event.players].sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}));
     if (!players.some(p=>p.id===playerId)) playerId=players[0].id;
     const player = players.find(p=>p.id===playerId);
+    root.append(el('h3','Print evaluator scorecards'),
+      el('p','Choose a session and evaluator below. Print blank sheets by player number, then enter the scores here after the skate.'));
     const controls = el('div'); controls.className='lab-score-controls';
     controls.append(selector('Session',sessions.map(s=>[s.id,s.name+' · '+s.date]),sessionId,v=>{sessionId=v; evaluatorId='';}),
       selector('Player',players.map(p=>[p.id,'#'+p.number+' · '+p.position]),playerId,v=>{playerId=v;}));
     root.append(controls);
+    if (evaluators.length) {
+      root.append(selector('Evaluator',evaluators.map(e=>[e.id,e.name]),evaluatorId,v=>{evaluatorId=v;}));
+      const printActions=el('div'); printActions.className='lab-actions';
+      printActions.append(
+        btn('Print selected evaluator’s scorecards',()=>printScorecards(scorecardPages(event,sessionId,[evaluatorId]))),
+        btn('Print all assigned evaluators’ scorecards',()=>printScorecards(scorecardPages(event,sessionId,evaluators.map(e=>e.id)))));
+      root.append(printActions);
+    }
+    root.append(el('h3','Enter evaluator results'),
+      el('p','Select the session, player and evaluator above. Mark attendance, then enter the scores and notes below. Save a draft or submit the completed evaluation.'));
     const status = attendanceFor(event,sessionId,playerId);
     const attendance = el('label','Attendance'), select = el('select');
     for (const option of attendanceOptions) select.append(new Option(option,option));
@@ -61,7 +74,6 @@ export function createScoring(root, getEvent, update) {
     const scored = (event.evaluations || []).filter(r=>r.sessionId===sessionId && r.evaluatorId===evaluatorId && r.status==='Submitted').length;
     root.append(el('p',marked+' / '+players.length+' attendance marked'));
     if (!evaluators.length) { root.append(el('p','Assign an evaluator to this session in Setup to score players.')); return; }
-    root.append(selector('Test evaluator',evaluators.map(e=>[e.id,e.name]),evaluatorId,v=>{evaluatorId=v;}));
     root.append(el('p',scored+' / '+players.length+' submitted evaluations for this evaluator'));
     const nav = el('div'); nav.className='lab-actions';
     const index = players.findIndex(p=>p.id===playerId);

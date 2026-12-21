@@ -41,6 +41,16 @@
   body > .lab-print-report { display:block !important; color:#111; background:white; padding:12mm; }
   .lab-print-report h1, .lab-print-report h2 { break-after:avoid; }
   .lab-print-player { break-after:avoid; font-weight:700; }
+  .lab-scorecard-page { break-after:page; }
+  .lab-scorecard-page:last-child { break-after:auto; }
+  .lab-scorecard-page h1 { font-size:22pt; margin:4mm 0; }
+  .lab-scorecard-page h2 { font-size:15pt; }
+  .lab-scorecard-page p { margin:3mm 0; }
+  .lab-print-kicker { font-size:9pt; font-weight:bold; }
+  .lab-scorecard-table { width:100%; border-collapse:collapse; margin:5mm 0; font-size:11pt; }
+  .lab-scorecard-table th, .lab-scorecard-table td { border:1px solid #555; padding:3mm; text-align:left; }
+  .lab-scorecard-table tr { break-inside:avoid; }
+  .lab-scorecard-line { border-bottom:1px solid #999; height:8mm; }
 }
 .lab-item { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #ddd2bf; padding:14px 0; }
 .lab-item small { display:block; color:#665b49; margin-top:4px; }
