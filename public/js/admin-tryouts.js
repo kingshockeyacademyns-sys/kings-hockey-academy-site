@@ -40,7 +40,7 @@ function buildForm() {
     field('Title','title','text','required maxlength="140"')+
     '<label class="wide">Description<textarea name="description" maxlength="2000" rows="3"></textarea></label>'+
     '<label>Age group<select name="age_group" required><option value="">Choose one age group</option>'+['U9','U11','U13','U15'].map(age=>'<option value="'+age+'">'+age+'</option>').join('')+'</select></label></div></section>'+
-    '<section class="wide tryout-step-panel" data-wizard-step="1" hidden><h3>Schedule</h3><p>Families register for the full programme.</p><div data-session-list></div><button type="button" data-add-session>Add session</button>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="1" hidden><h3>Schedule</h3><p>Families register for the full programme. These sessions will also appear in Academy evaluations.</p><div data-session-list></div><button type="button" data-add-session>Add session</button>'+
     '<label data-amendment hidden>Reason for schedule amendment<textarea name="amendment" maxlength="1000" rows="3"></textarea><small>Existing registration snapshots stay unchanged. Notify affected families of schedule changes.</small></label></section>'+
     '<section class="wide tryout-step-panel" data-wizard-step="2" hidden><h3>Fee and payment</h3><p>One fee covers the complete tryout programme.</p>'+
     '<div class="tryout-admin-form">'+field('Total fee (CAD, 0 for free)','fee','number','min="0" max="100000" step="0.01" required value="0"')+
@@ -48,7 +48,7 @@ function buildForm() {
     '<p class="wide"><strong>Accepted payments</strong><br>'+PAYMENT_TERMS+'</p></div></section>'+
     '<section class="wide tryout-step-panel" data-wizard-step="3" hidden><h3>Registration form</h3><strong>Active waivers</strong><div class="tryout-checks" data-waiver-options></div>'+
     '<label>Additional questions, one per line<textarea name="questions" maxlength="6000" rows="5"></textarea></label></section>'+
-    '<section class="wide tryout-step-panel" data-wizard-step="4" hidden><h3>Review and publish</h3><div data-preview></div><label><input type="checkbox" name="publish" checked> Publish when saved</label></section>'+
+    '<section class="wide tryout-step-panel" data-wizard-step="4" hidden><h3>Review and publish</h3><div data-preview></div><p class="tryout-evaluation-note"><strong>Academy evaluations</strong><br>An evaluation workspace is created automatically when you save. Registered players and sessions will sync to it.</p><label><input type="checkbox" name="publish" checked> Publish when saved</label></section>'+
     '<div class="wide tryout-actions"><button type="button" data-wizard-back>Back</button><button type="button" data-wizard-next>Continue</button><button class="button button-gold" type="submit" data-wizard-save hidden>Save tryout</button><button type="button" data-reset>Reset</button></div>';
   if (teamScope) { form.elements.team_slug.value=teamScope; form.elements.team_slug.disabled=true; }
   form.querySelector('[data-add-session]').onclick=()=>{readSessions(); sessions.push(blankSession()); drawSessions();};

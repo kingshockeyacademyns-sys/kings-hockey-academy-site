@@ -38,6 +38,7 @@
 .tryout-card-actions{display:flex;flex-wrap:wrap;align-items:start;gap:8px;justify-content:flex-end}
 .tryout-card-actions .tryout-primary{background:#d9ad4b;border-color:#bf9536;color:#21170a}
 .tryout-card-actions .tryout-evaluation-link{display:inline-flex;align-items:center;min-height:42px;padding:9px 14px;border:1px solid #d8ceba;background:#fffefa;color:#594d37;font:700 12px/1.3 var(--sans,Arial,sans-serif)}
+.tryout-evaluation-note{padding:12px 15px;border-left:3px solid #ad842d;background:#f5edda;color:#51432a;line-height:1.5}
 .tryout-more{position:relative}
 .tryout-more>summary{list-style:none}
 .tryout-more>summary::-webkit-details-marker{display:none}
