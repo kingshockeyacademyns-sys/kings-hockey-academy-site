@@ -7,12 +7,13 @@
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
     const page = location.pathname.split('/').pop();
-    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-waivers.html', 'admin-waiver-editor.html', 'admin-announcements.html', 'admin-announcement-editor.html', 'admin-accounts.html'];
+    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-academy-evaluations.html', 'admin-waivers.html', 'admin-waiver-editor.html', 'admin-announcements.html', 'admin-announcement-editor.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
       ['Submissions', 'admin-submissions.html', 'admin-submissions.html'],
       ['Tryout Registrations', 'admin-tryouts.html', 'admin-tryouts.html'],
+      ['Academy Evaluations', 'admin-academy-evaluations.html', 'admin-academy-evaluations.html'],
       ['Waivers', 'admin-waivers.html', 'admin-waivers.html'],
       ['Program Announcements', 'admin-announcements.html', 'admin-announcements.html'],
       ['Parent Accounts', 'admin-accounts.html?view=all', 'admin-accounts.html']

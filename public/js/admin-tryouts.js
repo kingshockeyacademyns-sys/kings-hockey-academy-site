@@ -180,6 +180,7 @@ function renderTryouts() {
       '<div class="tryout-card-facts"><span>'+esc((t.age_groups||[]).join(', '))+'</span><span>'+money(t.fee_cents)+'</span></div>'+
       '<details class="tryout-card-details"><summary>Tryout details</summary><p>'+esc(t.description||'')+'</p><p>'+esc(t.dates||'')+'</p><p>'+esc(t.location||'')+'</p><p>Accepted payments: '+PAYMENT_TERMS+'</p></details></div>'+
       '<div class="tryout-card-actions"><button type="button" class="tryout-primary" data-action="view" data-id="'+esc(t.id)+'">Submissions</button>'+
+      '<a class="tryout-evaluation-link" href="admin-academy-evaluations.html?tryout='+encodeURIComponent(t.id)+'">Evaluations</a>'+
       '<button type="button" data-action="edit" data-id="'+esc(t.id)+'">Edit</button>'+
       '<details class="tryout-more"><summary>More actions</summary><div>'+
       ['publish','open',...(t.is_published||t.is_open?['archive']:['delete','purge'])].map(action=>'<button type="button" data-action="'+action+'" data-id="'+esc(t.id)+'">'+({publish:t.is_published?'Unpublish':'Publish',open:t.is_open?'Close registration':'Reopen registration',archive:'Close & archive',delete:'Delete permanently',purge:'Delete test with financial records'}[action])+'</button>').join('')+

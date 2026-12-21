@@ -1,9 +1,10 @@
 import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs';
 import {calculateResults} from './tryout-results-model.mjs?v=2';
 
-export function createSelectionBoard(root,getEvent,update,getActor) {
+export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
   let editing=null, dirty=false, search='', position='All', eventId='';
-  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  const liveText=text=>live && typeof text==='string' ? text.replace(/Test team/g,'Team').replace(/test team/g,'team').replace(/test decision/g,'decision').replace(/Test decision/g,'Decision').replace(/Test selection report/g,'Selection report').replace(/Private test report/g,'Confidential report') : text;
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=liveText(text);if(cls)n.className=cls;return n;};
   const btn=(text,action)=>{const n=el('button',text);n.type='button';n.addEventListener('click',action);return n;};
   function canLeave(){
     if(dirty && !confirm('Discard unsaved selection changes?'))return false;

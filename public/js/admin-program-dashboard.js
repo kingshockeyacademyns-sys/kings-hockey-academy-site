@@ -13,6 +13,7 @@ const groups = [
       ['Programs', 'admin-programs.html', 'Create and manage registration forms.', ['programs.manage']],
       ['Submissions', 'admin-submissions.html', 'Review and export program registrations.', ['registrations.view', 'registrations.manage']],
       ['Tryout registrations', 'admin-tryouts.html', 'Manage tryouts and their submissions.', ['tryouts.manage']],
+      ['Academy evaluations', 'admin-academy-evaluations.html', 'Score registered players and review selection decisions.', ['tryouts.manage']],
       ['Waivers', 'admin-waivers.html', 'Update registration waiver wording.', ['waivers.manage']]
     ]
   },
