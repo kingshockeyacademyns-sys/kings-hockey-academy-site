@@ -1,5 +1,5 @@
 import {criteriaFor, attendanceOptions, checkScores, scoreKey, attendanceFor, setAttendance, upsertEvaluation} from './tryout-scoring-model.mjs';
-import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=2';
+import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=3';
 
 export function createScoring(root, getEvent, update) {
   let sessionId = '', evaluatorId = '', playerId = '', dirty = false, eventId = '';

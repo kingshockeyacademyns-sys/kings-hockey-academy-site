@@ -17,9 +17,16 @@ export function printScorecards(pages) {
   const report=make('section',null,'lab-print-report lab-roster-print');
   for (const page of pages) {
     const sheet=make('article',null,'lab-roster-sheet');
-    sheet.append(make('h1','Kings Hockey Academy · Evaluator score sheet'),
-      make('p',[page.eventName,page.sessionName,page.date,'Evaluator: '+page.evaluatorName].filter(Boolean).join(' · ')),
-      make('p','Enter a score from 1 to 10 in each cell.'));
+    const header=make('header',null,'lab-print-header'), logo=make('img');
+    logo.src='assets/kha-email-logo.png'; logo.alt='Kings Hockey Academy logo';
+    const brand=make('div',null,'lab-print-brand');
+    brand.append(make('p','KINGS HOCKEY ACADEMY','lab-print-kicker'),
+      make('h1','Evaluator score sheet'),
+      make('p','kingshockeyacademyns@gmail.com · kingshockeyacademy.ca','lab-print-contact'));
+    header.append(logo,brand);
+    sheet.append(header,
+      make('p',[page.eventName,page.sessionName,page.date,'Evaluator: '+page.evaluatorName].filter(Boolean).join(' · '),'lab-print-details'),
+      make('p','Enter a score from 1 to 10 in each cell. 1 = needs development · 10 = excellent.'));
     const count=Math.min(4,Math.max(1,Math.ceil(page.players.length/30)));
     const panels=make('div',null,'lab-roster-panels');
     panels.style.gridTemplateColumns='repeat('+count+', minmax(0,1fr))';
@@ -44,11 +51,18 @@ export function printScorecards(pages) {
       panels.append(panel);
     }
     sheet.append(panels);
-    sheet.style.setProperty('--row-height',Math.min(8,130/maxRows)+'mm');
+    const footer=make('footer',null,'lab-print-footer');
+    footer.append(make('strong','© '+new Date().getFullYear()+' Kings Hockey Nova Scotia. All rights reserved.'),
+      make('span','Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.'),
+      make('span','Private evaluator sheet · Return completed sheets to the Kings Hockey Academy coordinator.'));
+    sheet.append(footer);
+    sheet.style.setProperty('--row-height',Math.min(8,115/maxRows)+'mm');
     sheet.style.setProperty('--table-font',Math.min(8,16/count)+'pt');
     report.append(sheet);
   }
   document.body.append(report);
   window.addEventListener('afterprint',()=>report.remove(),{once:true});
-  window.print();
+  const images=[...report.querySelectorAll('img')];
+  Promise.race([Promise.all(images.map(img=>img.decode().catch(()=>{}))),new Promise(resolve=>setTimeout(resolve,2000))])
+    .then(()=>window.print());
 }
