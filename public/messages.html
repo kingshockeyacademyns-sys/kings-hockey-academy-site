@@ -7,7 +7,7 @@
   <title>Messages | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-review-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="team-messages.css?v=4">
+  <link rel="stylesheet" href="team-messages.css?v=5">
 </head>
 <body>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
@@ -29,16 +29,20 @@
       <h3>Reported messages</h3><div id="msg-reports"></div>
     </section>
     <section id="msg-workspace" hidden>
-      <div class="msg-toolbar"><h2>Inbox <span id="msg-unread"></span></h2><button id="msg-new" type="button">New conversation</button></div>
+      <div class="msg-toolbar"><h2>Inbox <span id="msg-unread"></span></h2><div class="msg-actions"><button id="msg-group" type="button">Group chat</button><button id="msg-new" type="button">New private chat</button></div></div>
       <form id="msg-compose" class="msg-panel" hidden>
-        <h3>New conversation</h3>
+        <h3 id="msg-compose-title">New private chat</h3>
         <label>Team and age group<select id="msg-scope" required></select></label>
-        <label>Conversation type<select id="msg-kind" required></select></label>
-        <label id="msg-family-label" hidden>Recipient<select id="msg-family"></select></label>
-        <p id="msg-compose-help">Private family conversations are shared with assigned staff and reused for the same team and age group.</p>
-        <label>Subject<input id="msg-subject" maxlength="160" required></label>
-        <label>Message<textarea id="msg-body" maxlength="4000" rows="4" required></textarea></label>
-        <div class="msg-actions"><button type="submit">Send message</button><button id="msg-cancel" type="button">Cancel</button></div>
+        <div id="msg-people-panel">
+          <label>Find people<input id="msg-people-search" type="search" placeholder="Search parents or staff"></label>
+          <p>Select one or more people.</p>
+          <div id="msg-people"></div>
+          <p id="msg-selected-count" aria-live="polite"></p>
+        </div>
+        <p id="msg-compose-help" aria-live="polite"></p>
+        <label id="msg-subject-label">Chat name<input id="msg-subject" maxlength="160" placeholder="Optional"></label>
+        <label id="msg-body-label">Message<textarea id="msg-body" maxlength="4000" rows="4"></textarea></label>
+        <div class="msg-actions"><button id="msg-submit" type="submit">Send message</button><button id="msg-cancel" type="button">Cancel</button></div>
       </form>
       <div class="msg-grid">
         <aside class="msg-panel"><label>Search conversations<input id="msg-search" type="search" placeholder="Search inbox"></label><div id="msg-threads"></div></aside>
@@ -47,7 +51,7 @@
     </section>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/team-messages.js?v=9"></script>
+  <script type="module" src="js/team-messages.js?v=10"></script>
   <script src="js/admin-navigation.js?v=10"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>

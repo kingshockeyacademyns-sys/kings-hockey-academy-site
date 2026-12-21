@@ -1,6 +1,10 @@
 # Team messaging
 
 The account dashboard links to Messages for accounts with current team assignments.
+The composer offers Group chat and New private chat. Choose a team and age group
+to find current members, then select one or more people for a private chat.
+Only the selected accounts and the sender can access that private chat. Assigned
+staff can start the group chat for everyone in the team and age group.
 Staff can post team announcements, start private family conversations and discuss
 team matters with other assigned staff. Families can start or reply to their own
 team conversations. Announcements are read-only for families.
@@ -27,6 +31,7 @@ Apply the migrations in order:
 5. `supabase/migrations/202612200009_personal_conversation_delete.sql`
 6. `supabase/migrations/202612200010_parent_private_messaging.sql`
 7. `supabase/migrations/202612200011_team_group_discussions.sql`
+8. `supabase/migrations/202612200012_chat_recipients.sql`
 
 Delete for me hides the conversation and its existing messages for the current
 account only. Other participants retain their history. A later message can

@@ -7,15 +7,9 @@ const teams = {
   'nova-scotia-kings':'Nova Scotia Kings', 'nova-scotia-vipers':'Nova Scotia Vipers',
   'quebec-predators':'Quebec Predators', 'montreal-sentinels':'Montreal Sentinels'
 };
-const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion',peer:'Private parent conversation',discussion:'Group discussion'};
-const composeKinds = {
-  discussion:'Group discussion · all families and staff can reply',
-  announcement:'Team announcement · families read only',
-  family:'Private family conversation · one family and staff',
-  staff:'Staff discussion · assigned staff only',
-  peer:'Private parent conversation · one parent'
-};
-let access, activeSession, threads = [], selected = null, messages = [], busy = false, readVersion = 0, familyVersion = 0;
+const kinds = {announcement:'Team announcement',family:'Private family conversation',staff:'Staff discussion',peer:'Private parent conversation',discussion:'Group chat',direct:'Private chat'};
+let composeMode=null, people=[], chosen=new Set(), groupThread=null, composeVersion=0;
+let access, activeSession, threads = [], selected = null, messages = [], busy = false, readVersion = 0;
 function el(tag, text, cls) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -82,6 +76,7 @@ function option(value, text) {
 }
 function scopeName(s) { return (teams[s.team_slug] || s.team_slug) + ' · ' + s.age_group; }
 function recipientText(t) {
+  if(t.kind==='direct') return (t.direct_people||[]).join(', ');
   return t.kind==='peer' ? (t.peer_name||'Parent') :
     (t.family_name||'')+(t.family_email?' · '+t.family_email:'');
 }
@@ -185,36 +180,67 @@ async function reportMessage(id) {
   const reason=window.prompt('Why are you reporting this message?'); if(!reason?.trim()) return;
   await rpc('kha_message_report',{p_message:id,p_reason:reason.slice(0,1000)}); status('Report sent to the academy.');
 }
-function updateKinds() {
-  const s=access.scopes[Number($('msg-scope').value)];
-  $('msg-kind').replaceChildren();
-  const choices=s?.role==='staff'?['discussion','announcement','family','staff']:['family','peer'];
-  for(const k of choices) $('msg-kind').append(option(k,composeKinds[k]));
-  updateFamilies().catch(showError);
+function currentScope() { return access?.scopes[Number($('msg-scope').value)]; }
+function renderPeople() {
+  const root=$('msg-people'), query=$('msg-people-search').value.trim().toLowerCase();
+  root.replaceChildren();
+  for(const person of people.filter(p=>(p.label+' '+p.role).toLowerCase().includes(query))) {
+    const label=el('label',undefined,'msg-person');
+    const input=el('input'); input.type='checkbox'; input.checked=chosen.has(person.id);
+    input.addEventListener('change',()=>{
+      if(input.checked) chosen.add(person.id); else chosen.delete(person.id);
+      $('msg-selected-count').textContent=chosen.size+' selected';
+    });
+    label.append(input,el('span',person.label+' · '+person.role)); root.append(label);
+  }
+  if(!root.children.length) root.append(el('p',people.length?'No matching people.':'No other people are assigned to this group.'));
+  $('msg-selected-count').textContent=chosen.size+' selected';
 }
-async function updateFamilies() {
-  const version=++familyVersion;
-  const s=access.scopes[Number($('msg-scope').value)];
-  const peer=$('msg-kind').value==='peer' && s?.role==='family';
-  const needs=peer || ($('msg-kind').value==='family' && s?.role==='staff');
-  const help = {
-    discussion:'All current families and assigned staff in this team and age group can read and reply.',
-    announcement:'All families and assigned staff for the selected team and age group can see this announcement.',
-    family:s?.role==='family'
-      ? 'This sends a private message to assigned staff. To join a group, open a group discussion started by staff in your inbox.'
-      : 'Only the selected family and assigned staff can see this conversation. It is reused for the same team and age group.',
-    staff:'Only assigned staff for the selected team and age group can see this discussion.',
-    peer:'Choose one parent from this team and age group. Only the two parent accounts can read this conversation.'
-  };
-  $('msg-compose-help').textContent=help[$('msg-kind').value]||'';
-  $('msg-family-label').hidden=!needs; $('msg-family').required=needs;
-  $('msg-family').replaceChildren();
-  if(!needs) return;
-  const families=await rpc(peer?'kha_message_peer_families':'kha_message_families',{p_team:s.team_slug,p_age:s.age_group});
-  if(version!==familyVersion) return;
-  $('msg-family').append(option('',families.length?(peer?'Select one parent':'Select a family'):'No assigned families'));
-  for(const f of families) $('msg-family').append(option(f.id,f.name+
-    (peer?(f.players?' · Player: '+f.players:''):(f.email?' · '+f.email:''))));
+async function updateComposer() {
+  const version=++composeVersion, s=currentScope();
+  chosen=new Set(); people=[]; groupThread=null;
+  $('msg-people-search').value=''; $('msg-people').replaceChildren();
+  $('msg-submit').disabled=true;
+  if(!s || !composeMode) return;
+  const group=composeMode==='group';
+  $('msg-people-panel').hidden=group;
+  $('msg-subject-label').hidden=group;
+  $('msg-body-label').hidden=false;
+  $('msg-body').required=true;
+  $('msg-submit').textContent=group?'Start group chat':'Send message';
+  $('msg-compose-help').textContent=group
+    ? 'All current families and assigned staff can read and reply.'
+    : 'Only the people you select can read and reply.';
+  try {
+    if(group) {
+      const id=await rpc('kha_message_group_thread',{p_team:s.team_slug,p_age:s.age_group});
+      if(version!==composeVersion) return;
+      groupThread=id;
+      if(id) {
+        $('msg-body-label').hidden=true; $('msg-body').required=false;
+        $('msg-submit').textContent='Open group chat';
+      } else if(s.role!=='staff') {
+        $('msg-body-label').hidden=true; $('msg-body').required=false;
+        $('msg-compose-help').textContent='Assigned staff can start the group chat for this team and age group.';
+        return;
+      }
+    } else {
+      const list=await rpc('kha_message_people',{p_team:s.team_slug,p_age:s.age_group});
+      if(version!==composeVersion) return;
+      people=list; renderPeople();
+    }
+    $('msg-submit').disabled=false;
+  } catch(error) { if(version===composeVersion) showError(error); }
+}
+function showComposer(mode) {
+  const scope=$('msg-scope').value;
+  composeMode=mode;
+  $('msg-compose').reset();
+  $('msg-scope').value=scope;
+  $('msg-compose-title').textContent=mode==='group'?'Group chat':'New private chat';
+  $('msg-compose').hidden=false;
+  updateComposer();
+  $('msg-scope').focus();
 }
 async function adminPanel() {
   $('msg-admin').hidden=!access.is_admin;
@@ -256,31 +282,40 @@ async function initialize() {
   access.scopes.forEach((s,i)=>$('msg-scope').append(option(String(i),scopeName(s)+' · '+(s.role==='staff'?'Staff':'Family'))));
   const staffScope=access.scopes.findIndex(s=>s.role==='staff');
   if(staffScope>=0) $('msg-scope').value=String(staffScope);
-  updateKinds(); await refreshThreads(); status('');
+  await refreshThreads(); status('');
 }
 $('msg-search').addEventListener('input',renderThreads);
-$('msg-new').onclick=()=>{ $('msg-compose').hidden=false; $('msg-subject').focus(); };
-$('msg-cancel').onclick=()=>{ $('msg-compose').hidden=true; $('msg-compose').reset(); };
-$('msg-scope').onchange=updateKinds;
-$('msg-kind').onchange=()=>updateFamilies().catch(showError);
+$('msg-new').onclick=()=>showComposer('private');
+$('msg-group').onclick=()=>showComposer('group');
+$('msg-cancel').onclick=()=>{ ++composeVersion; composeMode=null; $('msg-compose').hidden=true; $('msg-compose').reset(); };
+$('msg-scope').onchange=updateComposer;
+$('msg-people-search').oninput=renderPeople;
 $('msg-compose').onsubmit=async e=>{
   e.preventDefault(); if(busy) return;
-  const s=access.scopes[Number($('msg-scope').value)]; if(!s) return;
-  if(['announcement','discussion'].includes($('msg-kind').value) &&
-    !confirm('Send this '+kinds[$('msg-kind').value].toLowerCase()+' to all families and assigned staff in '+scopeName(s)+'?')) return;
-  if(($('msg-kind').value==='family' && s.role==='staff') || $('msg-kind').value==='peer') {
-    const recipient=$('msg-family').selectedOptions[0];
-    if(!recipient?.value || !confirm('Send this private message to '+recipient.textContent+'?')) return;
+  const s=currentScope(); if(!s || !composeMode) return;
+  if(composeMode==='group' && groupThread) {
+    const id=groupThread;
+    $('msg-compose').hidden=true; composeMode=null;
+    try {
+      await refreshThreads();
+      if(!threads.some(t=>t.id===id)) { status('This group chat was deleted from your account. New messages will bring it back.'); return; }
+      await openThread(id);
+    } catch(err) { showError(err); }
+    return;
+  }
+  if(composeMode==='group' && !confirm('Start a group chat for all families and staff in '+scopeName(s)+'?')) return;
+  if(composeMode==='private') {
+    if(!chosen.size) { $('msg-compose-help').textContent='Select at least one person.'; return; }
+    const names=people.filter(p=>chosen.has(p.id)).map(p=>p.label).join(', ');
+    if(!confirm('Send this private message to '+names+'?')) return;
   }
   busy=true; const submit=e.currentTarget.querySelector('[type=submit]'); submit.disabled=true;
   try {
-    const id=$('msg-kind').value==='peer'
-      ? await rpc('kha_message_start_peer',{p_team:s.team_slug,p_age:s.age_group,p_recipient:$('msg-family').value,
-          p_subject:$('msg-subject').value,p_body:$('msg-body').value})
-      : await rpc('kha_message_start',{p_kind:$('msg-kind').value,p_team:s.team_slug,p_age:s.age_group,
-      p_subject:$('msg-subject').value,p_body:$('msg-body').value,
-      p_family:$('msg-kind').value==='family' && s.role==='staff'?$('msg-family').value||null:null});
-    $('msg-compose').hidden=true; $('msg-compose').reset(); updateKinds();
+    const id=composeMode==='group'
+      ? await rpc('kha_message_group_send',{p_team:s.team_slug,p_age:s.age_group,p_body:$('msg-body').value})
+      : await rpc('kha_message_start_direct',{p_team:s.team_slug,p_age:s.age_group,p_recipients:[...chosen],
+          p_subject:$('msg-subject').value.trim()||'Private chat',p_body:$('msg-body').value});
+    ++composeVersion; composeMode=null; $('msg-compose').hidden=true; $('msg-compose').reset();
     await refreshThreads(); await openThread(id); status('Message sent.');
   } catch(err){showError(err);} finally{busy=false;submit.disabled=false;}
 };
