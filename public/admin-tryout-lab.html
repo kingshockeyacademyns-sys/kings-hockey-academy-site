@@ -38,15 +38,17 @@
     </div>
     <dialog class="lab-dialog" data-dialog><form data-form><h2 data-form-title></h2><div data-fields></div><div class="lab-actions"><button type="submit">Save</button><button type="button" data-cancel>Cancel</button></div><p data-form-error role="alert" hidden></p></form></dialog>
     <dialog class="lab-dialog" data-import-dialog><form data-import-form><h2>Import player CSV</h2>
-      <p>Use name and position columns, or first_name, last_name and position. Positions may be Skater, Forward, Defence or Goalie.</p>
-      <p>Include at least 3 players per category used. Numbers are generated privately and cannot be edited.</p>
+      <p>Upload a Kings roster export or a CSV with Player/Name and Position columns. First and last name columns are also supported.</p>
+      <p>Blank positions default to Skater. Numbers are generated privately; existing jersey numbers are ignored. Include at least 3 players.</p>
       <label>CSV file<input type="file" accept=".csv,text/csv" data-import-file required></label>
+      <label data-import-team-label hidden>Source team<select data-import-team></select></label>
+      <label data-import-age-label hidden>Source age group<select data-import-age></select></label>
       <p data-import-preview role="status"></p><p data-import-error role="alert" hidden></p>
       <div class="lab-actions"><button type="submit" data-import-submit disabled>Import anonymously</button><button type="button" data-import-cancel>Cancel</button></div>
     </form></dialog>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-tryout-lab.js?v=5"></script>
+  <script type="module" src="js/admin-tryout-lab.js?v=6"></script>
   <script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script><script src="js/admin-navigation.js?v=tryout-lab-1"></script>
 </body>
 </html>

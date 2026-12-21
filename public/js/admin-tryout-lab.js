@@ -5,7 +5,7 @@ import {createScoring} from './tryout-scoring-ui.mjs';
 import {createResults} from './tryout-results-ui.mjs';
 import {createSelectionBoard} from './tryout-selection-ui.mjs';
 import {pruneSelection} from './tryout-selection-model.mjs';
-import {parsePlayerCsv,randomTestNumber} from './tryout-csv.mjs';
+import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 
 const $ = selector => document.querySelector(selector);
 const makeId = () => crypto.randomUUID();
@@ -282,35 +282,70 @@ $('[data-add]').addEventListener('click', () => {
 });
 
 const importDialog = $('[data-import-dialog]'), importForm = $('[data-import-form]');
-let importPlayers = null, importBatch = '', importBusy = false;
+let importPlayers = null, importParsed = null, importBatch = '', importBusy = false;
 function openImport() {
-  importPlayers = null; importBatch = ''; importForm.reset();
+  importPlayers = null; importParsed = null; importBatch = ''; importForm.reset();
+  $('[data-import-team-label]').hidden = true;
+  $('[data-import-age-label]').hidden = true;
   $('[data-import-preview]').textContent = '';
   $('[data-import-error]').hidden = true;
   $('[data-import-submit]').disabled = true;
   importDialog.showModal();
 }
+function previewImport() {
+  if (!importParsed) return;
+  const team = $('[data-import-team]').value, age = $('[data-import-age]').value;
+  const entries = importParsed.entries.filter(e=>(!team || e.team===team) && (!age || e.age===age));
+  importPlayers = entries.map(e=>e.player);
+  importBatch = makeId();
+  const goalies = entries.filter(e=>e.player.position==='Goalie').length;
+  const missing = entries.filter(e=>e.unspecified).length;
+  const warnings = [];
+  if (age && age !== event()?.age) warnings.push('CSV age '+age+' differs from this tryout ('+event()?.age+').');
+  if (missing) warnings.push(missing+' blank position(s) will be treated as Skater.');
+  if (goalies>0 && goalies<3) warnings.push('A small goalie group may make identities easier to infer.');
+  if (entries.length<3) warnings.push('Select at least 3 players.');
+  $('[data-import-preview]').textContent = entries.length+' players · '+(entries.length-goalies)+' skaters · '+goalies+' goalies. '+warnings.join(' ');
+  $('[data-import-submit]').disabled = entries.length<3;
+}
+function sourceOptions(selector, values, preferred) {
+  const select = $(selector);
+  select.replaceChildren(...(values.length ? values : ['']).map(v=>new Option(v || 'Not specified',v)));
+  if (values.includes(preferred)) select.value=preferred;
+}
+$('[data-import-team]').addEventListener('change',previewImport);
+$('[data-import-age]').addEventListener('change',previewImport);
 $('[data-import-file]').addEventListener('change', async e => {
-  importPlayers = null; importBatch = ''; $('[data-import-submit]').disabled = true;
+  importPlayers = null; importParsed = null; importBatch = ''; $('[data-import-submit]').disabled = true;
   const file = e.target.files[0], error = $('[data-import-error]');
   error.hidden = true; $('[data-import-preview]').textContent = '';
   if (!file) return;
   try {
     if (file.size > 1024*1024) throw new Error('Choose a CSV smaller than 1 MB.');
-    const rows = parsePlayerCsv(await file.text());
+    const parsed = parseRosterCsv(await file.text());
     if (e.target.files[0] !== file) return;
-    importPlayers = rows; importBatch = makeId();
-    const goalies = rows.filter(p=>p.position==='Goalie').length;
-    $('[data-import-preview]').textContent = rows.length+' players · '+(rows.length-goalies)+' skaters · '+goalies+' goalies ready to import.';
-    $('[data-import-submit]').disabled = false;
+    importParsed = parsed;
+    sourceOptions('[data-import-team]',parsed.teams,'');
+    sourceOptions('[data-import-age]',parsed.ages,event()?.age);
+    $('[data-import-team-label]').hidden = parsed.teams.length<2;
+    $('[data-import-age-label]').hidden = parsed.ages.length<2;
+    previewImport();
   } catch (err) { error.textContent = err.message; error.hidden = false; }
 });
 $('[data-import-cancel]').addEventListener('click', () => { if (!importBusy) importDialog.close(); });
 importDialog.addEventListener('cancel', e => { if (importBusy) e.preventDefault(); });
-importDialog.addEventListener('close', () => { importPlayers = null; importBatch = ''; importForm.reset(); });
+importDialog.addEventListener('close', () => { importPlayers = null; importParsed = null; importBatch = ''; importForm.reset(); });
 importForm.addEventListener('submit', async e => {
   e.preventDefault();
   if (!importPlayers || importBusy || !event()) return;
+  const sourceAge = $('[data-import-age]').value;
+  const goalieCount = importPlayers.filter(p=>p.position==='Goalie').length;
+  const skaterCount = importPlayers.length-goalieCount;
+  const warnings = [];
+  if (sourceAge && sourceAge !== event().age) warnings.push('CSV age '+sourceAge+' differs from the '+event().age+' test tryout.');
+  if ((goalieCount>0 && goalieCount<3) || (skaterCount>0 && skaterCount<3))
+    warnings.push('Small position groups may make identities easier to infer.');
+  if (warnings.length && !confirm(warnings.join('\n')+'\nContinue importing?')) return;
   const targetId = selected;
   importBusy = true;
   $('[data-import-submit]').disabled = true;
