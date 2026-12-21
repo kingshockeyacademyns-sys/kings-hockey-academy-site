@@ -7,7 +7,7 @@
 
   document.querySelectorAll('.admin-head .admin-top-actions').forEach(actions => {
     const page = location.pathname.split('/').pop();
-    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-waivers.html', 'admin-waiver-editor.html', 'admin-announcements.html', 'admin-announcement-editor.html', 'admin-payments.html', 'admin-accounts.html'];
+    const programPages = ['admin-program-dashboard.html', 'admin-programs.html', 'admin-submissions.html', 'admin-tryouts.html', 'admin-tryout-editor.html', 'admin-waivers.html', 'admin-waiver-editor.html', 'admin-announcements.html', 'admin-announcement-editor.html', 'admin-accounts.html'];
     const activeProgramPage = programPages.includes(page);
     const programLinks = [
       ['Programs', 'admin-programs.html', 'admin-programs.html'],
@@ -15,7 +15,6 @@
       ['Tryout Registrations', 'admin-tryouts.html', 'admin-tryouts.html'],
       ['Waivers', 'admin-waivers.html', 'admin-waivers.html'],
       ['Program Announcements', 'admin-announcements.html', 'admin-announcements.html'],
-      ['Payments', 'admin-payments.html', 'admin-payments.html'],
       ['Parent Accounts', 'admin-accounts.html?view=all', 'admin-accounts.html']
     ];
     actions.innerHTML = `
@@ -30,6 +29,7 @@
         <button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button>
         <div class="admin-team-submenu"></div>
       </div>
+      <a class="admin-top-link${page==='admin-accounting.html'?' is-current':''}" href="${url('admin-accounting.html')}" ${page==='admin-accounting.html'?'aria-current="page"':''}>ACCOUNTING</a>
       <a class="admin-top-link${['coaching-tools.html','admin-practice-planner.html','admin-drill-maker.html'].includes(page) ? ' is-current' : ''}" href="${url('coaching-tools.html')}" ${page==='coaching-tools.html'?'aria-current="page"':''}>COACHING TOOLS</a>
       <a class="admin-top-link" href="${url('messages.html')}">MESSAGES</a>
       <a class="admin-top-link${['admin-notes.html','admin-test-pages.html'].includes(page) ? ' is-current' : ''}" href="${url('admin-notes.html')}" ${page === 'admin-notes.html' ? 'aria-current="page"' : ''}>SYSTEM IMPROVEMENTS</a>`;

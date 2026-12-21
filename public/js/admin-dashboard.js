@@ -19,7 +19,7 @@ const groups = [
       ['Tryout registrations', 'admin-tryouts.html', ['tryouts.view', 'tryouts.manage']],
       ['Waivers', 'admin-waivers.html', ['waivers.manage']],
       ['Program announcements', 'admin-announcements.html', ['families.manage']],
-      ['Payments', 'admin-payments.html', ['families.manage']],
+      ['Accounting', 'admin-accounting.html', ['families.manage', 'programs.manage']],
       ['Parent accounts', 'admin-accounts.html?view=all', ['families.manage']]
     ]
   },

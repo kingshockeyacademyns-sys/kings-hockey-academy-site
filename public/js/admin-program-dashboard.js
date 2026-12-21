@@ -21,7 +21,7 @@ const groups = [
     links: [
       ['Parent accounts', 'admin-accounts.html?view=all', 'Manage family accounts and access.', ['families.manage']],
       ['Program announcements', 'admin-announcements.html', 'Prepare communications for families.', ['families.manage']],
-      ['Payments', 'admin-payments.html', 'Review balances and payment reports.', ['families.manage']]
+      ['Accounting', 'admin-accounting.html', 'Manage balances, reports and discounts.', ['families.manage', 'programs.manage']]
     ]
   }
 ];

@@ -54,3 +54,9 @@
 .admin-payment-pagination>div{display:flex;gap:6px}
 .admin-payment-pagination button{min-height:40px;padding:8px 14px;border:1px solid #cbbd9e;background:#fffefa;color:#44351c;font-weight:700;cursor:pointer}
 .admin-payment-pagination button:disabled{opacity:.5;cursor:default}
+.accounting-discount-panel,.payment-workspace [data-discount-manager]{margin:18px 0;padding:20px;border:1px solid #ded5c3;background:#fffefa}
+.payment-workspace [data-discount-manager]>summary{cursor:pointer;font-weight:700;color:#44351c}
+.payment-workspace [data-program-discount-form],.payment-workspace [data-code-form]{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+.payment-workspace [data-program-discount-form] label,.payment-workspace [data-code-form] label{display:grid;gap:5px;font-size:13px;font-weight:700;color:#625b4e}
+.payment-workspace [data-program-discount-form] input:not([type=checkbox]),.payment-workspace [data-program-discount-form] select,.payment-workspace [data-code-form] input:not([type=checkbox]),.payment-workspace [data-code-form] select{min-height:40px;border:1px solid #d8ceba;background:#fff;padding:8px;min-width:0}
+.payment-workspace [data-program-discount-status],.payment-workspace [data-code-status]{grid-column:1/-1}

@@ -99,19 +99,6 @@
       </form>
     </section>
     <div class="alert" data-program-message hidden role="status"></div>
-    <details class="existing-programs" data-discount-manager><summary>Manage discount codes</summary>
-<p>Create codes for all programs or one program. Fixed discounts are in CAD.</p>
-<form class="program-editor" data-code-form>
-<label>Code<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]{3,40}"></label>
-<label>Discount type<select name="kind"><option value="percent">Percentage</option><option value="fixed">Fixed CAD</option></select></label>
-<label>Value<input name="value" type="number" min="0.01" step="0.01" required></label>
-<label>Program<select name="program_id"><option value="">All programs</option></select></label>
-<label>Starts<input name="starts_on" type="date"></label><label>Ends<input name="ends_on" type="date"></label>
-<label>Total usage limit<input name="max_uses" type="number" min="1" placeholder="Unlimited"></label>
-<label>Uses per family<input name="max_per_family" type="number" min="1" value="1" required></label>
-<label><input name="stack" type="checkbox" checked> Allow with multi-player discount</label>
-<button class="button button-gold" type="submit">SAVE CODE</button>
-</form><p data-code-status role="status"></p><div data-code-list></div></details>
 <section aria-labelledby="active-programs-heading" class="existing-programs">
       <div class="existing-programs-heading"><div><p class="eyebrow red">REGISTRATION WORKSPACE</p><h2 id="active-programs-heading">Program library</h2></div></div>
       <div class="program-library-tabs" role="tablist" aria-label="Program status">
@@ -124,10 +111,10 @@
   </main>
   <script src="supabase-config.js"></script>
 
-  <script type="module" src="js/admin.js?v=program-pricing-1"></script>
-<script type="module" src="js/program-pricing-admin.js?v=1"></script>
+  <script type="module" src="js/admin.js?v=accounting-1"></script>
+<script type="module" src="js/program-pricing-admin.js?v=accounting-1"></script>
 <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
-<script src="js/admin-navigation.js?v=10"></script>
+<script src="js/admin-navigation.js?v=accounting-1"></script>
 </body>
 </html>

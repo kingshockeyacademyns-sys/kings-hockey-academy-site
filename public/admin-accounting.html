@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Accounting | Kings Hockey Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?mobile-review-1">
+  <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
+  <link rel="stylesheet" href="admin-accounts.css?v=group4-accounts-2">
+  <link rel="stylesheet" href="admin-payments.css?v=accounting-1">
+<link rel="stylesheet" href="payment-refunds.css?v=2"></head>
+<body class="admin-page admin-accounts-page admin-payment-page">
+  <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html" aria-label="Kings Hockey Academy home"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy logo"></span></a></div></header>
+  <div class="menu-bar"><nav class="main-nav wrap" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><div class="nav-dropdown"><a href="teams.html">Teams</a><button class="nav-dropdown-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false"><span aria-hidden="true">⌄</span></button><div class="nav-submenu"><a href="teams/nova-scotia-kings.html">Nova Scotia Kings</a><a href="teams/nova-scotia-vipers.html">Nova Scotia Vipers</a><a href="teams/quebec-predators.html">Quebec Predators</a><a href="teams/montreal-sentinels.html">Montreal Sentinels</a></div></div><a class="nav-register" href="registration.html">Registration</a><a class="nav-account-link" data-account-nav href="parent-account.html"><span data-account-status>Login</span><span class="nav-account-identity" data-account-identity hidden></span></a></nav></div>
+  <div class="alert error admin-message" data-payment-message hidden role="status"></div>
+  <header class="admin-head">
+    <a class="brand" href="admin-dashboard.html"><span class="crest">K</span><span>KINGS <small>ADMINISTRATION</small></span></a>
+    <div class="admin-top-actions">
+      <a class="admin-top-link" data-admin-nav="dashboard" href="admin-dashboard.html">DASHBOARD</a>
+      <div class="admin-program-dropdown" data-admin-program-dropdown><a class="admin-top-link admin-program-link" data-admin-nav="programs" href="admin-program-dashboard.html">PROGRAMS</a><button class="admin-program-toggle" type="button" aria-label="Show Programs subpages" aria-expanded="false">⌄</button><div class="admin-program-submenu"></div></div>
+      <div class="admin-team-dropdown" data-admin-team-dropdown><a class="admin-top-link" data-admin-nav="teams" href="admin-teams.html">TEAMS</a><button class="admin-team-toggle" type="button" aria-label="Show Teams subpages" aria-expanded="false">⌄</button><div class="admin-team-submenu"></div></div>
+      <a class="admin-top-link" data-admin-nav="schedules" href="admin-team-schedule.html">TEAM SCHEDULES</a>
+      <button class="admin-logout" data-admin-logout type="button">Sign out</button>
+    </div>
+  </header>
+  <main class="admin-main account-admin-main payment-workspace" hidden>
+    <header class="payment-workspace-header">
+      <div><p class="eyebrow red">FINANCIAL WORKSPACE</p>
+      <h1 data-payment-heading>Accounting</h1>
+      <p data-payment-intro>Review family balances and manage payment reports.</p></div>
+      <button class="button button-light" data-payment-refresh type="button">REFRESH</button>
+    </header>
+    <nav class="admin-payment-navigation" aria-label="Accounting views">
+      <a href="admin-accounting.html" data-payment-view="tracker">Family tracker</a>
+      <a href="admin-accounting.html?view=business" data-payment-view="business">Business overview</a>
+      <a href="admin-accounting.html?view=discounts" data-payment-view="discounts">Discounts</a>
+    </nav>
+    <p class="payment-identity" data-payment-admin-email></p>
+    <section data-business-stats hidden><h2>Active registration totals</h2><div class="account-stats" data-payment-stats aria-label="Payment totals">
+      <article><strong data-stat-due>—</strong><span>AMOUNT DUE</span></article>
+      <article><strong data-stat-confirmed>—</strong><span>CONFIRMED PAYMENTS</span></article>
+      <article><strong data-stat-refunded>—</strong><span>REFUNDED</span></article>
+      <article><strong data-stat-net>—</strong><span>NET RECEIVED</span></article>
+      <article><strong data-stat-balance>—</strong><span>REMAINING BALANCE</span></article>
+    </div></section>
+    <div class="alert" data-payment-feedback hidden role="status"></div>
+    <section data-payment-list-section aria-labelledby="payment-list-heading">
+      <div class="account-admin-section-heading"><div><p class="eyebrow red" data-payment-section-label>FAMILY PAYMENTS</p><h2 id="payment-list-heading">Family tracker</h2><p data-payment-list-help>Open a family to see its players and registrations.</p></div><button class="button button-light" data-payment-export type="button" hidden>EXPORT CSV</button></div>
+      <div data-payment-list><p>Loading registrations…</p></div>
+    </section>
+    <p class="admin-privacy" data-payment-privacy>Only confirmed payments reduce a family’s balance. Check e-transfer receipts, cash, or cheques before confirming.</p>
+    <section data-discounts-view hidden>
+      <div class="account-admin-section-heading"><div><p class="eyebrow red">PRICING</p><h2>Discounts</h2><p>Manage program discounts and family discount codes.</p></div></div>
+      <section class="accounting-discount-panel" data-program-discounts>
+        <h3>Program discounts</h3>
+        <form data-program-discount-form>
+          <label>Program<select name="program" required><option value="">Choose a program</option></select></label>
+          <label>Full program discount (%)<input name="percent" type="number" min="0" max="100" step="0.01" required></label>
+          <label>Full price override (CAD)<input name="override" type="number" min="0" step="0.01" placeholder="Optional"></label>
+          <label><input name="enabled" type="checkbox"> Automatic multi-player discount</label>
+          <label>Discount tiers (%)<input name="tiers" required placeholder="0, 10, 15, 20"></label>
+          <small>First, second, third and later players in the same program.</small>
+          <button class="button button-gold" type="submit">SAVE DISCOUNTS</button>
+          <p data-program-discount-status role="status"></p>
+        </form>
+      </section>
+    <details class="existing-programs" data-discount-manager><summary>Manage discount codes</summary>
+<p>Create codes for all programs or one program. Fixed discounts are in CAD.</p>
+<form class="program-editor" data-code-form>
+<label>Code<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]{3,40}"></label>
+<label>Discount type<select name="kind"><option value="percent">Percentage</option><option value="fixed">Fixed CAD</option></select></label>
+<label>Value<input name="value" type="number" min="0.01" step="0.01" required></label>
+<label>Program<select name="program_id"><option value="">All programs</option></select></label>
+<label>Starts<input name="starts_on" type="date"></label><label>Ends<input name="ends_on" type="date"></label>
+<label>Total usage limit<input name="max_uses" type="number" min="1" placeholder="Unlimited"></label>
+<label>Uses per family<input name="max_per_family" type="number" min="1" value="1" required></label>
+<label><input name="stack" type="checkbox" checked> Allow with multi-player discount</label>
+<button class="button button-gold" type="submit">SAVE CODE</button>
+</form><p data-code-status role="status"></p><div data-code-list></div></details>
+
+    </section>
+  </main>
+  <script src="supabase-config.js"></script>
+  <script src="js/navigation.js?mobile-nav-1"></script>
+  <script src="js/site.js?v=account-nav-1"></script>
+  <script src="js/admin-navigation.js?v=accounting-1"></script>
+<script type="module" src="js/admin-payments.js?v=accounting-1"></script>
+</body>
+</html>
+
