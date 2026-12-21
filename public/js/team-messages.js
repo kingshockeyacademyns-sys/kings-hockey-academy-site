@@ -81,6 +81,23 @@ function recipientText(t) {
     (t.family_name||'')+(t.family_email?' · '+t.family_email:'');
 }
 function dateText(d) { return new Date(d).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}); }
+function inboxTime(d) {
+  const date=new Date(d), now=new Date();
+  if(Number.isNaN(date.getTime())) return '';
+  if(date.toDateString()===now.toDateString()) return date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  const yesterday=new Date(now); yesterday.setDate(now.getDate()-1);
+  if(date.toDateString()===yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString([],{month:'short',day:'numeric',...(date.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
+}
+function chatIcon(group=false) {
+  const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'})) svg.setAttribute(key,value);
+  const path=document.createElementNS(ns,'path');
+  path.setAttribute('d',group
+    ? 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M20 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8'
+    : 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.6-4.1A8.5 8.5 0 1 1 21 11.5Z');
+  svg.append(path); return svg;
+}
 function button(text, handler) {
   const b=el('button',text); b.type='button'; b.addEventListener('click',handler); return b;
 }
@@ -89,13 +106,27 @@ function renderThreads() {
   const root=$('msg-threads'); root.replaceChildren();
   const q=$('msg-search').value.trim().toLowerCase();
   const unread=threads.filter(t=>t.unread).length;
-  $('msg-unread').textContent=unread ? '· '+unread+' unread' : '';
+  $('msg-unread').textContent=unread ? unread+' unread' : '';
   const visible=threads.filter(t=>(t.subject+' '+scopeName(t)+' '+kinds[t.kind]+' '+recipientText(t)).toLowerCase().includes(q));
-  if (!visible.length) root.append(el('p',q?'No matching conversations.':'No conversations yet.'));
+  $('msg-count').textContent=q ? visible.length+' result'+(visible.length===1?'':'s') : threads.length+' conversation'+(threads.length===1?'':'s');
+  if (!visible.length) root.append(el('p',q?'No conversations match your search.':'Your conversations will appear here.','msg-inbox-empty'));
   for (const t of visible) {
-    const b=button(t.subject,()=>openThread(t.id).catch(showError));
+    const b=button('',()=>openThread(t.id).catch(showError));
     b.className='msg-thread'; b.setAttribute('aria-current',String(t.id===selected));
-    b.append(el('small',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):'')+(t.unread?' · Unread':'')));
+    const avatar=el('span',undefined,'msg-thread-avatar'+(t.kind==='discussion'?' group':''));
+    avatar.append(chatIcon(t.kind==='discussion'||t.kind==='staff'||t.kind==='announcement'));
+    const content=el('span',undefined,'msg-thread-content');
+    const top=el('span',undefined,'msg-thread-top');
+    const time=el('time',inboxTime(t.updated_at),'msg-thread-time');
+    time.dateTime=t.updated_at; time.title=dateText(t.updated_at);
+    top.append(el('strong',t.subject),time);
+    const detail=el('span',scopeName(t)+' · '+kinds[t.kind],'msg-thread-detail');
+    content.append(top,detail);
+    if(recipientText(t)) content.append(el('span',recipientText(t),'msg-thread-recipient'));
+    b.append(avatar,content);
+    if(t.unread) {
+      const dot=el('span',undefined,'msg-thread-unread'); dot.setAttribute('aria-label','Unread'); b.append(dot);
+    }
     root.append(b);
   }
 }
@@ -126,7 +157,11 @@ function renderReader() {
   root.replaceChildren(); root.dataset.threadId=selected || '';
   const t=threads.find(t=>t.id===selected);
   $('msg-workspace').classList.toggle('msg-chat-open',Boolean(t));
-  if (!t) {root.append(el('p','Select a conversation to read it.')); return;}
+  if (!t) {
+    const empty=el('div',undefined,'msg-empty-chat'), icon=el('span',undefined,'msg-empty-icon');
+    icon.append(chatIcon()); empty.append(icon,el('h2','Your messages'),el('p','Select a conversation to open the chat.'));
+    root.append(empty); return;
+  }
   const header=el('header',undefined,'msg-chat-header');
   const back=button('← Inbox',()=>{
     clearReader(); renderThreads();

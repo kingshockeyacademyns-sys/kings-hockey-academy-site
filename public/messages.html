@@ -7,7 +7,7 @@
   <title>Messages | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-review-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="team-messages.css?v=6">
+  <link rel="stylesheet" href="team-messages.css?v=7">
 </head>
 <body>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
@@ -45,13 +45,17 @@
         <div class="msg-actions"><button id="msg-submit" type="submit">Send message</button><button id="msg-cancel" type="button">Cancel</button></div>
       </form>
       <div class="msg-grid">
-        <aside class="msg-panel"><label>Search conversations<input id="msg-search" type="search" placeholder="Search inbox"></label><div id="msg-threads"></div></aside>
-        <section class="msg-panel" id="msg-reader"><p>Select a conversation to read it.</p></section>
+        <aside class="msg-panel msg-inbox" aria-label="Conversation inbox">
+          <div class="msg-inbox-heading"><h3>Conversations</h3><span id="msg-count"></span></div>
+          <label class="msg-search-label"><span class="msg-sr-only">Search conversations</span><input id="msg-search" type="search" placeholder="Search conversations"></label>
+          <div id="msg-threads"></div>
+        </aside>
+        <section class="msg-panel" id="msg-reader"><div class="msg-empty-chat"><span class="msg-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.6-4.1A8.5 8.5 0 1 1 21 11.5Z"/></svg></span><h2>Your messages</h2><p>Select a conversation to open the chat.</p></div></section>
       </div>
     </section>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/team-messages.js?v=12"></script>
+  <script type="module" src="js/team-messages.js?v=13"></script>
   <script src="js/admin-navigation.js?v=10"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
