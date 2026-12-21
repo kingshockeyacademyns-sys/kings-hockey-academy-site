@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { renderMessagingAdmin } from './messaging-admin.js?v=1';
 
 const $ = id => document.getElementById(id);
 const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
@@ -169,7 +170,7 @@ function renderReader() {
   });
   back.className='msg-chat-back';
   const heading=el('div',undefined,'msg-chat-heading');
-  heading.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(recipientText(t)?' · '+recipientText(t):''),'msg-meta'));
+  heading.append(el('h2',t.subject),el('p',scopeName(t)+' · '+kinds[t.kind]+(t.locked?' · Locked':'')+(recipientText(t)?' · '+recipientText(t):''),'msg-meta'));
   const menu=el('details',undefined,'msg-chat-menu');
   menu.append(el('summary','Options'));
   const remove=button('Delete for me',()=>deleteForMe(t.id).catch(showError));
@@ -200,6 +201,7 @@ function renderReader() {
   }
   if(!messages.length) list.append(el('p','No messages yet.','msg-day'));
   root.append(list);
+  if(t.locked) root.append(el('p','This group chat is locked by an administrator.','msg-chat-locked'));
   if (t.can_post) {
     const form=el('form',undefined,'msg-chat-compose');
     const label=el('label','Reply','msg-sr-only');
@@ -331,26 +333,7 @@ function showComposer(mode) {
 async function adminPanel() {
   $('msg-admin').hidden=!access.is_admin;
   if(!access.is_admin) return;
-  const toggle=$('msg-toggle');
-  toggle.textContent=access.enabled?'Pause messaging':'Enable messaging';
-  toggle.onclick=async()=>{
-    if(access.enabled && !confirm('Pause messaging for all accounts? Existing conversations will remain stored.')) return;
-    toggle.disabled=true;
-    try {await rpc('kha_messaging_set_enabled',{p_enabled:!access.enabled}); await initialize();}
-    catch(e){showError(e);} finally{toggle.disabled=false;}
-  };
-  const reports=await rpc('kha_message_reports'); const root=$('msg-reports'); root.replaceChildren();
-  if(!reports.length) root.append(el('p','No open reports.'));
-  for(const r of reports) {
-    const card=el('article',undefined,'msg-report');
-    card.append(el('strong',r.subject+' · '+scopeName(r)),el('p','Reason: '+r.reason),el('p',r.body));
-    for(const hide of [false,true]) card.append(button(hide?'Hide message':'Resolve report',async()=>{
-      if(hide && !confirm('Hide this message from participants?')) return;
-      try {await rpc('kha_message_resolve',{p_report:r.id,p_hide:hide}); await adminPanel(); status('Report updated.');}
-      catch(e){showError(e);}
-    }));
-    root.append(card);
-  }
+  await renderMessagingAdmin({root:$('msg-admin'),rpc,el,button,teams,scopeName,onGlobalChange:initialize});
 }
 async function initialize() {
   if(!client) {status('Messaging is unavailable.',true); return;}

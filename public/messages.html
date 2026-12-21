@@ -7,7 +7,7 @@
   <title>Messages | Kings Hockey Academy</title>
   <link rel="stylesheet" href="styles.css?mobile-review-1">
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
-  <link rel="stylesheet" href="team-messages.css?v=7">
+  <link rel="stylesheet" href="team-messages.css?v=8">
 </head>
 <body>
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
@@ -23,11 +23,7 @@
     </div>
     <section class="msg-hero"><p>KINGS HOCKEY ACADEMY · PRIVATE ACCOUNT</p><h1>Team <em>messages.</em></h1><div>Announcements and conversations for your assigned teams.</div></section>
     <p id="msg-status" role="status" aria-live="polite">Checking your account…</p>
-    <section id="msg-admin" class="msg-panel" hidden>
-      <h2>Messaging administration</h2>
-      <button id="msg-toggle" type="button"></button>
-      <h3>Reported messages</h3><div id="msg-reports"></div>
-    </section>
+    <section id="msg-admin" class="msg-panel msg-admin-dashboard" hidden></section>
     <section id="msg-workspace" hidden>
       <div class="msg-toolbar"><h2>Inbox <span id="msg-unread"></span></h2><div class="msg-actions"><button id="msg-group" type="button">Group chat</button><button id="msg-new" type="button">New private chat</button></div></div>
       <form id="msg-compose" class="msg-panel" hidden>
@@ -55,7 +51,7 @@
     </section>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/team-messages.js?v=13"></script>
+  <script type="module" src="js/team-messages.js?v=14"></script>
   <script src="js/admin-navigation.js?v=10"></script>
   <script src="js/navigation.js?mobile-nav-1"></script>
   <script src="js/site.js?v=account-nav-1"></script>
