@@ -1,3 +1,4 @@
+import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
@@ -13,8 +14,7 @@ const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;
 let client, owner, sync, current='', event=null, mode='setup', section='sessions', state='', draft=false, loading=false;
 let entries=[], filters={team:'',age:''};
 const scopeKey=t=>t.id+'|'+t.age;
-const teamNames={'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
-const teamName=t=>teamNames[t] || String(t||'Unassigned team').replace(/-/g,' ');
+const teamName=academyTeamName;
 function splitLegacy(saved,ids) {
   if(!saved)return null;
   const copy=structuredClone(saved), allowed=new Set(ids || []);
@@ -154,6 +154,15 @@ function showScopes(preferred=current) {
       el('small',t.name+' · '+(t.published?(t.open?'Open':'Closed'):'Private')));
     return card;
   }));
+  const selectedTeam=$('[data-team-filter]').value;
+  for(const [slug,name] of Object.entries(academyTeams)){
+    if(selectedTeam && selectedTeam!==slug)continue;
+    if(visible.some(t=>t.team===slug))continue;
+    const empty=el('div');empty.className='academy-empty-team';
+    empty.append(el('strong',name),el('small',age?'No '+age+' evaluations yet.':'No evaluations created yet.'));
+    const link=el('a','Create tryout');link.href='admin-tryout-editor.html?team='+encodeURIComponent(slug);
+    empty.append(link);cards.append(empty);
+  }
   select.disabled=!visible.length;
   $('[data-scope-count]').textContent=visible.length+' of '+entries.length+' team and age evaluations';
   return match?scopeKey(match):'';
@@ -163,7 +172,7 @@ async function list() {
   if(error)throw new Error('Could not load academy tryouts.');
   entries=data || [];
   for(const [selector,values,label] of [
-    ['[data-team-filter]',[...new Set(entries.map(t=>t.team).filter(Boolean))].sort(),teamName],
+    ['[data-team-filter]',[...new Set([...Object.keys(academyTeams),...entries.map(t=>t.team).filter(Boolean)])],teamName],
     ['[data-age-filter]',[...new Set(entries.map(t=>t.age).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),v=>v]
   ]){
     const node=$(selector), previous=node.value, first=node.options[0].cloneNode(true);

@@ -1,3 +1,4 @@
+import {academyTeams} from './academy-teams.mjs?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { deleteLibraryTest, purgeLibraryTest } from './library-delete.js?v=3';
 import { createRegistrationReplacement } from './registration-replacement.js?v=1';
@@ -6,7 +7,7 @@ const client = window.KHA_SUPABASE_URL && window.KHA_SUPABASE_PUBLISHABLE_KEY
   ? createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY) : null;
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const teams = {'nova-scotia-kings':'Nova Scotia Kings','nova-scotia-vipers':'Nova Scotia Vipers','quebec-predators':'Quebec Predators','montreal-sentinels':'Montreal Sentinels'};
+const teams = academyTeams;
 const scoped = new URLSearchParams(location.search).get('team');
 const teamScope = Object.hasOwn(teams, scoped) ? scoped : null;
 const PAYMENT_TERMS = 'Cash, e-transfer or cheque.';
