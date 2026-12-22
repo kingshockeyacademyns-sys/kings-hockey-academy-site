@@ -260,3 +260,6 @@
   .lab-selection-print-note { padding:2mm 0; border-bottom:.5pt solid #aaa; }
   .lab-selection-print-note p { margin:1mm 0; white-space:pre-wrap; overflow-wrap:anywhere; }
 }
+
+.admin-page main.lab .lab-selection-board button:disabled,
+.lab .lab-selection-board select:disabled { opacity:.55; cursor:not-allowed; }

@@ -3,7 +3,7 @@ import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,selectedPo
 import {calculateResults} from './tryout-results-model.mjs?v=3';
 import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=2';
 import {printSelectionReport,printFinalSelectionReport} from './tryout-selection-report.mjs?v=2';
-import {finalizationIssue,isSelectionFinalized,finalizeSelection,finalReportScopes,selectionFingerprint} from './tryout-selection-final.mjs?v=1';
+import {finalizationIssue,isSelectionFinalized,finalizeSelection,finalReportScopes,selectionFingerprint,pendingApprovals,approveReviewedDrafts} from './tryout-selection-final.mjs?v=2';
 
 export function createSelectionBoard(root,getEvent,update,getActor,{live=false,getNames}={}) {
   let editing=null, dirty=false, search='', position='All', eventId='', activeStatus='', limit=25, autoSettings={alternates:3,margin:0.2};
@@ -61,12 +61,32 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false,g
     } else {
       const issue=finalizationIssue(event);
       finalPanel.append(el('p',issue || 'All decisions are ready for finalization. Names will appear on separate reports after finalization.'));
-      finalPanel.append(btn('Finalize selection',()=>{
+      const pending=pendingApprovals(event), finalActions=el('div',undefined,'lab-actions');
+      if(pending.length)finalActions.append(btn('Approve reviewed drafts · '+pending.length,()=>{
+        if(!canLeave())return;
+        try {
+          // Validate on a copy before asking for approval.
+          approveReviewedDrafts(structuredClone(event),getActor());
+          if(confirm('Have you reviewed all '+pending.length+' draft decisions? Approve them together?'))
+            update(e=>approveReviewedDrafts(e,getActor()),'Reviewed drafts approved.');
+        } catch(err){finalStatus.textContent=err.message;}
+      }));
+      finalActions.append(btn('Finalize selection',()=>{
         if(!canLeave())return;
         if(issue){finalStatus.textContent=issue;return;}
         if(confirm('Finalize these selections for named reports? Team rosters and family notifications will remain unchanged.'))
           update(e=>finalizeSelection(e,getActor()),'Selection finalized for named reports.');
       }));
+      finalPanel.append(finalActions);
+      const label=el('label','Report to print'), select=el('select');
+      select.append(new Option('Available after finalization',''));
+      for(const team of board.teams)if(board.decisions.some(d=>d.status==='Selected' && d.teamId===team.id))
+        select.append(new Option(team.name+' · Selected','team:'+team.id));
+      for(const status of ['Alternate','Released'])if(board.decisions.some(d=>d.status===status))
+        select.append(new Option(status,'status:'+status));
+      select.disabled=true;label.append(select);
+      const print=btn('Print named report',()=>{});print.disabled=true;
+      finalPanel.append(label,print,el('p','Named reports become available after approval and finalization.'));
     }
     finalPanel.append(finalStatus);root.append(finalPanel);
     const teamSettings=el('details',undefined,'lab-board-settings');

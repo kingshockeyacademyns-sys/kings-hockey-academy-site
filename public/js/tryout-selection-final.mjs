@@ -1,4 +1,22 @@
-import {selectionFor,decisionFor,selectedPositionCount,finalStatuses,GOALIE_SLOTS} from './tryout-selection-model.mjs?v=3';
+import {selectionFor,decisionFor,selectedPositionCount,finalStatuses,GOALIE_SLOTS,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=3';
+
+export function pendingApprovals(event) {
+  return selectionFor(event).decisions.filter(d=>!d.approved && finalStatuses.includes(d.status) &&
+    event.players.some(p=>p.id===d.playerId && p.active!==false));
+}
+
+export function approveReviewedDrafts(event,actor) {
+  const drafts=pendingApprovals(event);
+  for(const d of drafts) {
+    const issue=validateDecision(event,d,true);
+    if(issue)throw new Error(issue);
+  }
+  for(const d of drafts) {
+    const issue=recordDecision(event,d,actor,true);
+    if(issue)throw new Error(issue);
+  }
+  return drafts.length;
+}
 
 // A changed roster, decision or score requires a fresh finalization.
 export function selectionFingerprint(event) {

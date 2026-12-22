@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {finalizeSelection,finalizationIssue,isSelectionFinalized,finalReportScopes} from '../public/js/tryout-selection-final.mjs';
+import {finalizeSelection,finalizationIssue,isSelectionFinalized,finalReportScopes,pendingApprovals,approveReviewedDrafts} from '../public/js/tryout-selection-final.mjs';
 import {finalNamedPages} from '../public/js/tryout-selection-report.mjs';
 function fixture(){
   const players=[{id:'g1',position:'Goalie'},{id:'g2',position:'Goalie'},{id:'s1',position:'Forward'},
@@ -30,4 +30,14 @@ test('changes invalidate final reports, including after score or roster changes'
   e.players.push({id:'new',position:'Forward'});
   assert.equal(isSelectionFinalized(e),false);assert.deepEqual(finalReportScopes(e),[]);
   assert.throws(()=>finalNamedPages(e,'team:a',new Map()),/Finalize/);
+});
+test('reviewed drafts can be approved together with validation and history',()=>{
+  const e=fixture();e.selection.decisions.forEach(d=>{d.approved=false;d.reason='Reviewed';});
+  assert.equal(pendingApprovals(e).length,5);
+  assert.equal(approveReviewedDrafts(e,'Admin'),5);
+  assert.equal(e.selection.history.length,5);
+  assert.equal(finalizeSelection(e,'Admin'),'');
+  const invalid=fixture();invalid.selection.decisions[0].approved=false;invalid.selection.decisions[0].reason='';
+  assert.throws(()=>approveReviewedDrafts(invalid,'Admin'),/reason/);
+  assert.equal(invalid.selection.decisions[0].approved,false);
 });
