@@ -4,7 +4,7 @@ import {calculateResults} from './tryout-results-model.mjs?v=3';
 import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=1';
 
 export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
-  let editing=null, dirty=false, search='', position='All', eventId='', autoSettings={alternates:3,margin:0.2};
+  let editing=null, dirty=false, search='', position='All', eventId='', activeStatus='', limit=25, autoSettings={alternates:3,margin:0.2};
   const liveText=text=>live && typeof text==='string' ? text.replace(/Test team/g,'Team').replace(/test team/g,'team').replace(/test decision/g,'decision').replace(/Test decision/g,'Decision').replace(/Test selection report/g,'Selection report').replace(/Private test report/g,'Confidential report') : text;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=liveText(text);if(cls)n.className=cls;return n;};
   const btn=(text,action)=>{const n=el('button',text);n.type='button';n.addEventListener('click',action);return n;};
@@ -19,12 +19,16 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
   }
   function render(){
     root.replaceChildren();
+    root.classList.add('lab-selection-board');
     const event=getEvent();if(!event)return;
-    if(eventId!==event.id){eventId=event.id;editing=null;dirty=false;search='';position='All';autoSettings={alternates:3,margin:0.2};}
+    if(eventId!==event.id){eventId=event.id;editing=null;dirty=false;search='';position='All';activeStatus='';limit=25;autoSettings={alternates:3,margin:0.2};}
     const board=selectionFor(event);
     const actions=el('div',undefined,'lab-actions');
-    actions.append(btn('Add test team +',()=>openEditor('team',null)),btn('Print selection report',()=>{if(canLeave()){render();printReport(event);}}));
+    actions.append(btn('Print selection report',()=>{if(canLeave()){render();printReport(event);}}));
     root.append(actions);
+    const teamSettings=el('details',undefined,'lab-board-settings');
+    teamSettings.append(el('summary','Teams & roster settings · '+board.teams.length),
+      btn('Add team +',()=>openEditor('team',null)));
     const teams=el('div',undefined,'lab-team-list');
     if(!board.teams.length)teams.append(el('p','Add a test team to assign selected players.'));
     for(const [teamIndex,team] of board.teams.entries()){
@@ -43,9 +47,9 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       }));
       teams.append(card);
     }
-    root.append(teams);
-    const auto=el('section',undefined,'lab-assignment');
-    auto.append(el('h3','Automatic selection suggestions'),el('p','Rank completed evaluations separately for skaters and goalies. Teams are filled in priority order. Existing decisions stay unchanged.'));
+    teamSettings.append(teams);root.append(teamSettings);
+    const auto=el('details',undefined,'lab-board-settings');
+    auto.append(el('summary','Automatic selection suggestions'),el('p','Rank completed evaluations separately for skaters and goalies. Teams are filled in priority order. Existing decisions stay unchanged.'));
     const controlsAuto=el('div',undefined,'lab-score-controls');
     const field=(label,value,min,max,step)=>{const wrap=el('label',label),input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=value;wrap.append(input);controlsAuto.append(wrap);return input;};
     const alternates=field('Alternates per category',autoSettings.alternates,0,20,1);
@@ -84,32 +88,58 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
     const posLabel=el('label','Position'), select=el('select');
     for(const p of ['All','Skater','Forward','Defence','Goalie'])select.append(new Option(p,p));
     select.value=position;posLabel.append(select);controls.append(searchLabel,posLabel);root.append(controls);
-    const columns=el('div',undefined,'lab-board');root.append(columns);
-    input.addEventListener('input',()=>{search=input.value;renderCards();});
-    select.addEventListener('change',()=>{position=select.value;renderCards();});
-    const results=calculateResults(event);
-    function renderCards(){
-      columns.replaceChildren();
-      for(const status of ['Unassigned',...statuses]){
-        const column=el('section',undefined,'lab-board-column');
-        const players=event.players.filter(p=>p.active!==false && (decisionFor(event,p.id)?.status || 'Unassigned')===status &&
-          (position==='All'||p.position===position) && (p.number+' '+playerLabel(p)).toLowerCase().includes(search.trim().toLowerCase()));
-        column.append(el('h3',status+' · '+players.length));
-        for(const player of players){
-          const decision=decisionFor(event,player.id), result=results.find(r=>r.player.id===player.id);
-          const card=el('article',undefined,'lab-player-card');
-          card.append(el('strong',playerLabel(player)),el('p',player.position+' · '+(result?.rank?'Rank '+result.rank:'Unranked')+
-            (result?.average!=null?' · '+result.average.toFixed(2):'')));
-          if(decision?.teamId)card.append(el('p',board.teams.find(t=>t.id===decision.teamId)?.name || 'Team removed'));
-          if(decision)card.append(el('small',decision.approved?'Approved':'Draft decision'));
-          if(result?.disagreement)card.append(el('p','Evaluator spread flagged','lab-warning'));
-          card.append(btn('Review decision',()=>openEditor('decision',player.id)));
-          column.append(card);
-        }
-        columns.append(column);
+    const tabs=el('div',undefined,'lab-status-tabs');tabs.setAttribute('aria-label','Player status');
+    const list=el('div',undefined,'lab-selection-list');root.append(tabs,list);
+    const results=new Map(calculateResults(event).map(r=>[r.player.id,r]));
+    const allStatuses=['Unassigned',...statuses];
+    const matches=p=>p.active!==false && (position==='All' || (position==='Skater'?p.position!=='Goalie':p.position===position)) &&
+      (p.number+' '+playerLabel(p)).toLowerCase().includes(search.trim().toLowerCase());
+    const statusOf=p=>decisionFor(event,p.id)?.status || 'Unassigned';
+    if(!activeStatus)activeStatus=['Selected','Under review','Unassigned','Next evaluation','Alternate','Released']
+      .find(status=>event.players.some(p=>p.active!==false && statusOf(p)===status)) || 'Unassigned';
+    function refreshFilter(){
+      limit=25;
+      const matching=event.players.filter(matches);
+      if(!matching.some(p=>statusOf(p)===activeStatus)) {
+        const next=allStatuses.find(s=>matching.some(p=>statusOf(p)===s));
+        if(next)activeStatus=next;
       }
+      renderList();
     }
-    renderCards();
+    input.addEventListener('input',()=>{search=input.value;refreshFilter();});
+    select.addEventListener('change',()=>{position=select.value;refreshFilter();});
+    function renderList(){
+      tabs.replaceChildren();list.replaceChildren();
+      const matching=event.players.filter(matches);
+      for(const status of allStatuses){
+        const count=matching.filter(p=>statusOf(p)===status).length;
+        const tab=btn(status+' · '+count,()=>{activeStatus=status;limit=25;renderList();});
+        tab.setAttribute('aria-pressed',String(activeStatus===status));tabs.append(tab);
+      }
+      const players=matching.filter(p=>statusOf(p)===activeStatus).sort((a,b)=>
+        (results.get(a.id)?.rank ?? Infinity)-(results.get(b.id)?.rank ?? Infinity) ||
+        playerLabel(a).localeCompare(playerLabel(b),undefined,{numeric:true}));
+      if(!players.length){list.append(el('p','No players in this status match your filters.'));return;}
+      const table=el('table',undefined,'lab-selection-table'), head=el('thead'), tr=el('tr');
+      for(const name of ['Jersey','Position','Rank','Score','Team','Decision',''])tr.append(el('th',name));
+      head.append(tr);table.append(head);
+      const body=el('tbody');
+      for(const player of players.slice(0,limit)){
+        const decision=decisionFor(event,player.id), result=results.get(player.id), row=el('tr');
+        const jersey=el('th',playerLabel(player));jersey.scope='row';row.append(jersey,
+          el('td',player.position==='Goalie'?'Goalie':'Skater'),el('td',result?.rank?'#'+result.rank:'—'),
+          el('td',result?.average!=null?result.average.toFixed(2):'—'),
+          el('td',board.teams.find(t=>t.id===decision?.teamId)?.name || '—'),
+          el('td',(decision?.approved?'Approved':decision?'Draft':'—')+(result?.disagreement?' · Flagged':'')));
+        const action=el('td'), review=btn('Review',()=>openEditor('decision',player.id));
+        review.setAttribute('aria-label','Review decision for '+playerLabel(player));action.append(review);row.append(action);body.append(row);
+      }
+      table.append(body);
+      const scroll=el('div',undefined,'lab-selection-scroll');scroll.append(table);list.append(scroll);
+      list.append(el('p','Showing '+Math.min(limit,players.length)+' of '+players.length+' players','lab-selection-count'));
+      if(limit<players.length)list.append(btn('Show more',()=>{limit+=25;renderList();}));
+    }
+    renderList();
   }
   function renderEditor(container,event,board){
     const form=el('form',undefined,'lab-board-editor');
@@ -134,7 +164,9 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
         const issue=validateTeam(event,value);if(issue){error.textContent=issue;return;}
         finish(target=>{
           const selection=target.selection ||= {teams:[],decisions:[],history:[]};
-          selection.teams=[...selection.teams.filter(t=>t.id!==value.id),value];
+          const index=selection.teams.findIndex(t=>t.id===value.id);
+          if(index<0)selection.teams.push(value);
+          else selection.teams[index]=value;
         },'Test team saved.');
       });
     } else {
@@ -149,6 +181,7 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       form.addEventListener('submit',e=>{
         e.preventDefault();const decision={playerId:player.id,status:status.value,teamId:team.value,reason:reason.value};
         const issue=validateDecision(event,decision);if(issue){error.textContent=issue;return;}
+        activeStatus=decision.status;
         finish(target=>recordDecision(target,decision,getActor(),false),'Decision saved as draft.');
       });
       if(saved && !saved.approved && finalStatuses.includes(saved.status))actions.append(btn('Approve saved decision',()=>{
