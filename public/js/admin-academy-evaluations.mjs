@@ -8,7 +8,7 @@ import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
 import {createScoring} from './tryout-scoring-ui.mjs?v=9';
 import {createResults} from './tryout-results-ui.mjs?v=4';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=8';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=9';
 
 const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
@@ -29,7 +29,23 @@ function splitLegacy(saved,ids) {
 const get=()=>event;
 const scoring=createScoring($('[data-scoring]'),get,(change,message)=>update(change,message));
 const results=createResults($('[data-results]'),get,change=>update(change));
-const selection=createSelectionBoard($('[data-selection]'),get,(change,message)=>update(change,message),()=>owner,{live:true});
+const selection=createSelectionBoard($('[data-selection]'),get,(change,message)=>update(change,message),()=>owner,{
+  live:true,
+  getNames:async (source,ids)=>{
+    if(state!=='saved' || source.id!==event?.id)throw new Error('Wait for the evaluation to finish saving.');
+    const tryoutId=current.split('|')[0], names=new Map();
+    for(let i=0;i<ids.length;i+=8) {
+      const batch=await Promise.all(ids.slice(i,i+8).map(async id=>{
+        const player=source.players.find(p=>p.id===id);
+        const {data,error}=await client.rpc('kha_academy_evaluations_identity',{p_id:tryoutId,p_number:player.number});
+        if(error || !data?.name?.trim())throw new Error('A registration name could not be retrieved.');
+        return [id,data.name];
+      }));
+      for(const [id,name] of batch)names.set(id,name);
+    }
+    return names;
+  }
+});
 function status(message,kind) {
   state=kind;$('[data-status]').textContent=message;
   $('[data-retry]').hidden=kind!=='error';

@@ -7,7 +7,7 @@ import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouche
 import {pruneScoring} from './tryout-scoring-model.mjs?v=2';
 import {createScoring} from './tryout-scoring-ui.mjs?v=9';
 import {createResults} from './tryout-results-ui.mjs?v=4';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=8';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=9';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
@@ -35,7 +35,16 @@ const selection = createSelectionBoard($('[data-selection-content]'), event, (ch
   const next = copy();
   change(next.events.find(item => item.id === selected));
   return save(next, message);
-}, () => actor);
+}, () => actor,{
+  getNames:async (source,ids)=>{
+    if(syncState!=='saved' || source.id!==selected)throw new Error('Wait for the workspace to finish saving.');
+    const {data,error}=await labClient.rpc('kha_lab_jersey_handout',{p_event:source.id,p_players:ids});
+    if(error)throw new Error('Player names could not be retrieved. Import the player CSV first.');
+    const names=new Map((data || []).map(r=>[r.id,r.name]));
+    if(ids.some(id=>!names.get(id)?.trim()))throw new Error('Some player names are unavailable. Import those players from a CSV first.');
+    return names;
+  }
+});
 const canLeave = () => {
   if(criteriaDirty && !confirm('Discard unsaved scoring criteria?'))return false;
   if(!scoring.canLeave() || !results.canLeave() || !selection.canLeave())return false;

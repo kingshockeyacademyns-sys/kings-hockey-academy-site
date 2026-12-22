@@ -2,9 +2,10 @@ import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,selectedPositionCount,GOALIE_SLOTS,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=3';
 import {calculateResults} from './tryout-results-model.mjs?v=3';
 import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=2';
-import {printSelectionReport} from './tryout-selection-report.mjs?v=1';
+import {printSelectionReport,printFinalSelectionReport} from './tryout-selection-report.mjs?v=2';
+import {finalizationIssue,isSelectionFinalized,finalizeSelection,finalReportScopes,selectionFingerprint} from './tryout-selection-final.mjs?v=1';
 
-export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
+export function createSelectionBoard(root,getEvent,update,getActor,{live=false,getNames}={}) {
   let editing=null, dirty=false, search='', position='All', eventId='', activeStatus='', limit=25, autoSettings={alternates:3,margin:0.2};
   const liveText=text=>live && typeof text==='string' ? text.replace(/Test team/g,'Team').replace(/test team/g,'team').replace(/test decision/g,'decision').replace(/Test decision/g,'Decision').replace(/Test selection report/g,'Selection report').replace(/Private test report/g,'Confidential report') : text;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=liveText(text);if(cls)n.className=cls;return n;};
@@ -28,8 +29,46 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       selectedPositionCount(event,t.id,false)>Math.max(0,t.capacity-GOALIE_SLOTS));
     if(overLimit.length)root.append(el('p','Review existing roster limits: '+overLimit.map(t=>t.name).join(', ')+'. Existing decisions have been kept.','lab-warning'));
     const actions=el('div',undefined,'lab-actions');
-    actions.append(btn('Print selection report',()=>{if(canLeave()){render();printSelectionReport(event,{live});}}));
+    actions.append(btn('Print anonymous working report',()=>{if(canLeave()){render();printSelectionReport(event,{live});}}));
     root.append(actions);
+    const finalPanel=el('section',undefined,'lab-board-settings');
+    finalPanel.append(el('h3','Final named reports'));
+    const finalStatus=el('p');finalStatus.setAttribute('role','status');
+    if(isSelectionFinalized(event)) {
+      finalPanel.append(el('p','Selection finalized. Print each team and outcome separately using player names.'));
+      const scopes=finalReportScopes(event), label=el('label','Report to print'), select=el('select');
+      for(const scope of scopes)select.append(new Option(scope.label+' · '+scope.players.length,scope.id));
+      label.append(select);finalPanel.append(label);
+      const print=btn('Print named report',async()=>{
+        if(!canLeave())return;
+        const scope=scopes.find(s=>s.id===select.value), fingerprint=selectionFingerprint(event);
+        if(!scope || !getNames){finalStatus.textContent='Player names are unavailable.';return;}
+        print.disabled=true;finalStatus.textContent='Retrieving player names…';
+        try {
+          const names=await getNames(event,scope.players.map(p=>p.id));
+          const current=getEvent();
+          if(!current || current.id!==event.id || !isSelectionFinalized(current) || selectionFingerprint(current)!==fingerprint)
+            throw new Error('Selection changed. Finalize it again before printing.');
+          printFinalSelectionReport(current,scope.id,names,{live});finalStatus.textContent='';
+        } catch(err){finalStatus.textContent=err.message || 'Could not retrieve player names.';}
+        finally{print.disabled=false;}
+      });
+      const finalActions=el('div',undefined,'lab-actions');
+      finalActions.append(print,btn('Reopen selection',()=>{
+        if(canLeave() && confirm('Reopen the selection for editing?'))update(e=>{delete e.selection.finalized;},'Selection reopened.');
+      }));
+      finalPanel.append(finalActions);
+    } else {
+      const issue=finalizationIssue(event);
+      finalPanel.append(el('p',issue || 'All decisions are ready for finalization. Names will appear on separate reports after finalization.'));
+      finalPanel.append(btn('Finalize selection',()=>{
+        if(!canLeave())return;
+        if(issue){finalStatus.textContent=issue;return;}
+        if(confirm('Finalize these selections for named reports? Team rosters and family notifications will remain unchanged.'))
+          update(e=>finalizeSelection(e,getActor()),'Selection finalized for named reports.');
+      }));
+    }
+    finalPanel.append(finalStatus);root.append(finalPanel);
     const teamSettings=el('details',undefined,'lab-board-settings');
     teamSettings.append(el('summary','Teams & roster settings · '+board.teams.length),
       btn('Add team +',()=>openEditor('team',null)));

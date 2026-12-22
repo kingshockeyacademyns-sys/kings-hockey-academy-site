@@ -1,6 +1,7 @@
 import {selectionFor,decisionFor} from './tryout-selection-model.mjs?v=3';
 import {calculateResults} from './tryout-results-model.mjs?v=3';
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
+import {finalReportScopes} from './tryout-selection-final.mjs?v=1';
 
 export function selectionReportPages(event) {
   const board=selectionFor(event), results=new Map(calculateResults(event).map(r=>[r.player.id,r]));
@@ -68,6 +69,51 @@ export function printSelectionReport(event,{live=false}={}) {
     footer.append(el('strong','© '+new Date().getFullYear()+' Kings Hockey Nova Scotia. All rights reserved.'),
       el('span','Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.'),
       el('span',(live?'Confidential selection report':'Private test selection report')+' · Internal review only · Page '+(index+1)+' of '+pages.length));
+    sheet.append(footer);report.append(sheet);
+  }
+  document.body.append(report);
+  window.addEventListener('afterprint',()=>report.remove(),{once:true});
+  Promise.race([Promise.all([...report.querySelectorAll('img')].map(img=>img.decode().catch(()=>{}))),
+    new Promise(resolve=>setTimeout(resolve,2000))]).then(()=>window.print());
+}
+
+export function finalNamedPages(event,scopeId,names) {
+  const scope=finalReportScopes(event).find(s=>s.id===scopeId);
+  if(!scope)throw new Error('Finalize the current selection before printing.');
+  const rows=scope.players.map(p=>{
+    const name=names.get(p.id)?.trim();
+    if(!name)throw new Error('A player name is unavailable. Check the registration or imported roster.');
+    return {name,position:p.position==='Goalie'?'Goalie':'Skater'};
+  }).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+  const pages=[];
+  for(let i=0;i<rows.length;i+=20)pages.push({title:scope.label,rows:rows.slice(i,i+20)});
+  return pages;
+}
+
+export function printFinalSelectionReport(event,scopeId,names,{live=false}={}) {
+  const pages=finalNamedPages(event,scopeId,names);
+  if(!pages.length)return;
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+  document.querySelector('.lab-print-report')?.remove();
+  const report=el('section',null,'lab-print-report lab-selection-report');
+  for(const [index,page] of pages.entries()) {
+    const sheet=el('article',null,'lab-selection-sheet');
+    const header=el('header',null,'lab-print-header'), logo=el('img');
+    logo.src='assets/kha-email-logo.png';logo.alt='Kings Hockey Academy logo';
+    const brand=el('div',null,'lab-print-brand');
+    brand.append(el('p','KINGS HOCKEY ACADEMY','lab-print-kicker'),el('h1','Final selection report'),
+      el('p','kingshockeyacademyns@gmail.com · kingshockeyacademy.ca','lab-print-contact'));
+    header.append(logo,brand);
+    sheet.append(header,el('p',[event.name,event.age,event.season,'Printed '+new Date().toLocaleDateString()].filter(Boolean).join(' · '),'lab-selection-meta'),
+      el('h2',page.title));
+    const table=el('table',null,'lab-selection-print-table'), head=el('thead'), hr=el('tr'), body=el('tbody');
+    hr.append(el('th','Player name'),el('th','Position'));head.append(hr);table.append(head);
+    for(const row of page.rows){const tr=el('tr');tr.append(el('th',row.name),el('td',row.position));body.append(tr);}
+    table.append(body);sheet.append(table);
+    const footer=el('footer',null,'lab-print-footer');
+    footer.append(el('strong','© '+new Date().getFullYear()+' Kings Hockey Nova Scotia. All rights reserved.'),
+      el('span','Kings Hockey Nova Scotia is the official rights holder of Kings Hockey Academy. The academy name and logo may not be reproduced without permission.'),
+      el('span',(live?'Confidential final selection report':'Private final test report')+' · Page '+(index+1)+' of '+pages.length));
     sheet.append(footer);report.append(sheet);
   }
   document.body.append(report);
