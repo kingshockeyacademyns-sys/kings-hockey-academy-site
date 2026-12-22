@@ -2,12 +2,12 @@ import {applyJerseys,playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=3';
 import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
-import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs';
+import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs?v=2';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=8';
-import {createResults} from './tryout-results-ui.mjs?v=3';
+import {createScoring} from './tryout-scoring-ui.mjs?v=9';
+import {createResults} from './tryout-results-ui.mjs?v=4';
 import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
 
 const $=s=>document.querySelector(s);
@@ -27,7 +27,7 @@ function splitLegacy(saved,ids) {
   return copy;
 }
 const get=()=>event;
-const scoring=createScoring($('[data-scoring]'),get,change=>update(change));
+const scoring=createScoring($('[data-scoring]'),get,(change,message)=>update(change,message));
 const results=createResults($('[data-results]'),get,change=>update(change));
 const selection=createSelectionBoard($('[data-selection]'),get,change=>update(change),()=>owner,{live:true});
 function status(message,kind) {

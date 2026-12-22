@@ -5,13 +5,13 @@ import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
 import {pruneScoring} from './tryout-scoring-model.mjs?v=2';
-import {createScoring} from './tryout-scoring-ui.mjs?v=8';
-import {createResults} from './tryout-results-ui.mjs?v=3';
+import {createScoring} from './tryout-scoring-ui.mjs?v=9';
+import {createResults} from './tryout-results-ui.mjs?v=4';
 import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
-import {applyCriteria} from './tryout-linked-model.mjs';
+import {applyCriteria} from './tryout-linked-model.mjs?v=2';
 import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 
 const $ = selector => document.querySelector(selector);

@@ -30,7 +30,8 @@ export function mergeLinked(source,saved) {
   const oldSessions=new Map([...(base.sessions || []),...(base.archivedSessions || [])].map(s=>[s.id,s]));
   const sessions=source.sessions.map(s=>{
     const old=oldSessions.get(s.id);oldSessions.delete(s.id);
-    return {...s,evaluatorIds:old?.evaluatorIds || evaluators.map(e=>e.id)};
+    return {...s,evaluatorIds:old?.evaluatorIds || evaluators.map(e=>e.id),
+      ...(old?.playerEvaluatorIds ? {playerEvaluatorIds:old.playerEvaluatorIds} : {})};
   });
   const archivedSessions=[...oldSessions.values()].map(s=>({...s,archived:true}));
   const sameSessions=(base.sessions || []).length===sessions.length && sessions.every(s=>(base.sessions || []).some(o=>o.id===s.id));

@@ -1,7 +1,8 @@
+import {allocationReady,applyDistribution} from './tryout-evaluator-allocation.mjs?v=1';
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {criteriaFor, attendanceOptions, attendanceFor, setAttendance, upsertEvaluation, scoreKey} from './tryout-scoring-model.mjs?v=2';
-import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=5';
-import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs?v=3';
+import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=6';
+import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs?v=4';
 
 export function createScoring(root,getEvent,update) {
   let sessionId='', evaluatorId='', eventId='', dirty=false, assignmentDirty=false;
@@ -32,6 +33,12 @@ export function createScoring(root,getEvent,update) {
     if(!sessions.some(s=>s.id===sessionId))sessionId=sessions[0]?.id || '';
     if(!sessionId || !event.players.some(p=>p.active!==false)){root.append(el('p','A session and active players are required to score.'));return;}
     const session=sessions.find(s=>s.id===sessionId);
+    const initialize=sessions.filter(s=>!s.playerEvaluatorIds && (s.evaluatorIds || []).length &&
+      !(event.evaluations || []).some(r=>r.sessionId===s.id));
+    if(initialize.length) {
+      update(e=>{for(const s of e.sessions)if(initialize.some(x=>x.id===s.id))applyDistribution(e,s);},'Evaluator coverage generated.');
+      return;
+    }
     const evaluators=event.evaluators.filter(e=>(session.evaluatorIds || []).includes(e.id));
     if(!evaluators.some(e=>e.id===evaluatorId))evaluatorId=evaluators[0]?.id || '';
     const controls=el('div',null,'lab-grid-controls');
@@ -56,13 +63,31 @@ export function createScoring(root,getEvent,update) {
             !confirm('Removing an evaluator deletes their scores for this session. Continue?'))return;
           if(dirty && !confirm('Discard unsaved score grid changes before saving assignments?'))return;
           dirty=false;assignmentDirty=false;
-          update(e=>{e.sessions.find(s=>s.id===sessionId).evaluatorIds=ids;
+          update(e=>{const s=e.sessions.find(s=>s.id===sessionId);s.evaluatorIds=ids;
+            if(s.playerEvaluatorIds)for(const id of Object.keys(s.playerEvaluatorIds))s.playerEvaluatorIds[id]=s.playerEvaluatorIds[id].filter(x=>ids.includes(x));
             e.evaluations=(e.evaluations || []).filter(r=>r.sessionId!==sessionId || ids.includes(r.evaluatorId));},'Assignments saved.');
         }));
       assignment.append(actions);
     }
     root.append(assignment);
     if(!evaluators.length)return;
+    const distribution=el('section',null,'lab-assignment');
+    distribution.append(el('h3','Evaluator coverage'),el('p','Split jersey groups across evaluators, share observations and rotate coverage between sessions. Existing scores are retained.'));
+    const ready=allocationReady(event,session);
+    if(ready) {
+      const counts=evaluators.map(e=>e.name+': '+event.players.filter(p=>p.active!==false && (session.playerEvaluatorIds[p.id] || []).includes(e.id)).length);
+      distribution.append(el('p',counts.join(' · ')));
+    } else distribution.append(el('p','Generate assignments before printing or entering scores.'));
+    const distribute=(all)=>{
+      if(!canLeave())return;
+      if(!confirm('Generate evaluator coverage for '+(all?'all sessions':'this session')+'? Existing scores will be retained.'))return;
+      update(e=>{for(const s of e.sessions)if((all || s.id===sessionId) && (s.evaluatorIds || []).length)applyDistribution(e,s);},'Evaluator coverage saved.');
+    };
+    const distributionActions=el('div',null,'lab-actions');
+    distributionActions.append(btn(ready?'Update session coverage':'Generate session coverage',()=>distribute(false)),
+      btn('Generate coverage for all sessions',()=>distribute(true)));
+    distribution.append(distributionActions);root.append(distribution);
+    if(!ready)return;
     const print=el('details',null,'lab-assignment');
     print.append(el('summary','Print evaluator sheets'));
     const printActions=el('div',null,'lab-actions');

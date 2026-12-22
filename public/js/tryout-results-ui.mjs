@@ -1,5 +1,5 @@
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
-import {equalWeights,weightsFor,validateWeights,calculateResults} from './tryout-results-model.mjs?v=2';
+import {equalWeights,weightsFor,validateWeights,calculateResults} from './tryout-results-model.mjs?v=3';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 
 export function createResults(root,getEvent,update) {

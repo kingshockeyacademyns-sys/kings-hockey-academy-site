@@ -1,3 +1,4 @@
+import {evaluatorsForPlayer} from './tryout-evaluator-allocation.mjs?v=1';
 import {checkScores, criteriaFor, attendanceFor} from './tryout-scoring-model.mjs?v=2';
 
 export function equalWeights(sessions) {
@@ -28,7 +29,7 @@ export function calculateResults(event) {
   const rows=event.players.filter(p=>p.active!==false).map(player=>{
     const details=sessions.map(session=>{
       const attendance=attendanceFor(event,session.id,player.id);
-      const evaluators=event.evaluators.filter(e=>(session.evaluatorIds || []).includes(e.id));
+      const evaluators=event.evaluators.filter(e=>evaluatorsForPlayer(session,player.id).includes(e.id));
       const scores=evaluators.map(e=>{
         const record=(event.evaluations || []).find(r=>r.sessionId===session.id && r.playerId===player.id && r.evaluatorId===e.id);
         const complete=record?.status==='Submitted' && !checkScores(player,record.scores || {},true) && attendance==='Present';

@@ -1,3 +1,4 @@
+import {evaluatorsForPlayer} from './tryout-evaluator-allocation.mjs?v=1';
 import {playerLabel,compareJerseys} from './tryout-jersey-model.mjs?v=1';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 
@@ -8,8 +9,8 @@ export function scorecardPages(event, sessionId, evaluatorIds) {
   const players=event.players.filter(p=>p.active!==false).sort(compareJerseys);
   return evaluators.map(evaluator=>({
     eventName:event.name, sessionName:session.name, date:session.date, evaluatorName:evaluator.name,
-    players:players.map(p=>({number:playerLabel(p),position:p.position==='Goalie'?'Goalie':'Skater',criteria:criteriaFor(p)}))
-  }));
+    players:players.filter(p=>evaluatorsForPlayer(session,p.id).includes(evaluator.id)).map(p=>({number:playerLabel(p),position:p.position==='Goalie'?'Goalie':'Skater',criteria:criteriaFor(p)}))
+  })).filter(page=>page.players.length);
 }
 export function printScorecards(pages) {
   if (!pages.length) return;
