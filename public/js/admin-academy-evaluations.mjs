@@ -1,5 +1,5 @@
 import {applyJerseys,playerLabel} from './tryout-jersey-model.mjs?v=1';
-import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=1';
+import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=2';
 import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs';

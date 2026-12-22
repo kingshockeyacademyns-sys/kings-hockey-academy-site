@@ -14,7 +14,7 @@ export function renderJerseys(root,{event,config,save,handout}) {
   function draw() {
     list.replaceChildren();
     groups.forEach((g,i)=>{
-      const row=el('div');row.className='lab-grid-controls lab-item';
+      const row=el('div');row.className='lab-item jersey-group-row';
       const colorLabel=el('label','Group '+(i+1)+' colour'), color=el('input');
       color.value=g.color;color.maxLength=30;color.disabled=assigned.some(a=>a.group===i+1);
       color.oninput=()=>g.color=color.value.trim();colorLabel.append(color);
@@ -22,8 +22,10 @@ export function renderJerseys(root,{event,config,save,handout}) {
       cap.type='number';cap.min='1';cap.max='99';cap.value=g.capacity;
       cap.oninput=()=>g.capacity=Number(cap.value);capLabel.append(cap);
       const n=assigned.filter(a=>a.group===i+1).length;
-      row.append(colorLabel,capLabel,el('span',n+' assigned'));
-      if(i===groups.length-1 && !n)row.append(btn('Remove group',()=>{groups.pop();draw();}));
+      const count=el('span',n+' assigned');count.className='jersey-assigned';
+      const action=el('div');action.className='jersey-row-action';
+      if(i===groups.length-1 && !n)action.append(btn('Remove group',()=>{groups.pop();draw();}));
+      row.append(colorLabel,capLabel,count,action);
       list.append(row);
     });
   }

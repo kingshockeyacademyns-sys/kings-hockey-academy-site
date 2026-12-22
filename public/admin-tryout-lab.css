@@ -176,3 +176,26 @@
 .academy-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:16px 0; color:#665e50; font-size:14px; }
 .academy-breadcrumb a { color:#805b16; text-decoration:underline; text-underline-offset:3px; }
 .academy-breadcrumb [aria-current="page"] { font-weight:700; color:#28251d; }
+
+/* Keep jersey settings aligned even when a row has no remove action. */
+.lab .jersey-group-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(100px,160px) minmax(85px,110px) 120px;
+  align-items:end;
+  justify-content:initial;
+  gap:12px 20px;
+  margin:0;
+  padding:14px 0;
+}
+.jersey-group-row label { min-width:0; }
+.jersey-group-row label input { width:100%; box-sizing:border-box; }
+.jersey-group-row .jersey-assigned,
+.jersey-group-row .jersey-row-action { align-self:center; }
+.jersey-group-row .jersey-row-action { display:flex; justify-content:flex-end; }
+@media(max-width:600px) {
+  .lab .jersey-group-row {
+    grid-template-columns:minmax(0,1fr) minmax(85px,110px);
+    gap:8px 12px;
+  }
+  .jersey-group-row .jersey-row-action { justify-content:flex-end; }
+}
