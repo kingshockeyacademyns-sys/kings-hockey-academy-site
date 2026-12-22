@@ -1,6 +1,7 @@
+import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {criteriaFor, attendanceOptions, attendanceFor, setAttendance, upsertEvaluation, scoreKey} from './tryout-scoring-model.mjs?v=2';
-import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=4';
-import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs?v=2';
+import {scorecardPages, printScorecards} from './tryout-scorecards.mjs?v=5';
+import {makeGridRows, planGridUpdates} from './tryout-grid-model.mjs?v=3';
 
 export function createScoring(root,getEvent,update) {
   let sessionId='', evaluatorId='', eventId='', dirty=false, assignmentDirty=false;
@@ -88,8 +89,8 @@ export function createScoring(root,getEvent,update) {
       const thead=el('thead');thead.append(head);table.append(thead);
       const body=el('tbody');
       for(const {r,i} of indexes) {
-        const tr=el('tr'), number=el('th','#'+r.player.number), attendance=el('select');
-        attendance.setAttribute('aria-label','Attendance for '+r.player.number);
+        const tr=el('tr'), number=el('th',playerLabel(r.player)), attendance=el('select');
+        attendance.setAttribute('aria-label','Attendance for '+playerLabel(r.player));
         for(const s of attendanceOptions)attendance.append(new Option(s,s));
         attendance.value=r.attendance;attendanceInputs[i]=attendance;
         const attCell=el('td');attCell.append(attendance);tr.append(number,attCell);
@@ -102,7 +103,7 @@ export function createScoring(root,getEvent,update) {
         });
         for(const [key,label] of criteriaFor(r.player)) {
           const cell=el('td'), input=el('input');input.type='text';input.inputMode='numeric';input.maxLength=2;
-          input.value=r.scores[key];input.setAttribute('aria-label',label+' for '+r.player.number);
+          input.value=r.scores[key];input.setAttribute('aria-label',label+' for '+playerLabel(r.player));
           fields.push(input);scoreInputs.push({input,row:i,key,position});cell.append(input);tr.append(cell);
           input.addEventListener('input',()=>{
             r.scores[key]=input.value;r.remove=false;markDirty();
@@ -142,12 +143,12 @@ export function createScoring(root,getEvent,update) {
         setEnabled();
         const noteCell=el('td'), noteRow=el('tr'), noteBody=el('td');noteRow.hidden=true;noteBody.colSpan=11;
         const note=el('textarea');note.rows=2;note.maxLength=2000;note.value=r.notes;
-        note.setAttribute('aria-label','Notes for '+r.player.number);
+        note.setAttribute('aria-label','Notes for '+playerLabel(r.player));
         note.addEventListener('input',()=>{r.notes=note.value;r.remove=false;markDirty();
           if(r.notes && r.attendance==='Unmarked'){r.attendance='Present';attendance.value='Present';}});
         noteBody.append(note);
         if(r.status)noteBody.append(btn('Clear evaluation',()=>{
-          if(!confirm('Clear this evaluator’s scores and notes for #'+r.player.number+' when you save?'))return;
+          if(!confirm('Clear this evaluator’s scores and notes for '+playerLabel(r.player)+' when you save?'))return;
           r.remove=true;r.notes='';note.value='';
           for(const [key] of criteriaFor(r.player))r.scores[key]='';
           fields.forEach(n=>{n.value='';});markDirty();

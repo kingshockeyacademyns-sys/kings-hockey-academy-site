@@ -1,13 +1,14 @@
+import {playerLabel,compareJerseys} from './tryout-jersey-model.mjs?v=1';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 
 export function scorecardPages(event, sessionId, evaluatorIds) {
   const session=event.sessions.find(s=>s.id===sessionId);
   if (!session) return [];
   const evaluators=event.evaluators.filter(e=>evaluatorIds.includes(e.id) && (session.evaluatorIds || []).includes(e.id));
-  const players=event.players.filter(p=>p.active!==false).sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}));
+  const players=event.players.filter(p=>p.active!==false).sort(compareJerseys);
   return evaluators.map(evaluator=>({
     eventName:event.name, sessionName:session.name, date:session.date, evaluatorName:evaluator.name,
-    players:players.map(p=>({number:p.number,position:p.position==='Goalie'?'Goalie':'Skater',criteria:criteriaFor(p)}))
+    players:players.map(p=>({number:playerLabel(p),position:p.position==='Goalie'?'Goalie':'Skater',criteria:criteriaFor(p)}))
   }));
 }
 export function printScorecards(pages) {
@@ -40,7 +41,7 @@ export function printScorecards(pages) {
         if (!players.length) continue;
         panel.append(make('h2',position+' scores'));
         const table=make('table',null,'lab-roster-table'), head=make('tr');
-        head.append(make('th','Player #'),...players[0].criteria.map(([,label])=>make('th',label)));
+        head.append(make('th','Jersey'),...players[0].criteria.map(([,label])=>make('th',label)));
         table.append(head);
         for (const player of players) {
           const row=make('tr'); row.append(make('th',player.number),...player.criteria.map(()=>make('td',' ')));

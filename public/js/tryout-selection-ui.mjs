@@ -1,3 +1,4 @@
+import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs';
 import {calculateResults} from './tryout-results-model.mjs?v=2';
 
@@ -54,12 +55,12 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       for(const status of ['Unassigned',...statuses]){
         const column=el('section',undefined,'lab-board-column');
         const players=event.players.filter(p=>p.active!==false && (decisionFor(event,p.id)?.status || 'Unassigned')===status &&
-          (position==='All'||p.position===position) && p.number.includes(search.trim()));
+          (position==='All'||p.position===position) && (p.number+' '+playerLabel(p)).toLowerCase().includes(search.trim().toLowerCase()));
         column.append(el('h3',status+' · '+players.length));
         for(const player of players){
           const decision=decisionFor(event,player.id), result=results.find(r=>r.player.id===player.id);
           const card=el('article',undefined,'lab-player-card');
-          card.append(el('strong','#'+player.number),el('p',player.position+' · '+(result?.rank?'Rank '+result.rank:'Unranked')+
+          card.append(el('strong',playerLabel(player)),el('p',player.position+' · '+(result?.rank?'Rank '+result.rank:'Unranked')+
             (result?.average!=null?' · '+result.average.toFixed(2):'')));
           if(decision?.teamId)card.append(el('p',board.teams.find(t=>t.id===decision.teamId)?.name || 'Team removed'));
           if(decision)card.append(el('small',decision.approved?'Approved':'Draft decision'));
@@ -99,7 +100,7 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       });
     } else {
       const player=event.players.find(p=>p.id===editing.id), saved=decisionFor(event,player.id);
-      form.append(el('h3','Decision for #'+player.number));
+      form.append(el('h3','Decision for '+playerLabel(player)));
       const status=el('select');for(const s of statuses)status.append(new Option(s,s));status.value=saved?.status || 'Under review';label('Status',status);
       const team=el('select');team.append(new Option('No team',''));for(const t of board.teams)team.append(new Option(t.name,t.id));team.value=saved?.teamId || '';label('Test team',team);
       const sync=()=>{team.disabled=!['Selected','Alternate'].includes(status.value);if(team.disabled)team.value='';team.required=status.value==='Selected';};
@@ -139,7 +140,7 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       for(const p of players){
         const d=decisionFor(event,p.id), team=board.teams.find(t=>t.id===d?.teamId);
         const result=calculateResults(event).find(r=>r.player.id===p.id);
-        report.append(el('p','#'+p.number+' · '+p.position+(result?.rank?' · Rank '+result.rank:'')+
+        report.append(el('p',playerLabel(p)+' · '+p.position+(result?.rank?' · Rank '+result.rank:'')+
           (result?.average!=null?' · '+result.average.toFixed(2):'')+(team?' · '+team.name:'')+(d?' · '+(d.approved?'Approved':'Draft'):''),
           'lab-print-player'));
         if(d)report.append(el('p',d.reason+' · '+d.actor));

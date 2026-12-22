@@ -1,7 +1,8 @@
+import {compareJerseys} from './tryout-jersey-model.mjs?v=1';
 import {attendanceFor, criteriaFor, checkScores, scoreKey} from './tryout-scoring-model.mjs?v=2';
 
 export function makeGridRows(event,sessionId,evaluatorId) {
-  return event.players.filter(p=>p.active!==false).sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true})).map(player=>{
+  return event.players.filter(p=>p.active!==false).sort(compareJerseys).map(player=>{
     const saved=(event.evaluations || []).find(r=>scoreKey(r.sessionId,r.playerId,r.evaluatorId)===scoreKey(sessionId,player.id,evaluatorId));
     return {player,attendance:attendanceFor(event,sessionId,player.id),
       scores:Object.fromEntries(criteriaFor(player).map(([key])=>[key,saved?.scores?.[key] == null?'':String(saved.scores[key])])),

@@ -1,17 +1,20 @@
+import {applyJerseys,playerLabel} from './tryout-jersey-model.mjs?v=1';
+import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=1';
 import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs';
 import {criteriaFor} from './tryout-scoring-model.mjs?v=2';
 import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
-import {createScoring} from './tryout-scoring-ui.mjs?v=7';
-import {createResults} from './tryout-results-ui.mjs?v=2';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=3';
+import {createScoring} from './tryout-scoring-ui.mjs?v=8';
+import {createResults} from './tryout-results-ui.mjs?v=3';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
 
 const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const button=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n;};
 let client, owner, sync, current='', event=null, mode='setup', section='sessions', state='', draft=false, loading=false;
+let jerseyConfig=null;
 let entries=[], filters={team:'',age:''};
 const scopeKey=t=>t.id+'|'+t.age;
 const teamName=academyTeamName;
@@ -60,7 +63,12 @@ function render() {
   for(const n of document.querySelectorAll('[data-tab]'))n.setAttribute('aria-current',String(n.dataset.tab===mode));
   for(const n of document.querySelectorAll('[data-section]'))n.setAttribute('aria-current',String(n.dataset.section===section));
   for(const n of document.querySelectorAll('[data-linked-section]'))n.hidden=n.dataset.linkedSection!==section;
-  if(mode==='scoring')scoring.render();
+  if(mode==='scoring') {
+    if(event.players.some(p=>p.active!==false && !p.jerseyNumber)) {
+      const root=$('[data-scoring]');root.replaceChildren(el('p','Assign jerseys to all active players before entering scores.'));
+      root.append(button('Open jersey setup',()=>{mode='setup';section='jerseys';render();}));
+    } else scoring.render();
+  }
   if(mode==='results')results.render();
   if(mode==='selection')selection.render();
   if(mode!=='setup')return;
@@ -69,6 +77,24 @@ function render() {
     const row=el('div');row.className='lab-item';const info=el('div');
     info.append(el('strong',s.name),el('small',[s.date,s.start+'–'+s.end,s.location].filter(Boolean).join(' · ')));row.append(info);sessions.append(row);
   }
+  renderJerseys($('[data-jerseys]'),{event,config:jerseyConfig,
+    save:async groups=>{
+      if(state!=='saved' || !canLeave())return 'Wait for the current save to finish.';
+      const [id,age]=current.split('|');
+      const {error}=await client.rpc('kha_academy_jersey_assign',{p_id:id,p_age:age,p_groups:groups});
+      if(error)return error.message;
+      const value=await sync.open();
+      if(value?.events?.[0])event=value.events[0];
+      render();$('[data-notice]').textContent='Jersey assignments saved.';return '';
+    },
+    handout:async()=>{
+      if(state!=='saved')return 'Wait for the current save to finish.';
+      const [id,age]=current.split('|');
+      const {data,error}=await client.rpc('kha_academy_jersey_handout',{p_id:id,p_age:age});
+      if(error)return error.message;
+      if(!data?.length)return 'Assign jersey numbers before printing.';
+      printJerseyHandout(teamName(entries.find(t=>scopeKey(t)===current)?.team)+' · '+event.name+' · '+event.age,data);return '';
+    }});
   if(!event.sessions.length)sessions.append(el('p','No active sessions in the registration.'));
   const evaluators=$('[data-evaluators]');evaluators.replaceChildren();
   for(const e of event.evaluators) {
@@ -85,7 +111,7 @@ function render() {
   },'Scoring criteria saved.'));
   const identities=$('[data-identities]');identities.replaceChildren();
   for(const p of event.players) {
-    const line=el('p','#'+p.number+' · '+p.position+(p.active===false?' · Inactive':'')+' ');
+    const line=el('p',playerLabel(p)+' · '+p.position+(p.active===false?' · Inactive':'')+' ');
     const name=el('span');
     line.append(button('Reveal name',async()=>{
       const {data,error}=await client.rpc('kha_academy_evaluations_identity',{p_id:current.split('|')[0],p_number:p.number});
@@ -100,7 +126,7 @@ function render() {
   for(const r of historical) {
     const p=event.players.find(x=>x.id===r.playerId), s=[...event.sessions,...event.archivedSessions].find(x=>x.id===r.sessionId);
     const evaluator=event.evaluators.find(x=>x.id===r.evaluatorId);
-    archive.append(el('p','#'+(p?.number || 'Unknown')+' · '+(s?.name || 'Previous session')+' · '+(evaluator?.name || 'Evaluator')+
+    archive.append(el('p',playerLabel(p)+' · '+(s?.name || 'Previous session')+' · '+(evaluator?.name || 'Evaluator')+
       ' · '+r.status+' · '+Object.entries(r.scores || {}).map(([k,v])=>(criteriaFor(p).find(([key])=>key===k)?.[1] || k)+': '+v).join(', ')+(r.notes?' · '+r.notes:'')));
   }
 }
@@ -108,13 +134,26 @@ async function open(key) {
   const [id,age]=key.split('|');
   loading=true;
   try {
-    current=key;event=null;mode='setup';section='sessions';
+    current=key;event=null;jerseyConfig=null;mode='setup';section='sessions';
     showScopes();
     if(!key){status('No academy tryouts match this view.','saved');render();return;}
     const adapter={rpc:async(name,args)=>{
       if(name==='kha_lab_workspace_get') {
         const {data,error}=await client.rpc('kha_academy_evaluation_scope_get',{p_id:id,p_age:age});
         if(error)return {error};
+        const jersey=await client.rpc('kha_academy_jersey_get',{p_id:id,p_age:age});
+        if(jersey.error)return {error:jersey.error};
+        jerseyConfig=jersey.data;
+        if(jerseyConfig.groups?.length) {
+          const assigned=new Set(jerseyConfig.assignments.map(a=>a.playerId));
+          const missing=data.source.players.filter(p=>p.active!==false && !assigned.has(p.id)).length;
+          const free=jerseyConfig.groups.reduce((n,g)=>n+g.capacity,0)-jerseyConfig.assignments.length;
+          if(missing && free>=missing) {
+            const result=await client.rpc('kha_academy_jersey_assign',{p_id:id,p_age:age,p_groups:jerseyConfig.groups});
+            if(!result.error)jerseyConfig=result.data;
+          }
+        }
+        data.source=applyJerseys(data.source,jerseyConfig);
         return {data:{revision:data.revision,payload:{version:1,events:[mergeLinked(data.source,data.legacy?splitLegacy(data.saved,data.playerIds):data.saved)]}}};
       }
       return client.rpc('kha_academy_evaluation_scope_save',{p_id:id,p_age:age,p_event:args.p_payload.events[0],p_revision:args.p_revision});
