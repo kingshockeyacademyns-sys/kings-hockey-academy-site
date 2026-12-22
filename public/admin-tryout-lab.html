@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="admin-nav.css?mobile-nav-1">
   <link rel="stylesheet" href="admin-dashboard.css?v=workspace-2">
   <link rel="stylesheet" href="admin-test-pages.css?v=2">
-  <link rel="stylesheet" href="admin-tryout-lab.css?v=19">
+  <link rel="stylesheet" href="admin-tryout-lab.css?v=20">
 </head>
 <body class="admin-page admin-overview-page">
   <header class="site-header"><div class="wrap brand-wrap"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/kha-logo.png" alt="Kings Hockey Academy"></span></a></div></header>
@@ -27,6 +27,9 @@
       <button type="button" data-sync-local hidden>Keep browser copy</button>
       <button type="button" data-sync-cloud hidden>Use account copy</button>
       <button type="button" data-sync-export>Download browser backup</button></div>
+    <div class="lab-toolbar"><label>Team filter<select data-overview-team><option value="">All teams</option><option value="Independent">Independent</option></select></label>
+    <label>Age filter<select data-overview-age><option value="">All ages</option></select></label></div>
+    <div data-independent-overview class="independent-overview" aria-label="Independent evaluation overview"></div>
     <div class="lab-toolbar"><label>Test tryout<select data-event></select></label><button type="button" data-new-event>New tryout +</button></div>
     <p data-notice role="status" class="test-status" hidden></p>
     <section class="lab-panel" data-empty hidden><h2>Start a test tryout</h2><p>Create a new tryout to begin.</p></section>
@@ -34,7 +37,7 @@
       <section class="lab-panel lab-summary"><div class="lab-heading"><div><p class="dashboard-kicker">Tryout setup</p><h2 data-title></h2><p data-summary></p></div><div class="lab-actions"><button type="button" data-edit-event>Edit</button><button type="button" data-delete-event>Delete test tryout</button></div></div><div class="lab-stats" data-stats></div></section>
       <nav class="lab-tabs" aria-label="Tryout workspace"><button type="button" data-mode="setup">Setup</button><button type="button" data-mode="evaluation">Attendance &amp; scoring</button><button type="button" data-mode="results">Results &amp; comparisons</button><button type="button" data-mode="selection">Team selection board</button></nav>
       <div data-setup>
-        <nav class="lab-tabs" aria-label="Tryout setup sections"><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="players">Players</button><button type="button" data-tab="evaluators">Evaluators</button><button type="button" data-tab="criteria">Scoring criteria</button></nav>
+        <nav class="lab-tabs" aria-label="Tryout setup sections"><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="players">Players</button><button type="button" data-tab="evaluators">Evaluators</button><button type="button" data-tab="criteria">Scoring criteria</button><button type="button" data-tab="jerseys">Jerseys &amp; handout</button></nav>
         <section class="lab-panel"><div class="lab-heading"><div><h2 data-section-title></h2><p data-help></p></div><button type="button" data-add></button></div><div data-items></div></section>
       </div>
       <section class="lab-panel" data-evaluation hidden><h2>Attendance &amp; scoring</h2><p>Practice scoring with test evaluators. Scores are saved to your private workspace.</p><div data-scoring></div></section>
@@ -53,7 +56,7 @@
     </form></dialog>
   </main>
   <script src="supabase-config.js"></script>
-  <script type="module" src="js/admin-tryout-lab.js?v=13"></script>
+  <script type="module" src="js/admin-tryout-lab.js?v=jerseys-1"></script>
   <script src="js/navigation.js?mobile-nav-1"></script><script src="js/site.js?v=account-nav-1"></script><script src="js/admin-navigation.js?v=academy-evaluations-1"></script>
 </body>
 </html>

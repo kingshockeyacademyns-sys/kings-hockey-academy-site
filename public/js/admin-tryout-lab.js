@@ -1,9 +1,13 @@
+import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
+import {independentJerseyConfig,decorateIndependentJerseys,assignIndependentJerseys} from './tryout-independent-jerseys.mjs?v=1';
+import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=2';
+import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
 import {pruneScoring} from './tryout-scoring-model.mjs?v=2';
-import {createScoring} from './tryout-scoring-ui.mjs?v=7';
-import {createResults} from './tryout-results-ui.mjs?v=2';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=2';
+import {createScoring} from './tryout-scoring-ui.mjs?v=8';
+import {createResults} from './tryout-results-ui.mjs?v=3';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
@@ -15,7 +19,7 @@ const makeId = () => crypto.randomUUID();
 const labels = {sessions:'Sessions', players:'Players', evaluators:'Evaluators'};
 const singular = {sessions:'session', players:'player', evaluators:'evaluator'};
 let store = blankStore(), key = '', selected = '', tab = 'sessions', editing = null, mode = 'setup', actor = '', labClient, workspaceSync, syncState='', criteriaDirty=false;
-const event = () => {const item=store.events.find(item => item.id === selected);return item && applyCriteria(item);};
+const event = () => {const item=store.events.find(item => item.id === selected);return item && decorateIndependentJerseys(applyCriteria(item));};
 const dialog = $('[data-dialog]'), form = $('[data-form]');
 const scoring = createScoring($('[data-scoring]'), event, (change, message) => {
   const next = copy();
@@ -83,6 +87,15 @@ function button(text, action) {
   return node;
 }
 function render() {
+  const overview=$('[data-independent-overview]');overview.replaceChildren();
+  const team=$('[data-overview-team]').value, age=$('[data-overview-age]').value;
+  const visible=store.events.filter(e=>(!team || (e.team || 'Independent')===team) && (!age || e.age===age));
+  if(!visible.length)overview.append(element('p','No matching independent evaluations.'));
+  for(const item of visible){
+    const card=button('',()=>{if(item.id!==selected && canLeave()){selected=item.id;mode='setup';tab='sessions';notice('');render();}});
+    card.setAttribute('aria-current',String(item.id===selected));
+    card.append(element('strong',item.name),element('small',(item.team?academyTeamName(item.team)+' · ':'')+item.age+' · '+item.players.length+' players'));overview.append(card);
+  }
   const select = $('[data-event]');
   select.replaceChildren();
   if (!store.events.length) select.append(new Option('No test tryouts', ''));
@@ -100,11 +113,45 @@ function render() {
   $('[data-results]').hidden = mode !== 'results';
   $('[data-selection]').hidden = mode !== 'selection';
   for (const node of document.querySelectorAll('[data-mode]')) node.setAttribute('aria-current', String(node.dataset.mode === mode));
-  if (mode === 'evaluation') scoring.render();
+  if (mode === 'evaluation') {
+    if(item.players.some(p=>p.active!==false && !p.jerseyNumber)) {
+      const root=$('[data-scoring]');root.replaceChildren(element('p','Assign jerseys to all players before entering scores.'),
+        button('Open jersey setup',()=>{mode='setup';tab='jerseys';render();}));
+    } else scoring.render();
+  }
   if (mode === 'results') results.render();
   if (mode === 'selection') selection.render();
   for (const node of document.querySelectorAll('[data-tab]')) {
     node.setAttribute('aria-current', String(node.dataset.tab === tab));
+  }
+  if(tab==='jerseys') {
+    $('[data-section-title]').textContent='Jerseys & player handout';
+    $('[data-help]').textContent='Private jersey groups for this independent tryout.';
+    $('[data-add]').hidden=true;
+    renderJerseys($('[data-items]'),{event:item,config:independentJerseyConfig(item),
+      save:async groups=>{
+        if(syncState!=='saved')return 'Wait for the workspace to finish saving.';
+        try {
+          const next=copy(), target=next.events.find(e=>e.id===selected);
+          assignIndependentJerseys(target,groups);
+          return save(next,'Jersey assignments saved.')?'':'Could not save jersey assignments.';
+        } catch(err){return err.message;}
+      },
+      handout:async()=>{
+        if(syncState!=='saved')return 'Wait for the workspace to finish saving.';
+        const rows=item.players.filter(p=>p.active!==false && p.jerseyNumber);
+        if(!rows.length)return 'Assign jersey numbers before printing.';
+        const {data,error}=await labClient.rpc('kha_lab_jersey_handout',{p_event:item.id,p_players:rows.map(p=>p.id)});
+        if(error)return 'Player names could not be retrieved. Import the player CSV first.';
+        const names=new Map(data.map(r=>[r.id,r.name]));
+        if(rows.some(p=>!names.has(p.id)))return 'Some player names are unavailable. Import those players from a CSV to print the handout.';
+        const groups=item.jerseyGroups;
+        const handout=(item.jerseyAssignments || []).filter(a=>names.has(a.playerId))
+          .sort((a,b)=>a.group-b.group || a.number-b.number)
+          .map(a=>({color:groups[a.group-1].color,number:a.number,name:names.get(a.playerId)}));
+        printJerseyHandout(item.name+' · '+item.age,handout);return '';
+      }});
+    return;
   }
   if(tab==='criteria') {
     $('[data-section-title]').textContent='Scoring criteria';
@@ -132,7 +179,7 @@ function render() {
   for (const row of items) {
     const line = element('article', undefined, 'lab-item');
     const info = element('div');
-    info.append(element('strong', tab === 'players' ? '#'+row.number : row.name));
+    info.append(element('strong', tab === 'players' ? playerLabel(row) : row.name));
     const details = tab === 'sessions'
       ? [row.date, row.start+'–'+row.end, row.activity, row.location, (row.evaluatorIds || []).length+' evaluators']
       : tab === 'players' ? [row.position, row.group && 'Group '+row.group] : [row.role];
@@ -185,6 +232,8 @@ function openForm(kind, row = null) {
   if (kind === 'event') {
     field('name','Tryout name',value.name);
     field('season','Season',value.season);
+    const team=field('team','Team (optional)',value.team || 'Independent','text',['Independent',...Object.keys(academyTeams)]);
+    for(const option of team.options)if(academyTeams[option.value])option.textContent=academyTeams[option.value];
     field('age','Age group',value.age || 'U13','text',ages);
     field('level','Level',value.level,'text',null,false);
     const capacity = field('capacity','Roster target',value.capacity || 18,'number');
@@ -219,7 +268,7 @@ form.addEventListener('submit', e => {
   const {kind,id} = editing;
   const data = new FormData(form);
   const values = Object.fromEntries([...data].filter(([name]) => name !== 'evaluatorIds').map(([name,v]) => [name,String(v).trim()]));
-  if (kind === 'event') values.capacity = Number(values.capacity);
+  if (kind === 'event') { values.capacity = Number(values.capacity); if(values.team==='Independent')values.team=''; }
   if (kind === 'sessions') values.evaluatorIds = data.getAll('evaluatorIds');
   const error = validate(kind, values, event(), id);
   if (error) { $('[data-form-error]').textContent = error; $('[data-form-error]').hidden = false; return; }
@@ -366,11 +415,19 @@ importForm.addEventListener('submit', async e => {
     target.hasPrivateImport = true;
     const existing = new Set(target.players.map(p=>p.id));
     for (const row of data) if (!existing.has(row.id)) target.players.push({id:row.id,number:row.number,position:row.position,privateImport:true});
-    if (!save(next,'Players imported with private automatic numbers.')) throw new Error('Browser save failed. Retry this same import after checking storage.');
+    if(target.jerseyGroups) {
+      try { assignIndependentJerseys(target,target.jerseyGroups); }
+      catch { /* Existing assignments remain; add capacity in jersey setup. */ }
+    }
+    if (!save(next,'Players imported. Check jersey setup for assignments.')) throw new Error('Browser save failed. Retry this same import after checking storage.');
     importDialog.close();
   } catch (err) { errorBox.textContent = err.message; errorBox.hidden = false; }
   finally { importBusy = false; $('[data-import-file]').disabled = false; $('[data-import-submit]').disabled = !importPlayers; }
 });
+
+for(const [slug,name] of Object.entries(academyTeams))$('[data-overview-team]').append(new Option(name,slug));
+for(const age of ages)$('[data-overview-age]').append(new Option(age,age));
+for(const selector of ['[data-overview-team]','[data-overview-age]'])$(selector).addEventListener('change',()=>render());
 
 async function initialize() {
   const client = labClient = createClient(window.KHA_SUPABASE_URL, window.KHA_SUPABASE_PUBLISHABLE_KEY);

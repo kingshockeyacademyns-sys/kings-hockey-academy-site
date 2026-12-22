@@ -199,3 +199,14 @@
   }
   .jersey-group-row .jersey-row-action { justify-content:flex-end; }
 }
+
+.independent-overview {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));
+  gap:10px;
+  margin:12px 0 20px;
+}
+.independent-overview button { text-align:left; }
+.independent-overview button[aria-current="true"] { border-color:#9a711e !important; box-shadow:inset 3px 0 #a77920; }
+.independent-overview strong,.independent-overview small { display:block; }
+.independent-overview small { margin-top:4px; }
