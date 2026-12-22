@@ -2,6 +2,7 @@ import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,selectedPositionCount,GOALIE_SLOTS,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=3';
 import {calculateResults} from './tryout-results-model.mjs?v=3';
 import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=2';
+import {printSelectionReport} from './tryout-selection-report.mjs?v=1';
 
 export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
   let editing=null, dirty=false, search='', position='All', eventId='', activeStatus='', limit=25, autoSettings={alternates:3,margin:0.2};
@@ -27,7 +28,7 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       selectedPositionCount(event,t.id,false)>Math.max(0,t.capacity-GOALIE_SLOTS));
     if(overLimit.length)root.append(el('p','Review existing roster limits: '+overLimit.map(t=>t.name).join(', ')+'. Existing decisions have been kept.','lab-warning'));
     const actions=el('div',undefined,'lab-actions');
-    actions.append(btn('Print selection report',()=>{if(canLeave()){render();printReport(event);}}));
+    actions.append(btn('Print selection report',()=>{if(canLeave()){render();printSelectionReport(event,{live});}}));
     root.append(actions);
     const teamSettings=el('details',undefined,'lab-board-settings');
     teamSettings.append(el('summary','Teams & roster settings · '+board.teams.length),
@@ -205,29 +206,6 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
     const submit=el('button','Save draft');submit.type='submit';
     actions.prepend(submit);actions.append(btn('Cancel',()=>{if(canLeave())render();}));
     form.append(error,actions);
-  }
-  function printReport(event){
-    document.querySelector('.lab-print-report')?.remove();
-    const report=el('section',undefined,'lab-print-report'), board=selectionFor(event);
-    report.append(el('h1','Kings Hockey Academy · Test selection report'),el('h2',event.name),
-      el('p',event.age+' · '+event.season+' · Printed '+new Date().toLocaleDateString()));
-    for(const status of ['Selected','Alternate','Under review','Next evaluation','Released','Unassigned']){
-      const players=event.players.filter(p=>p.active!==false && (decisionFor(event,p.id)?.status || 'Unassigned')===status);
-      if(!players.length)continue;
-      report.append(el('h2',status));
-      for(const p of players){
-        const d=decisionFor(event,p.id), team=board.teams.find(t=>t.id===d?.teamId);
-        const result=calculateResults(event).find(r=>r.player.id===p.id);
-        report.append(el('p',playerLabel(p)+' · '+p.position+(result?.rank?' · Rank '+result.rank:'')+
-          (result?.average!=null?' · '+result.average.toFixed(2):'')+(team?' · '+team.name:'')+(d?' · '+(d.approved?'Approved':'Draft'):''),
-          'lab-print-player'));
-        if(d)report.append(el('p',d.reason+' · '+d.actor));
-      }
-    }
-    report.append(el('p','Private test report · Internal review only'));
-    document.body.append(report);
-    window.addEventListener('afterprint',()=>report.remove(),{once:true});
-    window.print();
   }
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   return {render,canLeave,isDirty:()=>dirty};

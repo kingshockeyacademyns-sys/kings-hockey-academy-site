@@ -240,3 +240,23 @@
   .lab .lab-selection-board .lab-score-controls { grid-template-columns:1fr 1fr; }
   .lab .lab-selection-table th, .lab .lab-selection-table td { padding:5px; }
 }
+
+@media print {
+  @page labSelection { size:letter portrait; margin:12mm; }
+  body:has(> .lab-selection-report) { margin:0; padding:0; }
+  body > .lab-selection-report { page:labSelection; padding:0; font:10pt Arial,sans-serif; }
+  .lab-selection-sheet { position:relative; box-sizing:border-box; min-height:245mm; padding:0 0 24mm; break-after:page; }
+  .lab-selection-sheet:last-child { break-after:auto; }
+  .lab-selection-sheet .lab-print-header { margin:0 0 3mm; }
+  .lab-selection-sheet .lab-print-header p { margin:1mm 0; }
+  .lab-selection-sheet .lab-selection-meta { font-size:9pt; color:#444; margin:2mm 0 4mm; }
+  .lab-selection-sheet h2 { font-size:14pt; color:#65490e; margin:3mm 0 2mm; }
+  .lab-selection-print-table { width:100%; border-collapse:collapse; font-size:9pt; table-layout:auto; }
+  .lab-selection-print-table th, .lab-selection-print-table td { text-align:left; padding:2mm 1.5mm; border-bottom:.5pt solid #aaa; }
+  .lab-selection-print-table thead th { border-top:1pt solid #a8791e; border-bottom:1pt solid #a8791e; font-size:8pt; }
+  .lab-selection-print-table tbody th { font-weight:700; }
+  .lab-selection-print-table tr, .lab-selection-print-note { break-inside:avoid; }
+  .lab-selection-sheet .lab-print-footer { position:absolute; bottom:0; left:0; right:0; margin:0; }
+  .lab-selection-print-note { padding:2mm 0; border-bottom:.5pt solid #aaa; }
+  .lab-selection-print-note p { margin:1mm 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+}
