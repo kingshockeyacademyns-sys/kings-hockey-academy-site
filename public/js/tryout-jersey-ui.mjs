@@ -1,6 +1,6 @@
 import {suggestGroups} from './tryout-jersey-model.mjs?v=1';
 
-export function renderJerseys(root,{event,config,save,handout}) {
+export function renderJerseys(root,{event,config,save,handout,balance}) {
   const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
   const btn=(text,fn)=>{const n=el('button',text);n.type='button';n.onclick=fn;return n;};
   root.replaceChildren();
@@ -22,7 +22,8 @@ export function renderJerseys(root,{event,config,save,handout}) {
       cap.type='number';cap.min='1';cap.max='99';cap.value=g.capacity;
       cap.oninput=()=>g.capacity=Number(cap.value);capLabel.append(cap);
       const n=assigned.filter(a=>a.group===i+1).length;
-      const count=el('span',n+' assigned');count.className='jersey-assigned';
+      const goalieCount=assigned.filter(a=>a.group===i+1 && event.players.some(p=>p.id===a.playerId && p.active!==false && p.position==='Goalie')).length;
+      const count=el('span',n+' assigned · '+goalieCount+' goalies');count.className='jersey-assigned';
       const action=el('div');action.className='jersey-row-action';
       if(i===groups.length-1 && !n)action.append(btn('Remove group',()=>{groups.pop();draw();}));
       row.append(colorLabel,capLabel,count,action);
@@ -47,6 +48,11 @@ export function renderJerseys(root,{event,config,save,handout}) {
     message.textContent='Preparing private handout…';
     const result=await handout();
     message.textContent=result || '';
+  }));
+  if(balance)actions.append(btn('Balance goalies',async()=>{
+    if(!confirm('Balance goalies across saved groups? Some jersey assignments may change. Scores stay linked to players. Reprint handouts and update any jerseys already issued.'))return;
+    message.textContent='Balancing goalies…';
+    const result=await balance();message.textContent=result || '';
   }));
   root.append(actions,message);
 }

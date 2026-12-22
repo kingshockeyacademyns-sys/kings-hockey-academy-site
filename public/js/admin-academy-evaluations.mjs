@@ -1,5 +1,5 @@
 import {applyJerseys,playerLabel} from './tryout-jersey-model.mjs?v=1';
-import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=2';
+import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=3';
 import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {mergeLinked,applyCriteria} from './tryout-linked-model.mjs';
@@ -86,6 +86,15 @@ function render() {
       const value=await sync.open();
       if(value?.events?.[0])event=value.events[0];
       render();$('[data-notice]').textContent='Jersey assignments saved.';return '';
+    },
+    balance:async()=>{
+      if(state!=='saved' || !canLeave())return 'Wait for the current save to finish.';
+      const [id,age]=current.split('|');
+      const {data,error}=await client.rpc('kha_academy_jersey_balance_goalies',{p_id:id,p_age:age});
+      if(error)return error.message;
+      const value=await sync.open();if(value?.events?.[0])event=value.events[0];
+      render();$('[data-notice]').textContent='Goalies balanced. '+data.moved+' jersey assignment(s) changed.';
+      return '';
     },
     handout:async()=>{
       if(state!=='saved')return 'Wait for the current save to finish.';

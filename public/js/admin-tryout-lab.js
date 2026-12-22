@@ -1,6 +1,6 @@
 import {academyTeams,academyTeamName} from './academy-teams.mjs?v=1';
-import {independentJerseyConfig,decorateIndependentJerseys,assignIndependentJerseys} from './tryout-independent-jerseys.mjs?v=1';
-import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=2';
+import {independentJerseyConfig,decorateIndependentJerseys,assignIndependentJerseys,balanceIndependentGoalies} from './tryout-independent-jerseys.mjs?v=2';
+import {renderJerseys,printJerseyHandout} from './tryout-jersey-ui.mjs?v=3';
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouchedExample } from './tryout-lab-model.mjs?v=2';
@@ -135,6 +135,14 @@ function render() {
           const next=copy(), target=next.events.find(e=>e.id===selected);
           assignIndependentJerseys(target,groups);
           return save(next,'Jersey assignments saved.')?'':'Could not save jersey assignments.';
+        } catch(err){return err.message;}
+      },
+      balance:async()=>{
+        if(syncState!=='saved' || !canLeave())return 'Wait for the current save to finish.';
+        try {
+          const next=copy(), target=next.events.find(e=>e.id===selected);
+          const moved=balanceIndependentGoalies(target);
+          return save(next,'Goalies balanced. '+moved+' jersey assignment(s) changed.')?'':'Could not save assignments.';
         } catch(err){return err.message;}
       },
       handout:async()=>{

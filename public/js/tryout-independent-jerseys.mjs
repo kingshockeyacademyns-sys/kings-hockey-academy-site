@@ -36,11 +36,14 @@ export function assignIndependentJerseys(event,groups) {
       throw new Error('Groups with assigned jerseys must keep their colour and assigned numbers.');
   }
   const assigned=new Set(assignments.map(a=>a.playerId));
-  const missing=shuffle(event.players.filter(p=>p.active!==false && !assigned.has(p.id)));
+  const pending=event.players.filter(p=>p.active!==false && !assigned.has(p.id));
+  const missing=[...shuffle(pending.filter(p=>p.position==='Goalie')),...shuffle(pending.filter(p=>p.position!=='Goalie'))];
+  const goalies=new Set(event.players.filter(p=>p.active!==false && p.position==='Goalie').map(p=>p.id));
   for(const p of missing) {
     const available=groups.map((g,i)=>({group:i+1,capacity:g.capacity,
       used:assignments.filter(a=>a.group===i+1)})).filter(g=>g.used.length<g.capacity)
-      .sort((a,b)=>a.used.length-b.used.length || a.group-b.group);
+          .sort((a,b)=>(p.position==='Goalie' ? a.used.filter(x=>goalies.has(x.playerId)).length-b.used.filter(x=>goalies.has(x.playerId)).length : 0) ||
+        a.used.length-b.used.length || a.group-b.group);
     if(!available.length)throw new Error('Add jersey capacity for all active players.');
     const g=available[0], used=new Set(g.used.map(a=>a.number));
     const numbers=Array.from({length:g.capacity},(_,i)=>i+1).filter(n=>!used.has(n));
@@ -49,4 +52,33 @@ export function assignIndependentJerseys(event,groups) {
   event.jerseyGroups=groups.map(g=>({color:g.color.trim(),capacity:g.capacity}));
   event.jerseyAssignments=assignments;
   return decorateIndependentJerseys(event);
+}
+
+export function balanceIndependentGoalies(event) {
+  if(!event.jerseyGroups?.length)throw new Error('Assign jerseys first.');
+  const assignments=structuredClone(event.jerseyAssignments || []);
+  const players=new Map(event.players.filter(p=>p.active!==false).map(p=>[p.id,p]));
+  const isGoalie=a=>players.get(a.playerId)?.position==='Goalie';
+  const groups=event.jerseyGroups;
+  let moved=0;
+  for(;;) {
+    const counts=groups.map((g,i)=>({group:i+1,count:assignments.filter(a=>a.group===i+1 && isGoalie(a)).length}));
+    const high=[...counts].sort((a,b)=>b.count-a.count || a.group-b.group)[0];
+    const low=[...counts].sort((a,b)=>a.count-b.count || a.group-b.group)[0];
+    if(high.count-low.count<=1)break;
+    const goalie=shuffle(assignments.filter(a=>a.group===high.group && isGoalie(a)))[0];
+    const used=assignments.filter(a=>a.group===low.group);
+    const free=Array.from({length:groups[low.group-1].capacity},(_,i)=>i+1).filter(n=>!used.some(a=>a.number===n));
+    const oldNumber=goalie.number;
+    if(free.length) {goalie.group=low.group;goalie.number=free[randomBelow(free.length)];}
+    else {
+      const skater=shuffle(used.filter(a=>players.has(a.playerId) && !isGoalie(a)))[0];
+      if(!skater)throw new Error('Group capacities prevent an even goalie distribution.');
+      goalie.group=low.group;goalie.number=skater.number;skater.group=high.group;skater.number=oldNumber;
+    }
+    moved++;
+  }
+  event.jerseyAssignments=assignments;
+  decorateIndependentJerseys(event);
+  return moved;
 }
