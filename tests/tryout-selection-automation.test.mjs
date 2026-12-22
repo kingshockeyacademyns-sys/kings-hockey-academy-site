@@ -20,8 +20,8 @@ function fixture() {
 test('suggests separate goalie and skater selections within capacity, alternates and releases',()=>{
   const e=fixture(), suggestions=selectionSuggestions(e,{alternates:1,margin:0});
   assert.equal(suggestions.filter(s=>s.status==='Selected').length,7);
-  assert.equal(suggestions.filter(s=>s.status==='Alternate').length,2);
-  assert.equal(suggestions.filter(s=>s.status==='Released').length,3);
+  assert.equal(suggestions.filter(s=>s.status==='Alternate').length,1);
+  assert.equal(suggestions.filter(s=>s.status==='Released').length,4);
   assert.equal(applySuggestions(e,{alternates:1,margin:0},'Admin'),12);
   assert.equal(selectedCount(e,'a'),4);assert.equal(selectedCount(e,'b'),3);
   assert.ok(e.selection.decisions.every(d=>!d.approved));

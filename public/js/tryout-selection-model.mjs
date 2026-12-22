@@ -1,5 +1,6 @@
 export const statuses = ['Under review','Next evaluation','Alternate','Selected','Released'];
 export const finalStatuses = ['Alternate','Selected','Released'];
+export const GOALIE_SLOTS = 2;
 export const selectionFor = event => event.selection || {teams:[],decisions:[],history:[]};
 export function ensureSelection(event) {
   if (!event.selection) event.selection={teams:[],decisions:[],history:[]};
@@ -8,9 +9,11 @@ export function ensureSelection(event) {
 export const decisionFor = (event,playerId) => selectionFor(event).decisions.find(d=>d.playerId===playerId);
 export const selectedCount = (event,teamId,exceptPlayer='') => selectionFor(event).decisions.filter(d=>d.status==='Selected' && d.teamId===teamId &&
   d.playerId!==exceptPlayer && event.players.some(p=>p.id===d.playerId && p.active!==false)).length;
+export const selectedPositionCount = (event,teamId,goalie,exceptPlayer='') => selectionFor(event).decisions.filter(d=>
+  d.status==='Selected' && d.teamId===teamId && d.playerId!==exceptPlayer &&
+  event.players.some(p=>p.id===d.playerId && p.active!==false && (p.position==='Goalie')===goalie)).length;
 export function validateTeam(event,team) {
-  if(!team.name?.trim() || !Number.isInteger(team.capacity) || team.capacity<1 || team.capacity>100) return 'Enter a team name and a capacity from 1 to 100.';
-  if(team.goalieSlots!=null && (!Number.isInteger(team.goalieSlots) || team.goalieSlots<0 || team.goalieSlots>team.capacity)) return 'Goalie slots must be between zero and the roster capacity.';
+  if(!team.name?.trim() || !Number.isInteger(team.capacity) || team.capacity<GOALIE_SLOTS || team.capacity>100) return 'Enter a team name and a capacity from 2 to 100.';
   if(selectionFor(event).teams.some(t=>t.id!==team.id && t.name.toLowerCase()===team.name.trim().toLowerCase())) return 'A test team already uses that name.';
   if(team.id && selectedCount(event,team.id)>team.capacity) return 'Capacity is below the current selected player count.';
   return '';
@@ -24,6 +27,12 @@ export function validateDecision(event,decision,approve=false) {
   if(decision.status==='Selected' && !team) return 'Choose a test team for a selected player.';
   if(!['Selected','Alternate'].includes(decision.status) && decision.teamId) return 'Only selected or alternate players can be assigned to a team.';
   if(decision.status==='Selected' && selectedCount(event,team.id,decision.playerId)>=team.capacity) return 'This test team is at capacity.';
+  if(decision.status==='Selected') {
+    const goalie=event.players.find(p=>p.id===decision.playerId).position==='Goalie';
+    const limit=goalie?GOALIE_SLOTS:Math.max(0,team.capacity-GOALIE_SLOTS);
+    if(selectedPositionCount(event,team.id,goalie,decision.playerId)>=limit)
+      return goalie?'This team already has two selected goalies.':'The remaining roster slots are reserved for goalies.';
+  }
   return '';
 }
 export function recordDecision(event,decision,actor,approve=false,at=new Date().toISOString()) {

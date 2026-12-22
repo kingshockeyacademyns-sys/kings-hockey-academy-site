@@ -1,7 +1,7 @@
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
-import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=2';
+import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,selectedPositionCount,GOALIE_SLOTS,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=3';
 import {calculateResults} from './tryout-results-model.mjs?v=3';
-import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=1';
+import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=2';
 
 export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
   let editing=null, dirty=false, search='', position='All', eventId='', activeStatus='', limit=25, autoSettings={alternates:3,margin:0.2};
@@ -23,6 +23,9 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
     const event=getEvent();if(!event)return;
     if(eventId!==event.id){eventId=event.id;editing=null;dirty=false;search='';position='All';activeStatus='';limit=25;autoSettings={alternates:3,margin:0.2};}
     const board=selectionFor(event);
+    const overLimit=board.teams.filter(t=>selectedPositionCount(event,t.id,true)>GOALIE_SLOTS ||
+      selectedPositionCount(event,t.id,false)>Math.max(0,t.capacity-GOALIE_SLOTS));
+    if(overLimit.length)root.append(el('p','Review existing roster limits: '+overLimit.map(t=>t.name).join(', ')+'. Existing decisions have been kept.','lab-warning'));
     const actions=el('div',undefined,'lab-actions');
     actions.append(btn('Print selection report',()=>{if(canLeave()){render();printReport(event);}}));
     root.append(actions);
@@ -33,7 +36,8 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
     if(!board.teams.length)teams.append(el('p','Add a test team to assign selected players.'));
     for(const [teamIndex,team] of board.teams.entries()){
       const card=el('div',undefined,'lab-team-card');
-      card.append(el('strong',team.name),el('p',selectedCount(event,team.id)+' / '+team.capacity+' selected'),
+      const goalies=selectedPositionCount(event,team.id,true), skaters=selectedPositionCount(event,team.id,false);
+      card.append(el('strong',team.name),el('p',selectedCount(event,team.id)+' / '+team.capacity+' selected · '+goalies+' / '+GOALIE_SLOTS+' goalies'),
         btn('Edit team',()=>openEditor('team',team.id)),
         btn('Remove team',()=>{
           if(!canLeave())return;
@@ -41,6 +45,8 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
           if(!confirm('Remove this test team?')){render();return;}
           update(e=>{e.selection.teams=e.selection.teams.filter(t=>t.id!==team.id);},'Test team removed.');
         }));
+      if(goalies>GOALIE_SLOTS || skaters>Math.max(0,team.capacity-GOALIE_SLOTS))
+        card.append(el('p','Existing selections exceed the position limits. Review this roster.','lab-warning'));
       if(teamIndex>0)card.append(btn('Move up in priority',()=>{
         if(!canLeave())return;
         update(e=>{const list=e.selection.teams;const i=list.findIndex(t=>t.id===team.id);if(i>0)[list[i-1],list[i]]=[list[i],list[i-1]];},'Team priority saved.');
@@ -156,11 +162,11 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       const team=board.teams.find(t=>t.id===editing.id);
       form.append(el('h3',team?'Edit test team':'Add test team'));
       const name=el('input');name.required=true;name.maxLength=80;name.value=team?.name || '';label('Team name',name);
-      const capacity=el('input');capacity.type='number';capacity.min=1;capacity.max=100;capacity.required=true;capacity.value=team?.capacity || event.capacity;label('Roster capacity',capacity);
-      const goalieSlots=el('input');goalieSlots.type='number';goalieSlots.min=0;goalieSlots.max=100;goalieSlots.required=true;goalieSlots.value=team?.goalieSlots ?? Math.min(2,Number(capacity.value));label('Reserved goalie slots',goalieSlots);
+      const capacity=el('input');capacity.type='number';capacity.min=GOALIE_SLOTS;capacity.max=100;capacity.required=true;capacity.value=team?.capacity || event.capacity;label('Roster capacity',capacity);
+      form.append(el('p','Every team reserves two roster spots for goalies.'));
       form.addEventListener('submit',e=>{
         e.preventDefault();
-        const value={id:team?.id || crypto.randomUUID(),name:name.value.trim(),capacity:Number(capacity.value),goalieSlots:Number(goalieSlots.value)};
+        const value={id:team?.id || crypto.randomUUID(),name:name.value.trim(),capacity:Number(capacity.value),goalieSlots:GOALIE_SLOTS};
         const issue=validateTeam(event,value);if(issue){error.textContent=issue;return;}
         finish(target=>{
           const selection=target.selection ||= {teams:[],decisions:[],history:[]};

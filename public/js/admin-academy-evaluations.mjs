@@ -8,7 +8,7 @@ import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
 import {createScoring} from './tryout-scoring-ui.mjs?v=9';
 import {createResults} from './tryout-results-ui.mjs?v=4';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=6';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=7';
 
 const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};

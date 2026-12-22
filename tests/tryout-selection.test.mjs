@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ensureSelection,validateTeam,validateDecision,recordDecision,selectedCount,pruneSelection} from '../public/js/tryout-selection-model.mjs';
 function fixture(){
   const event={players:[{id:'p'},{id:'q'}]};
-  ensureSelection(event).teams.push({id:'t',name:'Kings A',capacity:1});
+  ensureSelection(event).teams.push({id:'t',name:'Kings A',capacity:3});
   return event;
 }
 test('selection requires a team, reason and available capacity',()=>{
@@ -29,4 +29,19 @@ test('approval and revisions are recorded separately and editing resets approval
   pruneSelection(event,'players','p');
   assert.equal(event.selection.decisions.length,0);
   assert.equal(event.selection.history.length,0);
+});
+
+test('each team reserves two goalie places and rejects a third goalie',()=>{
+  const event={players:[...['g1','g2','g3'].map(id=>({id,position:'Goalie'})),
+    ...['s1','s2'].map(id=>({id,position:'Forward'}))]};
+  ensureSelection(event).teams.push({id:'t',name:'Team',capacity:3,goalieSlots:5});
+  const select=id=>recordDecision(event,{playerId:id,status:'Selected',teamId:'t',reason:'Reviewed'},'Admin');
+  assert.equal(select('s1'),'');
+  assert.match(select('s2'),/reserved for goalies/);
+  assert.equal(select('g1'),'');
+  assert.equal(select('g2'),'');
+  assert.match(select('g3'),/capacity|two selected goalies/);
+  event.selection.teams[0].capacity=5;
+  assert.match(select('g3'),/two selected goalies/);
+  assert.equal(validateDecision(event,{playerId:'g1',status:'Selected',teamId:'t',reason:'Review'},true),'');
 });

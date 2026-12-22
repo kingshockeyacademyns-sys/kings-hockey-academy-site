@@ -1,5 +1,5 @@
 import {calculateResults} from './tryout-results-model.mjs?v=3';
-import {selectionFor,decisionFor,recordDecision} from './tryout-selection-model.mjs?v=2';
+import {selectionFor,decisionFor,recordDecision,GOALIE_SLOTS} from './tryout-selection-model.mjs?v=3';
 
 export function selectionSuggestions(event,{alternates=3,margin=0.2}={}) {
   if(!Number.isInteger(alternates) || alternates<0 || alternates>20 || !Number.isFinite(margin) || margin<0 || margin>10)
@@ -9,7 +9,7 @@ export function selectionSuggestions(event,{alternates=3,margin=0.2}={}) {
   const results=calculateResults(event), suggestions=[];
   for(const category of ['Skaters','Goalies']) {
     const slots=board.teams.flatMap(team=>{
-      const goalies=team.goalieSlots ?? Math.min(2,team.capacity);
+      const goalies=GOALIE_SLOTS;
       const quota=category==='Goalies'?goalies:team.capacity-goalies;
       const occupied=board.decisions.filter(d=>d.status==='Selected' && d.teamId===team.id &&
         event.players.some(p=>p.id===d.playerId && p.active!==false && (p.position==='Goalie')===(category==='Goalies'))).length;
