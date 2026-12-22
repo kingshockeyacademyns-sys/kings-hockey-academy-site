@@ -10,6 +10,7 @@ export const selectedCount = (event,teamId,exceptPlayer='') => selectionFor(even
   d.playerId!==exceptPlayer && event.players.some(p=>p.id===d.playerId && p.active!==false)).length;
 export function validateTeam(event,team) {
   if(!team.name?.trim() || !Number.isInteger(team.capacity) || team.capacity<1 || team.capacity>100) return 'Enter a team name and a capacity from 1 to 100.';
+  if(team.goalieSlots!=null && (!Number.isInteger(team.goalieSlots) || team.goalieSlots<0 || team.goalieSlots>team.capacity)) return 'Goalie slots must be between zero and the roster capacity.';
   if(selectionFor(event).teams.some(t=>t.id!==team.id && t.name.toLowerCase()===team.name.trim().toLowerCase())) return 'A test team already uses that name.';
   if(team.id && selectedCount(event,team.id)>team.capacity) return 'Capacity is below the current selected player count.';
   return '';

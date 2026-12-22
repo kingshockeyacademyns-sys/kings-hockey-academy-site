@@ -1,9 +1,10 @@
 import {playerLabel} from './tryout-jersey-model.mjs?v=1';
-import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs';
-import {calculateResults} from './tryout-results-model.mjs?v=2';
+import {statuses,finalStatuses,selectionFor,decisionFor,selectedCount,validateTeam,validateDecision,recordDecision} from './tryout-selection-model.mjs?v=2';
+import {calculateResults} from './tryout-results-model.mjs?v=3';
+import {selectionSuggestions,applySuggestions} from './tryout-selection-automation.mjs?v=1';
 
 export function createSelectionBoard(root,getEvent,update,getActor,{live=false}={}) {
-  let editing=null, dirty=false, search='', position='All', eventId='';
+  let editing=null, dirty=false, search='', position='All', eventId='', autoSettings={alternates:3,margin:0.2};
   const liveText=text=>live && typeof text==='string' ? text.replace(/Test team/g,'Team').replace(/test team/g,'team').replace(/test decision/g,'decision').replace(/Test decision/g,'Decision').replace(/Test selection report/g,'Selection report').replace(/Private test report/g,'Confidential report') : text;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=liveText(text);if(cls)n.className=cls;return n;};
   const btn=(text,action)=>{const n=el('button',text);n.type='button';n.addEventListener('click',action);return n;};
@@ -19,14 +20,14 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
   function render(){
     root.replaceChildren();
     const event=getEvent();if(!event)return;
-    if(eventId!==event.id){eventId=event.id;editing=null;dirty=false;search='';position='All';}
+    if(eventId!==event.id){eventId=event.id;editing=null;dirty=false;search='';position='All';autoSettings={alternates:3,margin:0.2};}
     const board=selectionFor(event);
     const actions=el('div',undefined,'lab-actions');
     actions.append(btn('Add test team +',()=>openEditor('team',null)),btn('Print selection report',()=>{if(canLeave()){render();printReport(event);}}));
     root.append(actions);
     const teams=el('div',undefined,'lab-team-list');
     if(!board.teams.length)teams.append(el('p','Add a test team to assign selected players.'));
-    for(const team of board.teams){
+    for(const [teamIndex,team] of board.teams.entries()){
       const card=el('div',undefined,'lab-team-card');
       card.append(el('strong',team.name),el('p',selectedCount(event,team.id)+' / '+team.capacity+' selected'),
         btn('Edit team',()=>openEditor('team',team.id)),
@@ -36,9 +37,46 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
           if(!confirm('Remove this test team?')){render();return;}
           update(e=>{e.selection.teams=e.selection.teams.filter(t=>t.id!==team.id);},'Test team removed.');
         }));
+      if(teamIndex>0)card.append(btn('Move up in priority',()=>{
+        if(!canLeave())return;
+        update(e=>{const list=e.selection.teams;const i=list.findIndex(t=>t.id===team.id);if(i>0)[list[i-1],list[i]]=[list[i],list[i-1]];},'Team priority saved.');
+      }));
       teams.append(card);
     }
     root.append(teams);
+    const auto=el('section',undefined,'lab-assignment');
+    auto.append(el('h3','Automatic selection suggestions'),el('p','Rank completed evaluations separately for skaters and goalies. Teams are filled in priority order. Existing decisions stay unchanged.'));
+    const controlsAuto=el('div',undefined,'lab-score-controls');
+    const field=(label,value,min,max,step)=>{const wrap=el('label',label),input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=value;wrap.append(input);controlsAuto.append(wrap);return input;};
+    const alternates=field('Alternates per category',autoSettings.alternates,0,20,1);
+    const margin=field('Close-score review threshold (out of 10)',autoSettings.margin,0,10,0.1);
+    const preview=el('div'), errorAuto=el('p');errorAuto.setAttribute('role','status');
+    const readSettings=()=>{
+      if(!alternates.value || !margin.value || !alternates.checkValidity() || !margin.checkValidity())throw new Error('Enter valid automation settings.');
+      return {alternates:Number(alternates.value),margin:Number(margin.value)};
+    };
+    for(const input of [alternates,margin])input.addEventListener('input',()=>{preview.replaceChildren();errorAuto.textContent='';});
+    const autoActions=el('div',undefined,'lab-actions');
+    autoActions.append(btn('Preview suggestions',()=>{
+      try {
+        const settings=readSettings(), suggestions=selectionSuggestions(event,settings);
+        autoSettings=settings;preview.replaceChildren();errorAuto.textContent='';
+        if(!suggestions.length){errorAuto.textContent='No players without existing decisions.';return;}
+        const counts=new Map();
+        for(const s of suggestions){const label=s.status+(s.teamId?' · '+board.teams.find(t=>t.id===s.teamId)?.name:'');counts.set(label,(counts.get(label)||0)+1);}
+        preview.append(el('p',[...counts].map(([label,n])=>label+': '+n).join(' · ')));
+        const list=el('details');list.append(el('summary','Review individual suggestions'));
+        for(const s of suggestions){
+          const player=event.players.find(p=>p.id===s.playerId),team=board.teams.find(t=>t.id===s.teamId);
+          list.append(el('p',playerLabel(player)+' · '+(s.score==null?'No score':s.score.toFixed(2))+' · '+s.status+(team?' · '+team.name:'')+' · '+s.reason));
+        }
+        preview.append(list,btn('Save suggestions as drafts',()=>{
+          if(!canLeave() || !confirm('Save these suggestions as draft decisions? Existing decisions will be kept.'))return;
+          update(e=>applySuggestions(e,settings,getActor()),'Selection suggestions saved as drafts for review.');
+        }));
+      } catch(err){preview.replaceChildren();errorAuto.textContent=err.message;}
+    }));
+    auto.append(controlsAuto,autoActions,errorAuto,preview);root.append(auto);
     const editor=el('div');editor.dataset.boardEditor='';root.append(editor);
     if(editing)renderEditor(editor,event,board);
     const controls=el('div',undefined,'lab-score-controls');
@@ -89,9 +127,10 @@ export function createSelectionBoard(root,getEvent,update,getActor,{live=false}=
       form.append(el('h3',team?'Edit test team':'Add test team'));
       const name=el('input');name.required=true;name.maxLength=80;name.value=team?.name || '';label('Team name',name);
       const capacity=el('input');capacity.type='number';capacity.min=1;capacity.max=100;capacity.required=true;capacity.value=team?.capacity || event.capacity;label('Roster capacity',capacity);
+      const goalieSlots=el('input');goalieSlots.type='number';goalieSlots.min=0;goalieSlots.max=100;goalieSlots.required=true;goalieSlots.value=team?.goalieSlots ?? Math.min(2,Number(capacity.value));label('Reserved goalie slots',goalieSlots);
       form.addEventListener('submit',e=>{
         e.preventDefault();
-        const value={id:team?.id || crypto.randomUUID(),name:name.value.trim(),capacity:Number(capacity.value)};
+        const value={id:team?.id || crypto.randomUUID(),name:name.value.trim(),capacity:Number(capacity.value),goalieSlots:Number(goalieSlots.value)};
         const issue=validateTeam(event,value);if(issue){error.textContent=issue;return;}
         finish(target=>{
           const selection=target.selection ||= {teams:[],decisions:[],history:[]};

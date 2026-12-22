@@ -8,7 +8,7 @@ import {renderCriteriaSettings} from './tryout-criteria-ui.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
 import {createScoring} from './tryout-scoring-ui.mjs?v=9';
 import {createResults} from './tryout-results-ui.mjs?v=4';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=5';
 
 const $=s=>document.querySelector(s);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
@@ -29,7 +29,7 @@ function splitLegacy(saved,ids) {
 const get=()=>event;
 const scoring=createScoring($('[data-scoring]'),get,(change,message)=>update(change,message));
 const results=createResults($('[data-results]'),get,change=>update(change));
-const selection=createSelectionBoard($('[data-selection]'),get,change=>update(change),()=>owner,{live:true});
+const selection=createSelectionBoard($('[data-selection]'),get,(change,message)=>update(change,message),()=>owner,{live:true});
 function status(message,kind) {
   state=kind;$('[data-status]').textContent=message;
   $('[data-retry]').hidden=kind!=='error';

@@ -7,7 +7,7 @@ import { ages, positions, blankStore, newEvent, validate, removeItem, isUntouche
 import {pruneScoring} from './tryout-scoring-model.mjs?v=2';
 import {createScoring} from './tryout-scoring-ui.mjs?v=9';
 import {createResults} from './tryout-results-ui.mjs?v=4';
-import {createSelectionBoard} from './tryout-selection-ui.mjs?v=4';
+import {createSelectionBoard} from './tryout-selection-ui.mjs?v=5';
 import {pruneSelection} from './tryout-selection-model.mjs';
 import {parseRosterCsv,randomTestNumber} from './tryout-csv.mjs?v=2';
 import {createWorkspaceSync} from './tryout-workspace-sync.mjs';
